@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Copper records the voice messages you send.</string>
+	<string>Copper records the voice messages you send and carries your voice in calls.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Copper sends the photos you pick to your conversation.</string>
 	<key>NSCameraUsageDescription</key>
@@ -11,6 +11,7 @@
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>
+		<string>audio</string>
 	</array>
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>

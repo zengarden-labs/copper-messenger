@@ -28,8 +28,8 @@ mobile/                    the Flutter app (Flutter 3.47.6, pinned in tools/buil
 contribs' archives and the headers, in `~/builds/copper-android/jami`. `copper-jami`'s
 build script links them statically into `libcopper_mobile.so` (with the NDK's static
 libc++), which Flutter loads; no Java is involved. The phones' daemon is newer than
-Arch's, so the shim is built with `COPPER_JAMI_SHARED_SERVICES`. libjami starts with no
-local media (calls come with the native plugins, D-29 question 3).
+Arch's, so the shim is built with `COPPER_JAMI_SHARED_SERVICES`. libjami starts with its
+local audio for calls and no local video (the camera comes later).
 
 **Look** (`lib/theme/`): Omarchy's themes from `android/themes/*.toml` (the files
 Android and iOS use; `tools/themes.py` writes `palettes.g.dart`), the roles of iOS's
@@ -69,7 +69,20 @@ silent and do-not-disturb modes apply), in Android's call style with Answer and 
 and a full-screen intent that shows the call over the lock screen; while talking it sets
 the communication mode, the earpiece with the proximity sensor or the loudspeaker, and an
 ongoing notification with Hang up. Not yet: Bluetooth headsets, video, Android's
-ConnectionService (D-29 question 3), iOS.
+ConnectionService (D-29 question 3).
+
+**Calls (iOS, audio)**: the same Dart, with `Calls` in `AppDelegate.swift` on the same
+channel. libjami's CoreAudio layer (`coreaudio/ios/corelayer.mm`, VoiceProcessingIO) plays
+and records the call and sets up the audio session, as in the paused SwiftUI app; its
+default output (0) forces the loudspeaker, so `start` sets output 3 (the earpiece, or a
+headset when one is on), and the speaker button is `overrideOutputAudioPort`. Ringing: in
+the app, the system alert sound (1005) every 2.5 s, which only vibrates on silent; outside
+it, a local notification with Answer (opens the app) and Decline. While talking: the
+proximity sensor (off on the loudspeaker), no screen lock, and `UIBackgroundModes: audio`
+keeps the call going when the phone locks. Without push a call reaches the iPhone only
+while Copper runs (open, the half minute after leaving it, a background refresh). Not
+yet: CallKit (the system's call screen; it wants VoIP push to ring a closed app),
+Bluetooth, video.
 
 **Folders**: Application Support/jami (config in `config/`) and the cache's `jami`, as
 the SwiftUI app does it.

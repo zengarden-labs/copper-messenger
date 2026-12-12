@@ -213,11 +213,12 @@ pub fn events(sink: StreamSink<CopperEvent>) {
     *EVENTS.lock().unwrap_or_else(|e| e.into_inner()) = Some(sink);
 }
 
-/// Android: libjami's own audio (AAudio) for calls; video comes with the camera later.
-/// iOS: none yet (its audio unit comes with calls there).
-#[cfg(target_os = "android")]
+/// The phones: libjami's own audio for calls (AAudio on Android, its CoreAudio layer with
+/// VoiceProcessingIO on iOS, which also sets up the audio session); video comes with the
+/// camera later.
+#[cfg(any(target_os = "android", target_os = "ios"))]
 const LOCAL_MEDIA: u16 = copper_jami::flags::NO_LOCAL_VIDEO;
-#[cfg(not(target_os = "android"))]
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 const LOCAL_MEDIA: u16 = copper_jami::flags::NO_LOCAL_MEDIA;
 
 /// Start libjami with its folders; returns once it runs (at once when it already does).
@@ -242,6 +243,11 @@ pub fn start(paths: AppPaths) -> Result<()> {
     for id in copper_jami::accounts().unwrap_or_default() {
         phone_settings(&id);
     }
+    // iOS: the layer's default output (0, the loudspeaker) is forced; 3 ("receiver", no
+    // override) is the earpiece, or a headset when one is on. The app's speaker button
+    // overrides it (AppDelegate.swift).
+    #[cfg(target_os = "ios")]
+    let _ = copper_jami::set_audio_output_device(3);
     Ok(())
 }
 

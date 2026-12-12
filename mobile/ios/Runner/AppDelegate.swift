@@ -1,3 +1,5 @@
+import AVFoundation
+import AudioToolbox
 import BackgroundTasks
 import Flutter
 import UIKit
@@ -6,11 +8,13 @@ import UserNotifications
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   let notify = Notify()
+  let calls = Calls()
 
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    notify.calls = calls
     notify.launch()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
@@ -18,6 +22,7 @@ import UserNotifications
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     notify.attach(engineBridge.applicationRegistrar.messenger())
+    calls.attach(engineBridge.applicationRegistrar.messenger())
   }
 }
 
@@ -35,6 +40,8 @@ final class Notify: NSObject, UNUserNotificationCenterDelegate {
   private var ready = false
   private var pending: String?
   private var grace: UIBackgroundTaskIdentifier = .invalid
+  /// A call's notification (its buttons) goes to the calls' side.
+  weak var calls: Calls?
 
   func launch() {
     let center = UNUserNotificationCenter.current()
@@ -42,7 +49,8 @@ final class Notify: NSObject, UNUserNotificationCenterDelegate {
     let reply = UNTextInputNotificationAction(
       identifier: "reply", title: "Reply", options: [], textInputButtonTitle: "Send", textInputPlaceholder: "")
     center.setNotificationCategories([
-      UNNotificationCategory(identifier: "message", actions: [reply], intentIdentifiers: [], options: [])
+      UNNotificationCategory(identifier: "message", actions: [reply], intentIdentifiers: [], options: []),
+      Calls.category,
     ])
     BGTaskScheduler.shared.register(forTaskWithIdentifier: Notify.refresh, using: nil) { [weak self] task in
       self?.woken(task)
@@ -133,7 +141,12 @@ final class Notify: NSObject, UNUserNotificationCenterDelegate {
 
   func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                               withCompletionHandler done: @escaping () -> Void) {
-    let chat = response.notification.request.content.userInfo["chat"] as? String ?? ""
+    let info = response.notification.request.content.userInfo
+    if let call = info["call"] as? String {
+      calls?.tapped(call, response.actionIdentifier)
+      return done()
+    }
+    let chat = info["chat"] as? String ?? ""
     if let text = response as? UNTextInputNotificationResponse {
       // Sent from the background: keep running a little while libjami sends it.
       let t = UIApplication.shared.beginBackgroundTask(withName: "copper.reply")
@@ -181,6 +194,123 @@ final class Notify: NSObject, UNUserNotificationCenterDelegate {
     if grace != .invalid {
       UIApplication.shared.endBackgroundTask(grace)
       grace = .invalid
+    }
+  }
+}
+
+/// The phone's side of calls for lib/calls.dart, on the channel `copper/call`, as Android's
+/// Calls.kt. libjami plays and records the call itself (its CoreAudio layer, which sets up
+/// the audio session); this rings, routes the sound and keeps the screen dark at the ear.
+///
+/// Dart to here: `incoming` (ring: in the app, the alert sound every few seconds; outside,
+/// a notification with Answer and Decline), `active` (talking: the earpiece, the proximity
+/// sensor), `speaker`, `ended`, `ready` (returns the action a notification took before
+/// Dart listened). Here to Dart: `answer`, `decline`, `open`, each with the call id.
+///
+/// Without push (a paid developer account) a call reaches the iPhone only while Copper
+/// runs: open, in the half minute after you leave it, or in a background refresh.
+final class Calls: NSObject {
+  static let category = UNNotificationCategory(
+    identifier: "call",
+    actions: [
+      UNNotificationAction(identifier: "answer", title: "Answer", options: [.foreground]),
+      UNNotificationAction(identifier: "decline", title: "Decline", options: [.destructive]),
+    ],
+    intentIdentifiers: [], options: [])
+  /// The system's alert sound for ringing (it vibrates when the phone is on silent).
+  private static let ringSound: SystemSoundID = 1005
+
+  private var channel: FlutterMethodChannel?
+  private var ready = false
+  private var pending: [String: String]?
+  private var ringing: Timer?
+  private var call: String?
+
+  func attach(_ messenger: FlutterBinaryMessenger) {
+    let ch = FlutterMethodChannel(name: "copper/call", binaryMessenger: messenger)
+    ch.setMethodCallHandler { [weak self] c, result in
+      guard let self else { return result(nil) }
+      let a = c.arguments as? [String: Any] ?? [:]
+      switch c.method {
+      case "incoming":
+        self.incoming(a["call"] as? String ?? "", a["name"] as? String ?? "")
+      case "active":
+        self.active()
+      case "speaker":
+        self.speaker(a["on"] as? Bool ?? false)
+      case "ended":
+        self.ended()
+      case "ready":
+        self.ready = true
+        result(self.pending)
+        self.pending = nil
+        return
+      default:
+        return result(FlutterMethodNotImplemented)
+      }
+      result(nil)
+    }
+    channel = ch
+  }
+
+  private func incoming(_ id: String, _ name: String) {
+    call = id
+    if UIApplication.shared.applicationState == .active {
+      // On screen: Dart shows the call; ring until it is answered or gone.
+      ring()
+      ringing = Timer.scheduledTimer(withTimeInterval: 2.5, repeats: true) { [weak self] _ in self?.ring() }
+    } else {
+      let c = UNMutableNotificationContent()
+      c.title = name
+      c.body = "is calling you"
+      c.sound = .default
+      c.categoryIdentifier = Calls.category.identifier
+      c.userInfo = ["call": id]
+      UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "call-\(id)", content: c, trigger: nil))
+    }
+  }
+
+  private func ring() {
+    AudioServicesPlayAlertSound(Calls.ringSound)
+  }
+
+  private func stopRinging() {
+    ringing?.invalidate()
+    ringing = nil
+    if let call {
+      UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ["call-\(call)"])
+    }
+  }
+
+  /// Talking: the earpiece (libjami's output 3), the screen dark at the ear and awake
+  /// otherwise; `UIBackgroundModes: audio` keeps the call going when the phone locks.
+  private func active() {
+    stopRinging()
+    UIApplication.shared.isIdleTimerDisabled = true
+    UIDevice.current.isProximityMonitoringEnabled = true
+  }
+
+  /// The loudspeaker, or back to the headset or earpiece.
+  private func speaker(_ on: Bool) {
+    try? AVAudioSession.sharedInstance().overrideOutputAudioPort(on ? .speaker : .none)
+    UIDevice.current.isProximityMonitoringEnabled = !on
+  }
+
+  private func ended() {
+    stopRinging()
+    call = nil
+    UIApplication.shared.isIdleTimerDisabled = false
+    UIDevice.current.isProximityMonitoringEnabled = false
+  }
+
+  /// A call notification's button, or a tap on it (show the call).
+  func tapped(_ id: String, _ action: String) {
+    stopRinging()
+    let what = action == "answer" || action == "decline" ? action : "open"
+    if ready, let channel {
+      channel.invokeMethod(what, arguments: id)
+    } else {
+      pending = ["call": id, "action": what]
     }
   }
 }

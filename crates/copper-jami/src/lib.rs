@@ -324,6 +324,12 @@ pub fn use_dht_proxy(account: &str) -> Result<()> {
     call("setAccountDetails", json!([account, d])).map(drop)
 }
 
+/// The output libjami's audio layer plays calls on (an index in
+/// `getAudioOutputDeviceList`; on iOS 3 is the earpiece, or a headset when one is on).
+pub fn set_audio_output_device(index: i32) -> Result<()> {
+    call("setAudioOutputDevice", json!([index])).map(drop)
+}
+
 pub fn set_device_name(account: &str, name: &str) -> Result<()> {
     let mut d = Details::new();
     d.insert("Account.deviceName".into(), name.into());

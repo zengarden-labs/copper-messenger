@@ -1,6 +1,6 @@
-// Calls (audio for now, Android first): libjami plays and records the call; the phone's
-// side (android/.../Calls.kt, channel `copper/call`) rings, shows the call over the lock
-// screen and routes the sound. One call at a time; a second caller hears busy.
+// Calls (audio for now): libjami plays and records the call; the phone's side (Android's
+// Calls.kt, iOS's AppDelegate.swift, channel `copper/call`) rings, shows the call (over the
+// lock screen on Android) and routes the sound. One call at a time; a second caller hears busy.
 import 'dart:async';
 import 'dart:io';
 
@@ -33,7 +33,7 @@ class Call {
 /// libjami's states after which a call is gone.
 const callEnds = {'HUNGUP', 'OVER', 'FAILURE', 'BUSY'};
 
-/// The phone's side: Android only so far.
+/// The phone's side: Android and iOS.
 class CallBridge {
   CallBridge(void Function(String action, String call) onAction) {
     if (!supported) return;
@@ -41,7 +41,7 @@ class CallBridge {
   }
 
   static const _ch = MethodChannel('copper/call');
-  static bool get supported => Platform.isAndroid;
+  static bool get supported => Platform.isAndroid || Platform.isIOS;
 
   Future<void> _say(String method, [Map<String, Object>? args]) async {
     if (!supported) return;
