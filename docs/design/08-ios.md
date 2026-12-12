@@ -1,5 +1,9 @@
 # copper for iOS
 
+**Paused since 2026-12-12 (D-34):** the phone app is the Flutter app (`12-flutter.md`);
+the SwiftUI app below gets no new work. Its libjami build and native code feed the Flutter
+app's iOS side.
+
 Copper's own SwiftUI app on libjami (D-32), built and installed from Linux: no Mac, no
 Xcode. Same id as Android (`io.github.zengardenlabs.copper`), same daemon revision, the look
 Android and the desktop share.

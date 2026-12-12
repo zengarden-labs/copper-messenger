@@ -79,6 +79,7 @@
   account until the app is good for daily use; first milestone: restore from GitHub, the
   chat list, text messages. Starts now, in step with Android. (User, 2026-12-03,
   `docs/discussions/2026-12-03-ios.qmd`.)
+  **Paused 2026-12-12 (D-34): only the Flutter app is developed.**
 
 - D-27 The feed (discussion 2026-12-03-feed): one agent, @copper, with its own Jami account
   per owner on the desktop, pinned in Chats with a board of buttons; channels are
@@ -135,3 +136,8 @@
   lines, config folders) until every device runs Copper, then dropped. (User,
   2026-12-11: "abbiamo deciso per il nuovo nome dell'app e lo chiameremo Copper";
   transition rather than clean break; "everything under zengarden-labs".)
+- D-34 The phone app is the Flutter app (`mobile/`, D-29) on Android and iOS, and only it is
+  developed; the native SwiftUI app (`ios/app`, D-32) is paused. Its libjami build
+  (`ios/build.sh`) and its native code (calls, audio, video) stay as the source of the
+  Flutter app's iOS side. Diego is responsible for the phone app. (Diego, 2026-12-12: "the
+  ios native app is paused. only flutter".)
