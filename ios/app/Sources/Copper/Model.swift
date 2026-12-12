@@ -130,6 +130,8 @@ final class Model {
     /// Your contacts (not the banned ones), and who is online (presence).
     var contacts: [Contact] = []
     var online: Set<String> = []
+    /// Contact requests waiting for you (getConversationRequests), oldest first.
+    var requests: [Request] = []
     /// Peers whose presence we follow.
     private var followed: Set<String> = []
     /// The theme in use (its name): views are drawn again when it changes.
@@ -196,6 +198,7 @@ final class Model {
         devices = Jami.details("getKnownRingDevices", [account])
         loadProfiles(account)
         reloadContacts()
+        reloadRequests()
         reloadConversations()
     }
 
@@ -288,6 +291,42 @@ final class Model {
                            confirmed: $0["confirmed"] == "true") }
             .filter { !$0.uri.isEmpty }
         contacts.forEach { follow($0.uri); lookup($0.uri) }
+    }
+
+    /// A contact request: someone wants to talk with you (a conversation they started).
+    struct Request: Identifiable, Hashable {
+        /// The conversation it would open.
+        let id: String
+        let from: String
+        let received: Date
+    }
+
+    func reloadRequests() {
+        guard let account else { return }
+        requests = Jami.detailsList("getConversationRequests", [account])
+            .compactMap { r -> Request? in
+                guard let id = r["id"] ?? r["conversationId"], !id.isEmpty, r["declined"] == nil || r["declined"] == "0"
+                else { return nil }
+                return Request(id: id, from: bareURI(r["from"] ?? ""),
+                               received: Date(timeIntervalSince1970: Double(r["received"] ?? "") ?? 0))
+            }
+            .filter { !$0.from.isEmpty }
+            .sorted { $0.received < $1.received }
+        requests.forEach { lookup($0.from) }
+        ensureNames()
+    }
+
+    /// Accept a request (the conversation then syncs and shows in Chats) or decline it.
+    func answer(_ r: Request, accept: Bool) {
+        guard let account else { return }
+        do {
+            _ = try Jami.call(accept ? "acceptConversationRequest" : "declineConversationRequest", [account, r.id])
+            requests.removeAll { $0.id == r.id }
+            if accept { follow(r.from) }
+        } catch {
+            callNote = "\(accept ? "Accepting" : "Declining") failed: \(error)"
+        }
+        reloadContacts()
     }
 
     /// Follow a peer's presence (once).
@@ -388,6 +427,27 @@ final class Model {
         sendFile(to, name: to.lastPathComponent, to: conv)
     }
 
+    /// Names still missing for request senders and contacts: asked of the name server
+    /// directly (https, the account's RingNS.uri, else ns.jami.net). libjami's own lookup
+    /// can go unanswered while the account starts, and then nothing asks again.
+    func ensureNames() {
+        guard let account else { return }
+        let base = Jami.details("getAccountDetails", [account])["RingNS.uri"].flatMap { $0.isEmpty ? nil : $0 }
+            ?? "https://ns.jami.net"
+        let missing = Set(requests.map(\.from) + contacts.map(\.uri)).filter { names[$0] == nil && $0 != me }
+        for uri in missing {
+            Task { @MainActor in
+                guard let url = URL(string: "\(base.hasPrefix("http") ? base : "https://" + base)/addr/\(uri)"),
+                      let (data, response) = try? await URLSession.shared.data(from: url),
+                      (response as? HTTPURLResponse)?.statusCode == 200,
+                      let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                      let name = o["name"] as? String, !name.isEmpty, names[uri] == nil else { return }
+                names[uri] = name
+                retitle()
+            }
+        }
+    }
+
     func lookup(_ uri: String) {
         guard let account, !uri.isEmpty, uri != me, names[uri] == nil, asked.insert(uri).inserted else { return }
         _ = try? Jami.call("lookupAddress", [account, "", uri])
@@ -441,6 +501,10 @@ final class Model {
             if s.n(2) > 0 { online.insert(bareURI(s.s(1))) } else { online.remove(bareURI(s.s(1))) }
         case "ContactAdded" where s.s(0) == account, "ContactRemoved" where s.s(0) == account:
             reloadContacts()
+            reloadRequests()
+        case "ConversationRequestReceived" where s.s(0) == account, "IncomingTrustRequest" where s.s(0) == account:
+            // (answered on another of your devices: ConversationReady or ConversationRemoved below)
+            reloadRequests()
         case "KnownDevicesChanged" where s.s(0) == account:
             devices = s.stringMap(1)
         case "AccountsChanged":
@@ -450,7 +514,9 @@ final class Model {
             registration = s.s(1)
             if online {
                 // Lookups made while the account was still starting may have failed.
-                let missing = conversations.values.flatMap(\.peers).filter { names[$0] == nil }
+                // Everyone named on a screen: chats' members, contacts, and requests' senders.
+                let everyone = conversations.values.flatMap(\.peers) + contacts.map(\.uri) + requests.map(\.from)
+                let missing = Set(everyone).filter { names[$0] == nil }
                 missing.forEach { asked.remove($0) }
                 missing.forEach(lookup)
             }
@@ -465,8 +531,10 @@ final class Model {
             setConversation(s.s(1))
             conversations[s.s(1)]?.ready = true
             load(s.s(1), count: 20)
+            requests.removeAll { $0.id == s.s(1) }
         case "ConversationRemoved" where s.s(0) == account:
             conversations[s.s(1)] = nil
+            reloadRequests()
         case "SwarmLoaded" where s.s(1) == account:
             merge(s.s(2), s.list(3))
             conversations[s.s(2)]?.loaded = true

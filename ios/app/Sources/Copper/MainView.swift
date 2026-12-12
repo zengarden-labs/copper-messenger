@@ -30,10 +30,19 @@ struct MainView: View {
                         Image(systemName: icon(p))
                             .font(.system(size: 20))
                             .foregroundStyle(p == page ? Theme.accent : Theme.quiet)
+                            .overlay(alignment: .topTrailing) {
+                                if p == .contacts && !model.requests.isEmpty {
+                                    Text("\(model.requests.count)").font(.caption2.bold()).foregroundStyle(Theme.background)
+                                        .padding(.horizontal, 5).padding(.vertical, 1)
+                                        .background(Theme.accent, in: Capsule())
+                                        .offset(x: 12, y: -8)
+                                }
+                            }
                             .frame(maxWidth: .infinity, minHeight: 48)
                             .contentShape(Rectangle())
                     }
-                    .accessibilityLabel(label(p))
+                    .accessibilityLabel(p == .contacts && !model.requests.isEmpty
+                                        ? "Contacts, \(model.requests.count) waiting" : label(p))
                 }
             }
             .background(Theme.bar)
