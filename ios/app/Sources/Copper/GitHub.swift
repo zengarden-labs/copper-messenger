@@ -6,6 +6,9 @@ enum GitHub {
     static let clientID = "Iv23liiV6E1tE6ePUfr7"
     static let installURL = URL(string: "https://github.com/apps/copper-messenger/installations/new")!
     static let repo = "copper-backup"
+    /// The backup's name before the rename (2026-12-11): read when only that one exists, as
+    /// the desktop and Android do.
+    static let legacyRepo = "joma-backup"
 
     struct Failure: Error, CustomStringConvertible {
         let description: String
@@ -121,19 +124,24 @@ enum GitHub {
         var id: String { jami }
     }
 
-    /// Your login and the accounts in index.json of <login>/copper-backup.
-    static func backups(token: String) async throws -> (login: String, accounts: [Entry]) {
+    /// Your login, the backup's repository (copper-backup, else joma-backup) and the accounts
+    /// in its index.json.
+    static func backups(token: String) async throws -> (login: String, repo: String, accounts: [Entry]) {
         guard let user = try await api("user", token: token),
               let login = (try JSONSerialization.jsonObject(with: user) as? [String: Any])?["login"] as? String
         else { throw Failure("GitHub did not say who you are") }
-        guard let index = try await api("repos/\(login)/\(repo)/contents/index.json", token: token, raw: true) else {
-            throw NoRepo(login: login)
+        var found = repo
+        var index = try await api("repos/\(login)/\(repo)/contents/index.json", token: token, raw: true)
+        if index == nil {
+            index = try await api("repos/\(login)/\(legacyRepo)/contents/index.json", token: token, raw: true)
+            found = legacyRepo
         }
+        guard let index else { throw NoRepo(login: login) }
         let accounts = ((try JSONSerialization.jsonObject(with: index) as? [String: Any])?["accounts"] as? [[String: Any]] ?? [])
             .compactMap { a -> Entry? in
                 guard let jami = a["jami"] as? String, let file = a["file"] as? String else { return nil }
                 return Entry(jami: jami, label: a["label"] as? String ?? "", file: file)
             }
-        return (login, accounts)
+        return (login, found, accounts)
     }
 }

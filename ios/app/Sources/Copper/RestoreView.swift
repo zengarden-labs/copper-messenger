@@ -24,6 +24,7 @@ struct RestoreView: View {
     @State private var step: Step = .start
     @State private var token: String?
     @State private var login = ""
+    @State private var repo = GitHub.repo
     @State private var password = ""
     @State private var flow: Task<Void, Never>?
 
@@ -62,7 +63,7 @@ struct RestoreView: View {
         case .reading:
             busy("Reading your backup…")
         case .list(let login, let accounts):
-            quiet("github.com/\(login)/copper-backup")
+            quiet("github.com/\(login)/\(repo)")
             if accounts.isEmpty { Text("The backup has no accounts yet.") }
             ForEach(accounts) { a in
                 button("\(a.label.isEmpty ? String(a.jami.prefix(8)) : a.label) · \(a.jami.prefix(8))…") {
@@ -71,7 +72,7 @@ struct RestoreView: View {
                 }
             }
         case .noRepo(let login):
-            Text("Copper's GitHub App cannot see github.com/\(login)/copper-backup. Give it that repository on GitHub, then try again.")
+            Text("Copper's GitHub App cannot see your backup: github.com/\(login)/copper-backup, or joma-backup if your desktop made it before the rename. Give the App that repository on GitHub, then try again.")
             button("Give the App the repository") { openURL(GitHub.installURL) }
             button("Try again") { list() }
         case .password(let entry):
@@ -137,8 +138,9 @@ struct RestoreView: View {
         step = .reading
         flow = Task {
             do {
-                let (login, accounts) = try await GitHub.backups(token: token)
+                let (login, repo, accounts) = try await GitHub.backups(token: token)
                 self.login = login
+                self.repo = repo
                 step = .list(login: login, accounts)
             } catch let e as GitHub.NoRepo {
                 login = e.login
@@ -155,7 +157,7 @@ struct RestoreView: View {
         step = .working("Downloading the backup…")
         flow = Task {
             do {
-                guard let data = try await GitHub.api("repos/\(login)/\(GitHub.repo)/contents/\(entry.file)",
+                guard let data = try await GitHub.api("repos/\(login)/\(repo)/contents/\(entry.file)",
                                                       token: token, raw: true)
                 else { throw GitHub.Failure("\(entry.file) is in the index but not in the repository") }
                 step = .working("Opening it with your password…")
