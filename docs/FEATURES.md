@@ -659,7 +659,8 @@ after installing, and messages arrive only while it is open (no Apple push). Des
 ## The Flutter app (D-29, started)
 `mobile/` is one app for both phones, Flutter screens on Copper's Rust crates with
 libjami, id `io.github.zengardenlabs.copper.flutter` (it sits beside the apps above). It
-restores your account from your GitHub backup, lists your chats (names from the
+restores your account from your GitHub backup (sign in shows a code; **Copy code and open
+GitHub** copies it and opens the page to paste it in), lists your chats (names from the
 contacts' profiles and the name server) and sends and receives messages. **Requests**
 (someone adding you, an invitation to a group) show at the top of Chats with **Accept**
 and **Decline**; an accepted one becomes a chat.

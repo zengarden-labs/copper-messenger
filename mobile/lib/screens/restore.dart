@@ -2,6 +2,7 @@
 // pick the account in index.json, type the backup's password. Android's and iOS's
 // restore, on the shared crates (copper-backup decrypts, libjami imports).
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../github.dart' as gh;
@@ -42,8 +43,8 @@ class _RestoreScreenState extends State<RestoreScreen> {
 
   Future<void> _signIn() => _run(() async {
         final c = await gh.deviceCode();
+        // The code shows first; GitHub opens from its button, once the code is copied.
         setState(() => code = c);
-        await launchUrl(c.uri, mode: LaunchMode.externalApplication);
         final t = await gh.token(c);
         final (l, list) = await gh.backups(t);
         setState(() {
@@ -54,6 +55,12 @@ class _RestoreScreenState extends State<RestoreScreen> {
           if (list.length == 1) picked = list.first;
         });
       });
+
+  Future<void> _copyAndOpen() async {
+    final c = code!;
+    await Clipboard.setData(ClipboardData(text: c.user));
+    await launchUrl(c.uri, mode: LaunchMode.externalApplication);
+  }
 
   Future<void> _restore() => _run(() async {
         final e = picked!;
@@ -82,9 +89,7 @@ class _RestoreScreenState extends State<RestoreScreen> {
             const SizedBox(height: 12),
             SelectableText(code!.user, style: t.displaySmall, key: const Key('user-code')),
             const SizedBox(height: 12),
-            OutlinedButton(
-                onPressed: () => launchUrl(code!.uri, mode: LaunchMode.externalApplication),
-                child: Text('Open ${code!.uri.host}')),
+            FilledButton(onPressed: _copyAndOpen, child: const Text('Copy code and open GitHub')),
             const SizedBox(height: 12),
             const LinearProgressIndicator(),
           ],
