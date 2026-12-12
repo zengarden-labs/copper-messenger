@@ -684,6 +684,8 @@ and **Decline**; an accepted one becomes a chat.
   first start asks to notify and to always run in the background: allow both, Copper has no
   push. On some phones (Xiaomi, Huawei…) also allow it to start by itself in the phone's
   own battery or autostart settings.
+  On the phone Copper goes through Jami's DHT proxy (dhtproxy.jami.net) rather than being
+  a DHT node itself, so the standby battery lasts: a full node emptied it in a day.
 - **Notifications on the iPhone**: the same, while Copper is open and for half a minute
   after you leave it. After that iOS wakes Copper now and then (every 15 minutes at best,
   often less: iOS decides) to fetch what came and notify, so messages can come late. A

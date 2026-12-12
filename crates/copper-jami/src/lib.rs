@@ -300,6 +300,18 @@ pub fn connectivity_changed() -> Result<()> {
     call("connectivityChanged", json!([])).map(drop)
 }
 
+/// Reach the DHT through a proxy (libjami's default list, dhtproxy.jami.net) instead of
+/// being a node of it: one quiet connection, so a phone's radio can sleep. Does nothing
+/// when the account already does.
+pub fn use_dht_proxy(account: &str) -> Result<()> {
+    if account_details(account)?.get("Account.proxyEnabled").is_some_and(|v| v == "true") {
+        return Ok(());
+    }
+    let mut d = Details::new();
+    d.insert("Account.proxyEnabled".into(), "true".into());
+    call("setAccountDetails", json!([account, d])).map(drop)
+}
+
 pub fn set_device_name(account: &str, name: &str) -> Result<()> {
     let mut d = Details::new();
     d.insert("Account.deviceName".into(), name.into());

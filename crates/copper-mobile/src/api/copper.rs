@@ -238,7 +238,22 @@ pub fn start(paths: AppPaths) -> Result<()> {
                 let _ = sink.add(e);
             }
         }
-    })
+    })?;
+    for id in copper_jami::accounts().unwrap_or_default() {
+        phone_settings(&id);
+    }
+    Ok(())
+}
+
+/// Android keeps libjami running in the background: as a DHT node it kept the radio
+/// awake and emptied the battery in a day, so it goes through the DHT proxy there.
+fn phone_settings(account: &str) {
+    #[cfg(target_os = "android")]
+    if let Err(e) = copper_jami::use_dht_proxy(account) {
+        eprintln!("copper: cannot turn the DHT proxy on for {account}: {e:#}");
+    }
+    #[cfg(not(target_os = "android"))]
+    let _ = account;
 }
 
 pub struct Account {
@@ -290,6 +305,9 @@ pub fn restore(data: Vec<u8>, password: String, scratch: String) -> Result<Strin
     let path = std::path::Path::new(&scratch).join(format!("{}.gz", h.account));
     std::fs::write(&path, &archive)?;
     let id = copper_jami::import_archive(&path.to_string_lossy());
+    if let Ok(id) = &id {
+        phone_settings(id);
+    }
     // libjami reads the archive while it loads the account, after addAccount returns.
     std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_secs(30));

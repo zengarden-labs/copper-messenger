@@ -48,6 +48,9 @@ alive, also from boot. Dart decides (`lib/notify.dart`: a message from someone e
 on screen, at most three days old; requests) and `Notify.kt` posts one notification per
 conversation in Android's messaging style with Reply, on the channel `copper/notify`. The
 first start asks for the permission, then once to be left out of battery optimisation.
+Its accounts reach the DHT through libjami's proxy (`Account.proxyEnabled`, set at every
+start and after a restore): as a DHT node, libjami kept the radio awake and the battery
+lasted a day in standby. Next, if that is not enough: push through UnifiedPush.
 On iOS (no push without a paid developer account, user's choice 2026-12-10: "check now
 and then") `AppDelegate.swift` posts the same notifications locally, grouped by
 conversation, with Reply, while the app runs and in the half minute iOS gives after
