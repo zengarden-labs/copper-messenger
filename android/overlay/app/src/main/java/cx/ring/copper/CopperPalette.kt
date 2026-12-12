@@ -41,8 +41,9 @@ object CopperPalette {
         return CopperPaletteTable.themes.firstOrNull { it.name == name }
     }
 
-    /** Light or dark from the theme (null: no theme chosen, the dark switch decides). */
-    fun isDark(c: Context): Boolean? = current(c)?.dark
+    /** Light or dark from the theme; the build's (Copper) is dark only for now (user,
+     *  2026-12-12: "for now we only ship the dark"). */
+    fun isDark(c: Context): Boolean? = current(c)?.dark ?: true
 
     fun install(app: Application) {
         current(app)?.let { app.theme.applyStyle(it.style, true) }
@@ -52,7 +53,8 @@ object CopperPalette {
             }
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) { live.add(activity) }
             override fun onActivityStarted(activity: Activity) {}
-            override fun onActivityResumed(activity: Activity) {}
+            // The copper wire around the screen (CopperEdge), on every screen.
+            override fun onActivityResumed(activity: Activity) { CopperEdge.attach(activity) }
             override fun onActivityPaused(activity: Activity) {}
             override fun onActivityStopped(activity: Activity) {}
             override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
@@ -124,6 +126,26 @@ object CopperPalette {
 
     private val live = mutableListOf<Activity>()
 
+    /** The settings page's shape row: slanted (default) or round (discussion
+     *  2026-12-12-phone-shapes, question 1). */
+    fun bindShapeRow(activity: Activity, row: View, value: TextView) {
+        fun label() = activity.getString(if (CopperShape.slanted(activity)) R.string.copper_shape_slant else R.string.copper_shape_round)
+        value.text = label()
+        row.setOnClickListener {
+            val labels = arrayOf(activity.getString(R.string.copper_shape_slant), activity.getString(R.string.copper_shape_round))
+            MaterialAlertDialogBuilder(activity)
+                .setTitle(R.string.copper_shape)
+                .setSingleChoiceItems(labels, if (CopperShape.slanted(activity)) 0 else 1) { d, i ->
+                    CopperShape.setSlanted(activity, i == 0)
+                    value.text = label()
+                    d.dismiss()
+                    live.toList().forEach { it.recreate() }
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        }
+    }
+
     private fun label(c: Context, name: String): String = when (name) {
         "" -> c.getString(R.string.copper_theme_build)
         "desktop" -> c.getString(R.string.copper_theme_desktop) + (prefs(c).getString(DESKTOP, "")?.takeIf { it.isNotEmpty() }?.let { " · $it" } ?: "")
@@ -137,7 +159,8 @@ object CopperPalette {
         }
         value.text = label(activity, choice(activity))
         row.setOnClickListener {
-            val names = listOf("desktop") + CopperPaletteTable.themes.map { it.name } + listOf("")
+            // Copper (the build's) first; Omarchy's themes stay as choices.
+            val names = listOf("") + listOf("desktop") + CopperPaletteTable.themes.map { it.name }.filter { it != "copper" }
             val labels = names.map { label(activity, it) }.toTypedArray()
             MaterialAlertDialogBuilder(activity)
                 .setTitle(R.string.copper_theme)

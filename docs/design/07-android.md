@@ -210,6 +210,38 @@ phone (they go through @copper's chat).
 "published <sources' day> · found <day time>", stories "updated <day time>"
 (`CopperCards.stamp`).
 
+0.1.0.dev14 (2026-12-13, discussion 2026-12-12-phone-shapes, the user's answers in the
+mock-up): the first build under Copper's id (`io.github.zengardenlabs.copper`; dev13 was
+still `io.github.dzanaga.joma`, so it installs beside it and the account moves by restore
+or link). The look:
+- **Theme** `android/themes/copper.toml`, the default (`COPPER_ANDROID_THEME` overrides):
+  dark only for now; `role_<name> = "#hex"` lines override `brand.py`'s roles (accent and
+  mine cupric dark, theirs violet dark, rim copper vivid, wire copper soft).
+- **Font** Google Sans Flex (OFL, static instances: regular, medium, bold, bold slanted,
+  made with fonttools' instancer), `@font/copper_sans`; the files screen keeps JetBrains Mono.
+- **Shapes** (`CopperShape.kt`): Settings → appearance → **Shape**, slanted (default) or
+  round. Slanted: parallelograms (12° buttons, avatars, chips; 6° bubbles and cards), torn
+  at medium strength (the mock-up's mulberry32 tear) except cards; a black ink shadow;
+  avatars with a rim (copper, verdigris for unread, cupric in a call, red blinking while
+  one rings). Round has no tear.
+- **Edge** (`CopperEdge.kt`): a wire along the screen's edge (the display's corner radius),
+  copper at rest, a pulse for a message in or out, cupric during a call, red pulsing slowly
+  while a voice message records (video messages: not yet).
+- **Title** (`CopperTitle.kt`): "CHATS" in bold slanted capitals, speed lines, a tear; the
+  **+** button over the list opens the search/new chat.
+- **Icon**: the centre dot copper (`scripts/icon.py` `ANDROID_DOT`; the desktop keeps its own).
+- **Quiet notifications** (`CopperQuiet.kt`): a card notifies only when it is a draft, or a
+  story you follow (followed topic or question, or one you have opened) with a new entry
+  (★ in its log), at most one story every three days; other cards (news, daily stories) are
+  silent. A message from a person always notifies unless the chat is muted.
+- **Mute** in a conversation's ⋮ menu (the swarm's `notification` preference, as Jami's
+  conversation actions), a struck bell in the list.
+- **Stories**: a story card opens its page (tap the card, its title or ▷ open story); the
+  page loads the chat it came from, keeps a channel whose profile is slow to load (before,
+  the story was "gone"), and lists its links as large rows (timeline entries, sources, look up).
+- Build: the contribs' `.pc`/`.cmake` files named the old `joma-android` folder; they now
+  point at `copper-android`. Hooks in `android/tools/copperlook.py`.
+
 ## Decisions (to revisit after testing on the phone)
 
 - A-1 Build on Jami Android's whole app and reskin it, rather than new screens on its

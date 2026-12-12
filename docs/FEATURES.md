@@ -578,6 +578,18 @@ correct this, which ask @copper. A card says when it happened; "no date found ·
 outdated" marks an undated one. Cards and buttons are square, rounded when the desktop's
 **corners** setting says so.
 
+**The Copper look** (0.1.0.dev14): the name Copper everywhere and a copper dot in the icon;
+the dark Copper theme (cupric accent, violet bubbles for others, copper rims) in Google Sans;
+slanted, torn buttons, avatars, chips and bubbles with an ink shadow, or **round** ones
+(Settings → appearance → **Shape**); a copper wire along the screen's edge that pulses for
+messages, turns blue in a call and red while recording a voice message; avatars ringed
+green for unread, blue in a call, red blinking while a call rings; the title "CHATS" and a
+**+** button over the list. **Mute** a chat (people, groups or @copper's channels) from its
+⋮ menu; a struck bell marks it in the list. @copper's cards stay quiet: only a draft, or a
+new entry in a story you follow, notifies, and at most one story every three days. Tap a
+story card to open the story; its sources and links open in the browser. It installs beside
+the older Joma build (a new id): restore or link the account, then remove Joma.
+
 `android/build.sh` builds **copper for Android**: an APK (arm64) at
 `~/builds/copper-android/copper-<version>.apk` (for example `copper-0.1.0.dev2.apk`), installed by hand (open it on the phone and allow
 installing from that app; Play Protect warns about an unknown developer). It is the

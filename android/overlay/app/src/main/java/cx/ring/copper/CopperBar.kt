@@ -1,7 +1,7 @@
 /*
  * copper: the desktop's rail as a bar at the bottom of the home screen, like the desktop's
  * compact panel (0.5.3.dev14): one icon per section in the theme's bright colour, the
- * open one in the accent on the raised fill. android/tools/look.py adds the bar to
+ * open one a torn chip (the Copper look). android/tools/look.py adds the bar to
  * frag_home.xml and calls install() from HomeFragment.
  */
 package cx.ring.copper
@@ -35,24 +35,29 @@ object CopperBar {
 
     /** Your picture at the end of the bar (it opens the account picker). */
     fun setAvatar(d: android.graphics.drawable.Drawable) {
-        avatar?.setImageDrawable(d)
+        val v = avatar ?: return
+        v.setImageDrawable(CopperShapeDrawable(v.context, CopperShape.Kind.AVATAR, 0, 99, inner = d))
     }
 
     /** Fills [bar] with [items] and your picture; [list] keeps clear of the bar; [chosen]
-     *  starts selected. */
-    fun install(bar: LinearLayout, list: View, items: List<Item>, chosen: Int = 0, onAvatar: () -> Unit = {}) {
+     *  starts selected; [onNew] is the new chat button over the list (the Copper look). */
+    fun install(bar: LinearLayout, list: View, items: List<Item>, chosen: Int = 0, onNew: (() -> Unit)? = null, onAvatar: () -> Unit = {}) {
         bar.removeAllViews()
         bar.orientation = LinearLayout.HORIZONTAL
         bar.gravity = Gravity.CENTER_VERTICAL
         bar.setBackgroundColor(attr(bar, R.attr.jc_copper_bar))
         val bright = attr(bar, R.attr.jc_copper_bright)
-        val accent = attr(bar, R.attr.jc_copper_accent)
-        val raised = attr(bar, R.attr.jc_copper_raised)
         val cells = mutableListOf<ImageView>()
+        val ctx = bar.context
+        // The open section: a torn chip in the buttons' fill with a thin wire rim (Copper look).
         fun select(i: Int) = cells.forEachIndexed { n, c ->
             val on = n == i
-            c.imageTintList = ColorStateList.valueOf(if (on) accent else bright)
-            c.setBackgroundColor(if (on) raised else 0)
+            c.imageTintList = ColorStateList.valueOf(bright)
+            c.background = if (on) android.graphics.drawable.InsetDrawable(
+                CopperShapeDrawable(ctx, CopperShape.Kind.CHIP, attr(bar, R.attr.jc_copper_fill), 7 + n * 131,
+                    rim = attr(bar, R.attr.jc_copper_wire), radius = dp(bar, 14).toFloat()),
+                dp(bar, 10), dp(bar, 8), dp(bar, 10), dp(bar, 8)) else null
+            if (on) items.getOrNull(i)?.let { item -> if (item.keeps) title(bar, item.name) }
         }
         items.forEachIndexed { i, item ->
             val cell = ImageView(bar.context).apply {
@@ -82,6 +87,7 @@ object CopperBar {
         }
         bar.addView(avatar, LinearLayout.LayoutParams(dp(bar, 56), dp(bar, 52)))
         select(chosen)
+        onNew?.let { fab(bar, it) }
         list.updateLayoutParams<ViewGroup.MarginLayoutParams> { bottomMargin = dp(bar, 52) }
         // The home screen keeps clear of the gesture bar with its own padding: the bar
         // reaches down over it, so the strip under the icons has the bar's fill.
@@ -96,6 +102,39 @@ object CopperBar {
                 }
             }
         }
+    }
+
+    /** The screen's title (CopperTitle above the search bar), "CHATS" or "CONTACTS". */
+    private fun title(bar: View, name: String) {
+        bar.rootView.findViewById<CopperTitle>(R.id.copper_title)?.text = name
+    }
+
+    /** The new chat button: a torn slanted (or round) button in the buttons' fill, with
+     *  the ink shadow, above the bar at the end. */
+    private fun fab(bar: LinearLayout, onNew: () -> Unit) {
+        val parent = bar.parent as? ViewGroup ?: return
+        parent.findViewById<View>(R.id.copper_fab)?.let { parent.removeView(it) }
+        val ctx = bar.context
+        val size = dp(bar, 58)
+        val fab = ImageView(ctx).apply {
+            id = R.id.copper_fab
+            setImageResource(R.drawable.copper_ic_plus)
+            imageTintList = ColorStateList.valueOf(attr(bar, R.attr.jc_copper_bright))
+            scaleType = ImageView.ScaleType.CENTER
+            background = CopperShapeDrawable(ctx, CopperShape.Kind.BUTTON, attr(bar, R.attr.jc_copper_fill), 41, ink = true)
+            contentDescription = ctx.getString(R.string.start_conversation)
+            elevation = dp(bar, 3).toFloat()
+            outlineProvider = null
+            setPadding(0, 0, dp(bar, 3), dp(bar, 3))
+            setOnClickListener { onNew() }
+        }
+        val lp = androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams(size, size).apply {
+            gravity = Gravity.BOTTOM or Gravity.END
+            marginEnd = dp(bar, 16)
+            bottomMargin = dp(bar, 52 + 16)
+        }
+        parent.addView(fab, lp)
+        parent.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> fab.translationY = bar.translationY }
     }
 
     /** A conversation's time in the list, as on the desktop: "14:32" today, "Sat 28"

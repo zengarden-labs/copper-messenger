@@ -39,8 +39,8 @@
         <item name="textInputFilledStyle">@style/Widget.Jami.TextInputLayout</item>
 
         <!-- copper -->
-        <item name="android:fontFamily">@font/copper_mono</item>
-        <item name="fontFamily">@font/copper_mono</item>
+        <item name="android:fontFamily">@font/copper_sans</item>
+        <item name="fontFamily">@font/copper_sans</item>
         <item name="colorSurfaceContainerLowest">@color/copper_surface_lowest</item>
         <item name="colorSurfaceContainerLow">@color/copper_surface_low</item>
         <item name="colorSurfaceContainer">@color/copper_surface</item>
@@ -92,8 +92,8 @@
         <item name="colorOnPrimaryContainer">@color/background</item>
         <item name="android:windowContentTransitions">true</item>
         <!-- copper -->
-        <item name="android:fontFamily">@font/copper_mono</item>
-        <item name="fontFamily">@font/copper_mono</item>
+        <item name="android:fontFamily">@font/copper_sans</item>
+        <item name="fontFamily">@font/copper_sans</item>
         <!-- square, like the desktop -->
         <item name="shapeAppearanceCornerExtraSmall">@style/ShapeAppearance.Copper.Square</item>
         <item name="shapeAppearanceCornerSmall">@style/ShapeAppearance.Copper.Square</item>
@@ -105,21 +105,21 @@
         <item name="shapeAppearanceLargeComponent">@style/ShapeAppearance.Copper.Square</item>
     </style>
 
-    <style name="TextAppearance.Copper.DisplayLarge" parent="TextAppearance.Material3.DisplayLarge"><item name="fontFamily">@font/copper_mono</item><item name="android:fontFamily">@font/copper_mono</item></style>
-    <style name="TextAppearance.Copper.DisplayMedium" parent="TextAppearance.Material3.DisplayMedium"><item name="fontFamily">@font/copper_mono</item><item name="android:fontFamily">@font/copper_mono</item></style>
-    <style name="TextAppearance.Copper.DisplaySmall" parent="TextAppearance.Material3.DisplaySmall"><item name="fontFamily">@font/copper_mono</item><item name="android:fontFamily">@font/copper_mono</item></style>
-    <style name="TextAppearance.Copper.HeadlineLarge" parent="TextAppearance.Material3.HeadlineLarge"><item name="fontFamily">@font/copper_mono</item><item name="android:fontFamily">@font/copper_mono</item></style>
-    <style name="TextAppearance.Copper.HeadlineMedium" parent="TextAppearance.Material3.HeadlineMedium"><item name="fontFamily">@font/copper_mono</item><item name="android:fontFamily">@font/copper_mono</item></style>
-    <style name="TextAppearance.Copper.HeadlineSmall" parent="TextAppearance.Material3.HeadlineSmall"><item name="fontFamily">@font/copper_mono</item><item name="android:fontFamily">@font/copper_mono</item></style>
-    <style name="TextAppearance.Copper.TitleLarge" parent="TextAppearance.Material3.TitleLarge"><item name="fontFamily">@font/copper_mono</item><item name="android:fontFamily">@font/copper_mono</item></style>
-    <style name="TextAppearance.Copper.TitleMedium" parent="TextAppearance.Material3.TitleMedium"><item name="fontFamily">@font/copper_mono</item><item name="android:fontFamily">@font/copper_mono</item></style>
-    <style name="TextAppearance.Copper.TitleSmall" parent="TextAppearance.Material3.TitleSmall"><item name="fontFamily">@font/copper_mono</item><item name="android:fontFamily">@font/copper_mono</item></style>
-    <style name="TextAppearance.Copper.BodyLarge" parent="TextAppearance.Material3.BodyLarge"><item name="fontFamily">@font/copper_mono</item><item name="android:fontFamily">@font/copper_mono</item></style>
-    <style name="TextAppearance.Copper.BodyMedium" parent="TextAppearance.Material3.BodyMedium"><item name="fontFamily">@font/copper_mono</item><item name="android:fontFamily">@font/copper_mono</item></style>
-    <style name="TextAppearance.Copper.BodySmall" parent="TextAppearance.Material3.BodySmall"><item name="fontFamily">@font/copper_mono</item><item name="android:fontFamily">@font/copper_mono</item></style>
-    <style name="TextAppearance.Copper.LabelLarge" parent="TextAppearance.Material3.LabelLarge"><item name="fontFamily">@font/copper_mono</item><item name="android:fontFamily">@font/copper_mono</item></style>
-    <style name="TextAppearance.Copper.LabelMedium" parent="TextAppearance.Material3.LabelMedium"><item name="fontFamily">@font/copper_mono</item><item name="android:fontFamily">@font/copper_mono</item></style>
-    <style name="TextAppearance.Copper.LabelSmall" parent="TextAppearance.Material3.LabelSmall"><item name="fontFamily">@font/copper_mono</item><item name="android:fontFamily">@font/copper_mono</item></style>
+    <style name="TextAppearance.Copper.DisplayLarge" parent="TextAppearance.Material3.DisplayLarge"><item name="fontFamily">@font/copper_sans</item><item name="android:fontFamily">@font/copper_sans</item></style>
+    <style name="TextAppearance.Copper.DisplayMedium" parent="TextAppearance.Material3.DisplayMedium"><item name="fontFamily">@font/copper_sans</item><item name="android:fontFamily">@font/copper_sans</item></style>
+    <style name="TextAppearance.Copper.DisplaySmall" parent="TextAppearance.Material3.DisplaySmall"><item name="fontFamily">@font/copper_sans</item><item name="android:fontFamily">@font/copper_sans</item></style>
+    <style name="TextAppearance.Copper.HeadlineLarge" parent="TextAppearance.Material3.HeadlineLarge"><item name="fontFamily">@font/copper_sans</item><item name="android:fontFamily">@font/copper_sans</item></style>
+    <style name="TextAppearance.Copper.HeadlineMedium" parent="TextAppearance.Material3.HeadlineMedium"><item name="fontFamily">@font/copper_sans</item><item name="android:fontFamily">@font/copper_sans</item></style>
+    <style name="TextAppearance.Copper.HeadlineSmall" parent="TextAppearance.Material3.HeadlineSmall"><item name="fontFamily">@font/copper_sans</item><item name="android:fontFamily">@font/copper_sans</item></style>
+    <style name="TextAppearance.Copper.TitleLarge" parent="TextAppearance.Material3.TitleLarge"><item name="fontFamily">@font/copper_sans</item><item name="android:fontFamily">@font/copper_sans</item></style>
+    <style name="TextAppearance.Copper.TitleMedium" parent="TextAppearance.Material3.TitleMedium"><item name="fontFamily">@font/copper_sans</item><item name="android:fontFamily">@font/copper_sans</item></style>
+    <style name="TextAppearance.Copper.TitleSmall" parent="TextAppearance.Material3.TitleSmall"><item name="fontFamily">@font/copper_sans</item><item name="android:fontFamily">@font/copper_sans</item></style>
+    <style name="TextAppearance.Copper.BodyLarge" parent="TextAppearance.Material3.BodyLarge"><item name="fontFamily">@font/copper_sans</item><item name="android:fontFamily">@font/copper_sans</item></style>
+    <style name="TextAppearance.Copper.BodyMedium" parent="TextAppearance.Material3.BodyMedium"><item name="fontFamily">@font/copper_sans</item><item name="android:fontFamily">@font/copper_sans</item></style>
+    <style name="TextAppearance.Copper.BodySmall" parent="TextAppearance.Material3.BodySmall"><item name="fontFamily">@font/copper_sans</item><item name="android:fontFamily">@font/copper_sans</item></style>
+    <style name="TextAppearance.Copper.LabelLarge" parent="TextAppearance.Material3.LabelLarge"><item name="fontFamily">@font/copper_sans</item><item name="android:fontFamily">@font/copper_sans</item></style>
+    <style name="TextAppearance.Copper.LabelMedium" parent="TextAppearance.Material3.LabelMedium"><item name="fontFamily">@font/copper_sans</item><item name="android:fontFamily">@font/copper_sans</item></style>
+    <style name="TextAppearance.Copper.LabelSmall" parent="TextAppearance.Material3.LabelSmall"><item name="fontFamily">@font/copper_sans</item><item name="android:fontFamily">@font/copper_sans</item></style>
     <style name="ShapeAppearance.Copper.Square" parent="">
         <item name="cornerFamily">rounded</item>
         <item name="cornerSize">0dp</item>

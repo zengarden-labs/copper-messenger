@@ -85,7 +85,7 @@ object CopperTranscripts {
             }
             label = TextView(box.context).apply {
                 textSize = 14f
-                typeface = ResourcesCompat.getFont(context, R.font.copper_mono) ?: Typeface.MONOSPACE
+                typeface = ResourcesCompat.getFont(context, R.font.copper_sans) ?: Typeface.MONOSPACE
                 setTextColor(TypedValue().also { context.theme.resolveAttribute(R.attr.jc_copper_bright, it, true) }.data)
                 val p = (8 * resources.displayMetrics.density).toInt()
                 setPadding(p, p / 2, p, p)

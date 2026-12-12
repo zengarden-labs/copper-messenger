@@ -3,7 +3,7 @@
 
 The drawing is 10 by 10 cells: a white square cut by a dark spiral, with a 4 by 4 dot in
 it. The white stays white, the dark goes (transparent), the dot takes the status colour
-(the icons here: lavender, online; the tray changes it). The square's four outer corners
+(the icons here: lavender, online; the tray changes it; the phone app's: copper). The square's four outer corners
 are rounded, and the canvas is a cell wider on each side: 12 by 12.
 
 Writes assets/copper-logo-v3.png, assets/icon/copper.svg and copper-<size>.png, and the
@@ -22,6 +22,8 @@ OUT = REPO / "assets" / "icon"
 DRAWABLE = REPO / "android" / "overlay" / "copper" / "res"
 MARK = "#ffffff"
 DOT = "#b193f7"
+# The phone app's dot is copper, in the Copper theme (user, 2026-12-13); the desktop keeps lavender.
+ANDROID_DOT = "#d8743a"
 SIZES = [32, 48, 64, 128, 256, 512]
 N = 12  # cells across the canvas
 PAD = 1  # empty cells round the square
@@ -54,14 +56,14 @@ def dot_rect(u):
     return ((x0 + PAD) * u, (y0 + PAD) * u, (x1 - x0) * u, (y1 - y0) * u)
 
 
-def svg(size):
+def svg(size, dot=DOT):
     u = size / N
     d = dot_rect(u)
     pieces = "\n  ".join(f'<path d="{outline_d(p, u)}" fill="{MARK}"/>' for p in PIECES)
     return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" width="{size}" height="{size}">
   <!-- Copper: the logo drawn in Copper (white, the dot in the status colour), on transparent. Made by scripts/icon.py. -->
   {pieces}
-  <rect x="{d[0]:.2f}" y="{d[1]:.2f}" width="{d[2]:.2f}" height="{d[3]:.2f}" fill="{DOT}"/>
+  <rect x="{d[0]:.2f}" y="{d[1]:.2f}" width="{d[2]:.2f}" height="{d[3]:.2f}" fill="{dot}"/>
 </svg>
 """
 
@@ -70,12 +72,12 @@ def path(rects):
     return "".join(f"M{x:.2f},{y:.2f}h{w:.2f}v{h:.2f}h{-w:.2f}z" for x, y, w, h in rects)
 
 
-def paths(indent, size=512):
+def paths(indent, size=512, dot=ANDROID_DOT):
     """The pieces and the dot as Android vector paths on a `size` grid."""
     u = size / N
     sp = " " * indent
     out = "".join(f'{sp}<path android:fillColor="#FFFFFFFF"\n{sp}    android:pathData="{outline_d(p, u)}" />\n' for p in PIECES)
-    return out + f'{sp}<path android:fillColor="{DOT.upper()}"\n{sp}    android:pathData="{path([dot_rect(u)])}" />\n'
+    return out + f'{sp}<path android:fillColor="{dot.upper()}"\n{sp}    android:pathData="{path([dot_rect(u)])}" />\n'
 
 
 def mono(indent, size=512):
@@ -97,7 +99,7 @@ def legacy_svg(size):
     k = inner / 512
     return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" width="{size}" height="{size}">
   <rect width="{size}" height="{size}" rx="{size * 0.22:.2f}" fill="#000000"/>
-  <g transform="translate({off:.2f},{off:.2f}) scale({k:.5f})">{svg(512).split(">", 1)[1].rsplit("</svg>", 1)[0]}</g>
+  <g transform="translate({off:.2f},{off:.2f}) scale({k:.5f})">{svg(512, ANDROID_DOT).split(">", 1)[1].rsplit("</svg>", 1)[0]}</g>
 </svg>
 """
 
@@ -108,7 +110,7 @@ def android():
         out.parent.mkdir(parents=True, exist_ok=True)
         subprocess.run(["rsvg-convert", "-w", str(size), "-h", str(size), "-o", str(out)], input=legacy_svg(size).encode(), check=True)
     logo = f"""<?xml version="1.0" encoding="utf-8"?>
-<!-- copper: the logo (scripts/icon.py), white shapes and the lavender dot. -->
+<!-- copper: the logo (scripts/icon.py), white shapes and the copper dot. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="100dp" android:height="100dp"
     android:viewportWidth="512" android:viewportHeight="512">

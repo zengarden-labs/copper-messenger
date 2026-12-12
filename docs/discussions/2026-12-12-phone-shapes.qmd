@@ -39,7 +39,7 @@ calls and links; warm oxide neutrals), and starts in it. Omarchy's themes and "S
 desktop" stay in Settings. Google Sans everywhere, bundled in the app, size following the
 phone's setting.
 
-- [ ] A:
+- [x] A: Agreed. Add a shape option to the themes settings, so there are two looks: slanted (the default) and round. Round has no tear. Slanted has a medium tear. There is no option to change the tear.
 
 # 2. The copper edge
 
@@ -49,7 +49,7 @@ another chat, copper runs once round when yours is sent, it pulses while recordi
 message, blue circles during a call running in the background. Settings: always, only for
 feedback, off.
 
-- [ ] A:
+- [x] A: Agreed. It pulses red, slowly, while you record a voice or video message.
 
 # 3. The shape
 
@@ -58,7 +58,7 @@ microphone have no rim and are always torn; chips and the active tab keep a thin
 copper-wire rim. One shape for the whole app (round, square, pill, slanted or cut corners),
 picked in the mock-up; it could also be a setting, as the desktop's rounded option is.
 
-- [ ] A:
+- [x] A: Agreed, slanted. "Not sure this is updated: the mock-up is how we want it now."
 
 # 4. If slanted: how far
 
@@ -67,7 +67,7 @@ Avatars, chips, buttons, the active tab and the composer lean by 12°, bubbles a
 with an ink shadow and speed lines. Steampunk crossed with anime: flat cel colours and a
 hard black shadow under buttons, avatars and my bubbles.
 
-- [ ] A:
+- [x] A: Agreed.
 
 # 5. Wear
 
@@ -76,7 +76,7 @@ contact's id, so it stays the same each time you look), and a verdigris patina w
 on buttons and my bubbles. Three strengths to compare: light, medium, strong (strong
 is the third round's; the user found it too marked).
 
-- [ ] A:
+- [x] A: Agreed: torn, medium.
 
 # 6. The ground
 
@@ -84,7 +84,7 @@ The dark theme's background: black `#0b0b0c`, graphite `#1b1d20`, verdigris `#0f
 cupric `#10151f` or oxide `#15110f`, picked in the mock-up. The others could stay as
 choices in Settings.
 
-- [ ] A:
+- [x] A: Agreed: cupric.
 
 # 7. Contacts' pictures
 
@@ -92,7 +92,7 @@ Contacts show their own picture (from their Jami profile) in the shape of the ap
 like the rest; a contact without one gets their initial on a colour of the palette.
 Pictures fill the slanted shape edge to edge.
 
-- [ ] A:
+- [x] A: Agreed.
 
 # 8. The avatar rim
 
@@ -101,7 +101,7 @@ copper at rest, verdigris for new messages, blue in a call, red and blinking whi
 you. It separates a white picture from a light ground, where the shadow hardly shows, and
 shows a contact's state at a glance. A setting, on or off.
 
-- [ ] A:
+- [x] A: Agreed: the rim is on.
 
 # 9. Colours
 
@@ -114,4 +114,4 @@ selected chip and tab, the highlight, the bubbles, surfaces, badge, voice play, 
 titles, text, the edge wire at rest, ink shadow, background, tab bar, lines), and the
 combination picked there is saved with the answer.
 
-- [ ] A:
+- [x] A: Agreed: accent cupric dark, mine cupric dark, theirs violet dark, rim copper vivid, wire copper soft. "For the dark theme, I updated the colours. We still need to do the light theme, but for now we only ship the dark."

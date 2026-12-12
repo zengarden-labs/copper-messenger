@@ -274,6 +274,15 @@ object CopperCards {
         if (bold) typeface = Typeface.DEFAULT_BOLD
     }
 
+    /** A story's page in the Feed. */
+    @JvmStatic
+    fun story(ctx: Context, story: String, conversation: String? = null) {
+        if (story.isEmpty()) return
+        ctx.startActivity(Intent(ctx, CopperFeedActivity::class.java)
+            .putExtra(CopperFeedActivity.EXTRA_STORY, story)
+            .putExtra(CopperFeedActivity.EXTRA_CONVERSATION, conversation))
+    }
+
     @JvmStatic
     fun open(ctx: Context, url: String) {
         if (!url.startsWith("http")) return
@@ -289,16 +298,20 @@ object CopperCards {
         return SimpleDateFormat(f, Locale.ENGLISH).format(Date(ts))
     }
 
+    /** A picture in the shape of the app (slanted and torn, or round). */
+    private fun shaped(ctx: Context, d: android.graphics.drawable.Drawable, key: String): android.graphics.drawable.Drawable =
+        CopperShapeDrawable(ctx, CopperShape.Kind.AVATAR, 0, CopperShape.seedOf(key), inner = d)
+
     /** Someone's name and picture (or "you"), filled when their profile arrives. */
     private fun author(ctx: Context, i: Interaction, name: TextView, avatar: ImageView?, disposables: CompositeDisposable) {
         val contact = i.contact
         if (!i.isIncoming || contact == null) {
             name.text = "you"
-            avatar?.setImageDrawable(AvatarDrawable.Builder().withName("you").withId("me").withCircleCrop(true).build(ctx))
+            avatar?.setImageDrawable(shaped(ctx, AvatarDrawable.Builder().withName("you").withId("me").withCircleCrop(true).build(ctx), "me"))
             // Our own picture, as the account has it.
             val account = i.account?.let { cx.ring.application.JamiApplication.instance?.mAccountService?.getAccount(it) }
             if (avatar != null && account != null) disposables.add(
-                AvatarDrawable.load(ctx, account).firstElement().observeOn(DeviceUtils.uiScheduler).subscribe({ avatar.setImageDrawable(it) }, {})
+                AvatarDrawable.load(ctx, account).firstElement().observeOn(DeviceUtils.uiScheduler).subscribe({ avatar.setImageDrawable(shaped(ctx, it, "me")) }, {})
             )
             return
         }
@@ -306,9 +319,9 @@ object CopperCards {
         disposables.add(contact.profile.firstElement().observeOn(DeviceUtils.uiScheduler).subscribe({ p ->
             val n = p.displayName?.takeIf { it.isNotBlank() } ?: contact.uri.rawRingId.take(8)
             name.text = n
-            avatar?.setImageDrawable(
-                AvatarDrawable.Builder().withPhoto(p.avatar as? Bitmap).withName(n).withId(contact.uri.rawRingId).withCircleCrop(true).build(ctx)
-            )
+            avatar?.setImageDrawable(shaped(ctx,
+                AvatarDrawable.Builder().withPhoto(p.avatar as? Bitmap).withName(n).withId(contact.uri.rawRingId).withCircleCrop(true).build(ctx),
+                contact.uri.rawRingId))
         }, {}))
     }
 
@@ -344,14 +357,11 @@ object CopperCards {
         return true
     }
 
-    private fun frame(ctx: Context, border: Int): LinearLayout = LinearLayout(ctx).apply {
+    private fun frame(ctx: Context, border: Int, seed: Int = 0): LinearLayout = LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(ctx, 14), dp(ctx, 12), dp(ctx, 14), dp(ctx, 10))
-        background = GradientDrawable().apply {
-            setColor(attr(ctx, R.attr.jc_copper_panel))
-            cornerRadius = CopperPalette.radius(ctx)
-            setStroke(dp(ctx, 1), border)
-        }
+        setPadding(dp(ctx, 20), dp(ctx, 12), dp(ctx, 20), dp(ctx, 10))
+        // The Copper look: a card leans 6° (slanted) or has soft corners (round).
+        background = CopperShapeDrawable(ctx, CopperShape.Kind.CARD, attr(ctx, R.attr.jc_copper_raised), seed, rim = border)
         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             setMargins(dp(ctx, 10), dp(ctx, 6), dp(ctx, 10), dp(ctx, 6))
         }
@@ -374,7 +384,10 @@ object CopperCards {
         val accent = attr(ctx, R.attr.jc_copper_accent)
         val lavender = 0xFFB193F7.toInt()
         val id = i.messageId ?: ""
-        val f = frame(ctx, attr(ctx, R.attr.jc_copper_hair))
+        val f = frame(ctx, attr(ctx, R.attr.jc_copper_hair), CopperShape.seedOf(id))
+        // A story opens its page (the Feed's): every entry, its links and its sources.
+        val openStory = { story(ctx, c.story, i.conversationId) }
+        if (c.isStory) f.setOnClickListener { openStory() }
 
         // Header: who, when, where from.
         val head = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -400,8 +413,10 @@ object CopperCards {
         if (c.isStory) f.addView(label(ctx, "◇ " + originName(c.origin) + if (c.archived) " · archived" else "", 12f, 0xFF8FBF6A.toInt()).apply { setPadding(0, dp(ctx, 8), 0, 0) })
         f.addView(space(ctx, 10))
 
-        // Title (opens the link).
-        f.addView(label(ctx, c.title, 17f, bright, true).apply { setOnClickListener { open(ctx, c.url) } })
+        // Title (opens the link, or a story's page).
+        f.addView(label(ctx, c.title, 17f, bright, true).apply {
+            setOnClickListener { if (c.isStory) openStory() else open(ctx, c.url) }
+        })
 
         // The picture, 16:9; a play mark on videos.
         if (c.image.startsWith("http")) {
@@ -533,7 +548,8 @@ object CopperCards {
         disposables.add(i.reactionObservable.observeOn(DeviceUtils.uiScheduler).subscribe({ counts(it) }, {}))
         bar.addView(up)
         bar.addView(down)
-        if (c.url.startsWith("http")) bar.addView(action(if (c.sourceKind == "youtube") "↗ watch" else "↗ open", false) { open(ctx, c.url) })
+        if (c.isStory) bar.addView(action("▷ open story", false) { openStory() })
+        else if (c.url.startsWith("http")) bar.addView(action(if (c.sourceKind == "youtube") "↗ watch" else "↗ open", false) { open(ctx, c.url) })
         f.addView(bar)
 
         // The comments, under the card.

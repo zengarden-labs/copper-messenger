@@ -4,8 +4,8 @@
      @ColorInt
      private var contrastedDefaultTextColor = context.getColor(R.color.colorOnSurface)
  
-+    // copper: the terminal font in bubbles too (setTypeface(null, …) fell back to the system font).
-+    private val copperFont = androidx.core.content.res.ResourcesCompat.getFont(context, R.font.copper_mono)
++    // copper: Google Sans in bubbles too (setTypeface(null, …) fell back to the system font).
++    private val copperFont = androidx.core.content.res.ResourcesCompat.getFont(context, R.font.copper_sans)
 +
      private val messageText = WrapWidthTextView(context).apply {
          id = R.id.bubble_message_text
@@ -46,16 +46,16 @@
 -                        binding.convParticipant.setTypeface(null, Typeface.BOLD)
 -                        binding.convLastTime.setTypeface(null, Typeface.BOLD)
 -                        binding.convLastItem.setTypeface(null, Typeface.BOLD)
-+                        binding.convParticipant.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(binding.root.context, R.font.copper_mono), Typeface.BOLD)
-+                        binding.convLastTime.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(binding.root.context, R.font.copper_mono), Typeface.BOLD)
-+                        binding.convLastItem.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(binding.root.context, R.font.copper_mono), Typeface.BOLD)
++                        binding.convParticipant.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(binding.root.context, R.font.copper_sans), Typeface.BOLD)
++                        binding.convLastTime.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(binding.root.context, R.font.copper_sans), Typeface.BOLD)
++                        binding.convLastItem.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(binding.root.context, R.font.copper_sans), Typeface.BOLD)
                      } else {
 -                        binding.convParticipant.setTypeface(null, Typeface.NORMAL)
 -                        binding.convLastTime.setTypeface(null, Typeface.NORMAL)
 -                        binding.convLastItem.setTypeface(null, Typeface.NORMAL)
-+                        binding.convParticipant.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(binding.root.context, R.font.copper_mono), Typeface.NORMAL)
-+                        binding.convLastTime.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(binding.root.context, R.font.copper_mono), Typeface.NORMAL)
-+                        binding.convLastItem.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(binding.root.context, R.font.copper_mono), Typeface.NORMAL)
++                        binding.convParticipant.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(binding.root.context, R.font.copper_sans), Typeface.NORMAL)
++                        binding.convLastTime.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(binding.root.context, R.font.copper_sans), Typeface.NORMAL)
++                        binding.convLastItem.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(binding.root.context, R.font.copper_sans), Typeface.NORMAL)
                      }
                      if (fade) {
                          binding.convInfo.startAnimation(fadeIn())

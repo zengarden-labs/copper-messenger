@@ -87,9 +87,10 @@ prepare() {
     # vector (drawable/ic_ring_logo_white.xml): the notifications showed Jami's logo.
     rm -f "$WORK"/jami-android/app/src/main/res/drawable-*dpi/ic_ring_logo_white.png
     python3 -I "$HERE/tools/svg2vd.py" "$REPO/assets/icons" "$WORK/jami-android/copper/res/drawable" >/dev/null
-    # The phone takes the desktop's current Omarchy theme (COPPER_ANDROID_THEME=<colors.toml>
-    # picks another, COPPER_ANDROID_THEME=default the fallback).
-    local theme="${COPPER_ANDROID_THEME:-$HOME/.local/state/omarchy/current/theme/colors.toml}"
+    # The phone is built in Copper's own theme (android/themes/copper.toml, discussion
+    # 2026-12-12-phone-shapes); COPPER_ANDROID_THEME=<colors.toml> builds in another
+    # (the desktop's: ~/.local/state/omarchy/current/theme/colors.toml), =default the fallback.
+    local theme="${COPPER_ANDROID_THEME:-$HERE/themes/copper.toml}"
     python3 -I "$HERE/tools/brand.py" "$REPO/crates/copper-theme/src/lib.rs" "$WORK/jami-android/copper/res" "$theme"
     python3 -I "$HERE/tools/square.py" "$WORK/jami-android/app/src/main/res" "$WORK/jami-android/copper/res"
     local theme_name
@@ -99,6 +100,7 @@ prepare() {
     python3 -I "$HERE/tools/look.py" "$WORK/jami-android"
     python3 -I "$HERE/tools/wake.py" "$WORK/jami-android"
     python3 -I "$HERE/tools/cards.py" "$WORK/jami-android"
+    python3 -I "$HERE/tools/copperlook.py" "$WORK/jami-android"
     for p in "$HERE"/patches/*.patch; do
         [ -e "$p" ] || continue
         patch -s -p1 --forward --no-backup-if-mismatch -d "$WORK/jami-android" < "$p"

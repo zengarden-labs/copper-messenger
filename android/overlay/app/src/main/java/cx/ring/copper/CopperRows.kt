@@ -29,6 +29,7 @@ object CopperRows {
 
     @JvmStatic
     fun bind(b: ItemSmartlistBinding, conversation: Conversation) {
+        look(b, conversation)
         val one = !conversation.isGroup()
         b.copperQuick.isVisible = contacts && one
         if (!b.copperQuick.isVisible) return
@@ -44,6 +45,31 @@ object CopperRows {
                 .putExtra(Intent.EXTRA_PHONE_NUMBER, peer.uri)
                 .putExtra(CallFragment.KEY_HAS_VIDEO, false))
         }
+    }
+
+    /**
+     * The avatar's shape and rim, in the edge's colours (discussion 2026-12-12-phone-shapes,
+     * question 8): copper at rest, verdigris with new messages, blue in a call, red and
+     * blinking while calling you. A muted chat shows a struck bell after its name.
+     */
+    private fun look(b: ItemSmartlistBinding, conversation: Conversation) {
+        val call = conversation.currentCall
+        val unread = conversation.lastEvent?.let { !it.isRead && it.isIncoming } == true
+        val (rim, blink) = when {
+            call != null && call.isRinging && call.isIncoming -> attr(b.root, R.attr.jc_copper_red) to true
+            call != null -> attr(b.root, R.attr.jc_copper_cupric) to false
+            unread -> attr(b.root, R.attr.jc_copper_verdigris) to false
+            else -> attr(b.root, R.attr.jc_copper_rim) to false
+        }
+        CopperShape.setAvatarLook(b.photo, CopperShape.AvatarLook(CopperShape.seedOf(conversation.uri.uri), rim, blink))
+        val muted = !conversation.isNotificationEnabled
+        val bell = if (muted) androidx.appcompat.content.res.AppCompatResources.getDrawable(b.root.context, R.drawable.copper_ic_bell_off)?.mutate()?.apply {
+            val s = (14 * b.root.resources.displayMetrics.density).toInt()
+            setBounds(0, 0, s, s)
+            setTint(attr(b.root, R.attr.jc_copper_quiet))
+        } else null
+        b.convParticipant.setCompoundDrawablesRelative(null, null, bell, null)
+        b.convParticipant.compoundDrawablePadding = (6 * b.root.resources.displayMetrics.density).toInt()
     }
 
     /** The mark beside the time: what the last event was. */

@@ -1,0 +1,60 @@
+# Copper's own theme for the phone (discussion 2026-12-12-phone-shapes: the user's
+# answers of 2026-12-12, dark only for now). Omarchy's keys, then `role_<name>` lines
+# that set one of brand.py's roles directly (tools/brand.py, apply_roles).
+mode = "dark"
+
+# The highlight (the active tab's label, links, switches): cupric, soft.
+accent = "#a3bff2"
+selection = "#172540"
+muted = "#2c3445"
+
+# The cupric ground.
+background = "#10151f"
+dark_background = "#0b0f17"
+darker_background = "#080b11"
+lighter_background = "#1d2432"
+
+foreground = "#e4e8f0"
+dark_foreground = "#8d98ad"
+light_foreground = "#e4e8f0"
+bright_foreground = "#ffffff"
+
+red = "#e5484d"
+yellow = "#c99a2e"
+orange = "#d8743a"
+green = "#2fa68c"
+cyan = "#8fd6c4"
+blue = "#4b84e8"
+magenta = "#7b5cc4"
+brown = "#b5532a"
+
+bright_red = "#f2a0a2"
+bright_yellow = "#ecd28e"
+bright_green = "#8fd6c4"
+bright_cyan = "#8fd6c4"
+bright_blue = "#a3bff2"
+bright_magenta = "#c3b2ea"
+
+# Buttons and the selected chip and tab: cupric, dark (accent cupric.dark).
+role_copper_fill = "#172540"
+role_fab_background_color = "#172540"
+role_fab_text_color = "#ffffff"
+role_chip_background = "#172540"
+role_colorSecondaryContainer = "#172540"
+# My bubbles cupric dark, theirs violet dark.
+role_conversation_primary_background = "#172540"
+role_conversation_secondary_background = "#2a2140"
+role_text_color_primary_dark = "#ffffff"
+# The list on the ground, the bar darker.
+role_copper_panel = "#10151f"
+role_copper_bar = "#0b0f17"
+role_copper_hair = "#2c3445"
+role_copper_border = "#2c3445"
+role_button_border = "#2c3445"
+# The avatar rim at rest: copper, vivid. The edge wire at rest: copper, soft.
+role_copper_rim = "#d8743a"
+role_copper_wire = "#f0a46e"
+role_copper_ink = "#000000"
+role_copper_verdigris = "#2fa68c"
+role_copper_cupric = "#4b84e8"
+role_copper_red = "#e5484d"

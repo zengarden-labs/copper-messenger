@@ -88,7 +88,14 @@
     <!-- Themes (android/tools/themes.py) -->
     <string name="copper_theme">Theme</string>
     <string name="copper_theme_desktop">Same as my Omarchy desktop</string>
-    <string name="copper_theme_build">As built</string>
+    <string name="copper_theme_build">Copper</string>
+    <string name="copper_shape">Shape</string>
+    <string name="copper_shape_slant">Slanted</string>
+    <string name="copper_shape_round">Round</string>
+    <string name="copper_mute">Mute notifications</string>
+    <string name="copper_unmute">Turn notifications on</string>
+    <string name="copper_muted">Notifications off for this chat</string>
+    <string name="copper_unmuted">Notifications on for this chat</string>
 
     <!-- Restore from the GitHub backup (CopperRestoreActivity) -->
     <string name="copper_restore_button">Restore from your GitHub backup</string>

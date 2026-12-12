@@ -77,7 +77,7 @@ def main():
     table = []
     for name, text in themes.items():
         p = brand.parse_toml(text, default)
-        colors = brand.night(p)
+        colors = brand.apply_roles(text, brand.night(p))
         items = "\n".join(f'        <item name="jc_{r}">{colors[r]}</item>' for r in roles)
         styles.append(f'    <style name="{style_name(name)}">\n{items}\n    </style>')
         bg = colors["background"]

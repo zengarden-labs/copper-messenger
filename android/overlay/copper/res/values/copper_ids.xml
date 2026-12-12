@@ -9,4 +9,15 @@
     <item name="copper_video" type="id" />
     <!-- copper: a comment row hidden because it shows under its card (CopperCards). -->
     <item name="copper_card_hidden" type="id" />
+    <!-- copper: an avatar's seed and rim (CopperShape.AvatarLook). -->
+    <item name="copper_avatar_look" type="id" />
+    <!-- copper: the copper wire around the screen (CopperEdge). -->
+    <item name="copper_edge" type="id" />
+    <!-- copper: the new chat button over the list (CopperBar). -->
+    <item name="copper_fab" type="id" />
+    <!-- copper: the conversation menu's mute item (CopperQuiet). -->
+    <item name="conv_action_copper_mute" type="id" />
+    <!-- copper: the settings page's shape row (CopperShape). -->
+    <item name="copper_shape_row" type="id" />
+    <item name="copper_shape_value" type="id" />
 </resources>

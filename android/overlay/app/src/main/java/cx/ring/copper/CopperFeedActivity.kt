@@ -69,6 +69,13 @@ class CopperFeedActivity : AppCompatActivity() {
 
     private enum class View_ { NOW, STORIES, DECK, STORY }
 
+    companion object {
+        /** Opens straight on a story's page (a story card tapped in a chat). */
+        const val EXTRA_STORY = "copper_story"
+        /** The swarm id of the chat the story was opened from: loaded whatever its profile says. */
+        const val EXTRA_CONVERSATION = "copper_story_conversation"
+    }
+
     private val disposables = CompositeDisposable()
     private lateinit var title: TextView
     private lateinit var tabs: LinearLayout
@@ -87,6 +94,11 @@ class CopperFeedActivity : AppCompatActivity() {
     /** When the story shown had been read before it was opened. */
     private var storySince = 0L
     private var showArchived = false
+    /** Opened on a story from a chat: back goes back to the chat. */
+    private var fromChat = false
+    private var fromConversation: String? = null
+    /** A chat loaded only for the story opened from it: none of its other cards are shown. */
+    private val outside = mutableSetOf<Conversation>()
 
     private val prefs by lazy { getSharedPreferences("copper_feed", Context.MODE_PRIVATE) }
     private fun set(key: String): MutableSet<String> = prefs.getStringSet(key, emptySet())!!.toMutableSet()
@@ -152,6 +164,14 @@ class CopperFeedActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = back()
         })
+        intent.getStringExtra(EXTRA_STORY)?.takeIf { it.isNotEmpty() }?.let { s ->
+            story = s
+            storySince = readOf(s)
+            view = View_.STORY
+            lastTab = View_.STORIES
+            fromChat = true
+            fromConversation = intent.getStringExtra(EXTRA_CONVERSATION)
+        }
         draw()
         load()
     }
@@ -163,7 +183,7 @@ class CopperFeedActivity : AppCompatActivity() {
 
     private fun back() {
         when (view) {
-            View_.STORY -> { markRead(); story = null; view = View_.STORIES.takeIf { lastTab == View_.STORIES } ?: View_.NOW; draw() }
+            View_.STORY -> { markRead(); if (fromChat) return finish(); story = null; view = View_.STORIES.takeIf { lastTab == View_.STORIES } ?: View_.NOW; draw() }
             View_.DECK -> { view = View_.NOW; draw() }
             else -> finish()
         }
@@ -182,10 +202,15 @@ class CopperFeedActivity : AppCompatActivity() {
                 c.profile.take(1).timeout(3, TimeUnit.SECONDS, Observable.empty()).defaultIfEmpty(net.jami.model.Profile.EMPTY_PROFILE)
                     .flatMap { p ->
                         val desc = p.description.orEmpty()
-                        // @copper's channels and its live chat only (cards in other chats stay there).
-                        if (!desc.startsWith("copper channel") && !desc.startsWith("copper live")) return@flatMap Observable.empty<Pair<Conversation, List<Interaction>>>()
+                        // @copper's channels and its live chat only (cards in other chats stay there),
+                        // and the chat a story was opened from. A profile that did not load in time
+                        // keeps its chat: a story must not be "gone" because its channel was slow.
+                        val known = p !== net.jami.model.Profile.EMPTY_PROFILE
+                        val opened = fromConversation != null && c.uri.rawRingId == fromConversation
+                        if (known && !opened && !desc.startsWith("copper channel") && !desc.startsWith("copper live")) return@flatMap Observable.empty<Pair<Conversation, List<Interaction>>>()
                         names[c.uri.uri] = p.displayName?.takeIf { it.isNotBlank() } ?: if (desc.startsWith("copper live")) "copper" else c.uri.rawRingId.take(8)
                         if (desc.startsWith("copper live")) live = c
+                        if (known && opened && !desc.startsWith("copper")) outside += c
                         accountService.searchConversation(account.accountId, c.uri)
                             .map { r -> c to r.results }
                             .timeout(10, TimeUnit.SECONDS, Observable.empty())
@@ -210,6 +235,7 @@ class CopperFeedActivity : AppCompatActivity() {
         for ((c, m) in found.distinctBy { it.second.messageId }) {
             val card = CopperCards.parse((m as TextMessage).body) ?: continue
             if (card.kind != "post" && card.kind != "story") continue
+            if (c in outside && card.story != story) continue
             val isLive = c == live
             if (isLive && !card.isStory) continue
             if (card.isStory) {
@@ -362,11 +388,9 @@ class CopperFeedActivity : AppCompatActivity() {
         val f = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(12), dp(14), dp(10))
-            background = GradientDrawable().apply {
-                setColor(attr(R.attr.jc_copper_bar))
-                cornerRadius = CopperPalette.radius(context)
-                setStroke(dp(1), if (c.isStory && fresh(it)) green else hair)
-            }
+            setPadding(dp(20), dp(12), dp(20), dp(10))
+            // The Copper look: a card leans 6° (slanted) or has soft corners (round).
+            background = CopperShapeDrawable(context, CopperShape.Kind.CARD, raised, CopperShape.seedOf(it.msg.messageId), rim = if (c.isStory && fresh(it)) green else hair)
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(10), dp(5), dp(10), dp(5)) }
         }
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -406,6 +430,25 @@ class CopperFeedActivity : AppCompatActivity() {
         f.addView(bar)
         f.setOnClickListener { _ -> dive(it) }
         return f
+    }
+
+    /** A link as a row big enough to tap: ↗, its title, where and when. */
+    private fun linkRow(l: CopperCards.Link): View = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = dp(44)
+        setPadding(dp(16), dp(4), 0, dp(4))
+        isClickable = true
+        background = TypedValue().let { v -> theme.resolveAttribute(android.R.attr.selectableItemBackground, v, true); androidx.core.content.ContextCompat.getDrawable(context, v.resourceId) }
+        addView(text("↗", 15f, 0xFF5FC4C0.toInt()).apply { setPadding(0, 0, dp(10), 0) })
+        val host = try { android.net.Uri.parse(l.url).host?.removePrefix("www.") } catch (_: Exception) { null }
+        addView(LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(text(l.title.ifBlank { l.url }, 14f, bright).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END })
+            val sub = listOfNotNull(host, l.date.takeIf { d -> d > 0 }?.let { d -> CopperCards.day(d) }).joinToString(" · ")
+            if (sub.isNotEmpty()) addView(text(sub, 12f, quiet))
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        setOnClickListener { CopperCards.open(context, l.url) }
     }
 
     private fun entryLine(e: CopperCards.Entry, fresh: Boolean, small: Boolean): View {
@@ -521,7 +564,7 @@ class CopperFeedActivity : AppCompatActivity() {
     private fun current(): Item? = items().firstOrNull { it.card.story == story }
 
     private fun storyView() {
-        val it = current() ?: return note("this story is gone")
+        val it = current() ?: return note(if (loading) "loading the story…" else "this story is gone")
         val c = it.card
         title.text = c.title
         val pad = dp(14)
@@ -556,10 +599,24 @@ class CopperFeedActivity : AppCompatActivity() {
                 setPadding(pad, 0, pad, dp(4))
                 addView(entryLine(e, fresh, false))
                 if (e.text.isNotBlank()) addView(text(e.text, 13f, quiet).apply { setPadding(dp(16), dp(2), 0, 0) })
-                for (l in e.links) addView(text(l.title + if (l.date > 0) " · ${CopperCards.day(l.date)}" else "", 12f, 0xFF5FC4C0.toInt()).apply {
-                    setPadding(dp(16), dp(2), 0, 0)
-                    setOnClickListener { CopperCards.open(context, l.url) }
-                })
+                for (l in e.links) addView(linkRow(l))
+            })
+        }
+        // The story's sources, each a row to tap.
+        if (c.links.isNotEmpty()) {
+            group("sources")
+            list.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(pad, 0, pad, dp(4))
+                for (l in c.links) addView(linkRow(l))
+            })
+        }
+        if (c.wiki.isNotEmpty()) {
+            group("look up")
+            list.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(pad, 0, pad, dp(4))
+                for (l in c.wiki) addView(linkRow(l))
             })
         }
         // Ask @copper: the answer comes as a comment, what it adds goes into the timeline.
