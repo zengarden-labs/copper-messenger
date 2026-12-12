@@ -136,39 +136,64 @@ class _CallScreenState extends State<CallScreen> {
           child: Scaffold(
             backgroundColor: l.bar,
             body: SafeArea(
-              child: Column(children: [
-                const Spacer(flex: 2),
-                Initial(name, model: m, size: 112),
-                const SizedBox(height: 24),
-                Text(name, style: TextStyle(color: l.bright, fontSize: 24), textAlign: TextAlign.center),
-                const SizedBox(height: 8),
-                Text(c == null ? '' : _status(c), style: TextStyle(color: l.quiet, fontSize: 15)),
-                const Spacer(flex: 3),
-                if (c != null && !c.over)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 48),
-                    child: c.ringing
-                        ? Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                            _Round(icon: Icons.call_end, label: 'Decline', color: l.red, onTap: m.declineCall),
-                            _Round(icon: Icons.call, label: 'Answer', color: l.accent, onTap: m.answerCall),
-                          ])
-                        : Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                            _Round(
-                                icon: c.muted ? Icons.mic_off : Icons.mic,
-                                label: c.muted ? 'Unmute' : 'Mute',
-                                color: c.muted ? l.foreground : l.raised,
-                                iconColor: c.muted ? l.bar : l.foreground,
-                                onTap: m.toggleMute),
-                            _Round(icon: Icons.call_end, label: 'Hang up', color: l.red, onTap: m.hangUp),
-                            _Round(
-                                icon: Icons.volume_up,
-                                label: 'Speaker',
-                                color: c.speaker ? l.foreground : l.raised,
-                                iconColor: c.speaker ? l.bar : l.foreground,
-                                onTap: m.toggleSpeaker),
-                          ]),
-                  ),
-              ]),
+              // The whole width, and the buttons' room kept once the call is over, so
+              // "call ended" shows where the call was (no jump to the left or down).
+              child: SizedBox(
+                width: double.infinity,
+                child: Column(
+                  children: [
+                    const Spacer(flex: 2),
+                    Initial(name, model: m, size: 112),
+                    const SizedBox(height: 24),
+                    Text(
+                      name,
+                      style: TextStyle(color: l.bright, fontSize: 24),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(c == null ? '' : _status(c), style: TextStyle(color: l.quiet, fontSize: 15)),
+                    const Spacer(flex: 3),
+                    if (c != null)
+                      Visibility(
+                        visible: !c.over,
+                        maintainSize: true,
+                        maintainAnimation: true,
+                        maintainState: true,
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 48),
+                          child: c.ringing
+                              ? Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                                  children: [
+                                    _Round(icon: Icons.call_end, label: 'Decline', color: l.red, onTap: m.declineCall),
+                                    _Round(icon: Icons.call, label: 'Answer', color: l.accent, onTap: m.answerCall),
+                                  ],
+                                )
+                              : Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                                  children: [
+                                    _Round(
+                                      icon: c.muted ? Icons.mic_off : Icons.mic,
+                                      label: c.muted ? 'Unmute' : 'Mute',
+                                      color: c.muted ? l.foreground : l.raised,
+                                      iconColor: c.muted ? l.bar : l.foreground,
+                                      onTap: m.toggleMute,
+                                    ),
+                                    _Round(icon: Icons.call_end, label: 'Hang up', color: l.red, onTap: m.hangUp),
+                                    _Round(
+                                      icon: Icons.volume_up,
+                                      label: 'Speaker',
+                                      color: c.speaker ? l.foreground : l.raised,
+                                      iconColor: c.speaker ? l.bar : l.foreground,
+                                      onTap: m.toggleSpeaker,
+                                    ),
+                                  ],
+                                ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
         );
@@ -187,18 +212,21 @@ class _Round extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(mainAxisSize: MainAxisSize.min, children: [
-      Material(
-        color: color,
-        shape: const CircleBorder(),
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onTap,
-          child: SizedBox(width: 68, height: 68, child: Icon(icon, size: 30, color: iconColor ?? Colors.white)),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Material(
+          color: color,
+          shape: const CircleBorder(),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onTap,
+            child: SizedBox(width: 68, height: 68, child: Icon(icon, size: 30, color: iconColor ?? Colors.white)),
+          ),
         ),
-      ),
-      const SizedBox(height: 8),
-      Text(label, style: const TextStyle(fontSize: 12)),
-    ]);
+        const SizedBox(height: 8),
+        Text(label, style: const TextStyle(fontSize: 12)),
+      ],
+    );
   }
 }
