@@ -245,6 +245,14 @@ pub fn start(paths: AppPaths) -> Result<()> {
     Ok(())
 }
 
+/// The same settings for a new account, given when it is created.
+fn phone_details() -> copper_jami::Details {
+    #[cfg(target_os = "android")]
+    return copper_jami::dht_proxy_details();
+    #[cfg(not(target_os = "android"))]
+    copper_jami::Details::new()
+}
+
 /// Android keeps libjami running in the background: as a DHT node it kept the radio
 /// awake and emptied the battery in a day, so it goes through the DHT proxy there.
 fn phone_settings(account: &str) {
@@ -304,10 +312,7 @@ pub fn restore(data: Vec<u8>, password: String, scratch: String) -> Result<Strin
     std::fs::create_dir_all(&scratch)?;
     let path = std::path::Path::new(&scratch).join(format!("{}.gz", h.account));
     std::fs::write(&path, &archive)?;
-    let id = copper_jami::import_archive(&path.to_string_lossy());
-    if let Ok(id) = &id {
-        phone_settings(id);
-    }
+    let id = copper_jami::import_archive_with(&path.to_string_lossy(), &phone_details());
     // libjami reads the archive while it loads the account, after addAccount returns.
     std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_secs(30));

@@ -241,7 +241,14 @@ pub fn export_archive(account: &str, path: &str) -> Result<()> {
 /// Add an account from an archive file (a restore): the same Jami id, with a new device
 /// certificate for this machine. Returns the new account's local id.
 pub fn import_archive(path: &str) -> Result<String> {
+    import_archive_with(path, &Details::new())
+}
+
+/// [`import_archive`] with more account settings from the start (changing them while
+/// libjami loads the archive left a restored phone without sync until it restarted).
+pub fn import_archive_with(path: &str, extra: &Details) -> Result<String> {
     let mut details: Details = typed("getAccountTemplate", json!(["RING"]))?;
+    details.extend(extra.clone());
     details.insert("Account.type".into(), "RING".into());
     details.insert("Account.archivePath".into(), path.into());
     details.insert("Account.archivePassword".into(), String::new());
@@ -298,6 +305,11 @@ pub fn revoke_device(account: &str, device: &str) -> Result<bool> {
 /// woken by its system after being suspended).
 pub fn connectivity_changed() -> Result<()> {
     call("connectivityChanged", json!([])).map(drop)
+}
+
+/// The setting [`use_dht_proxy`] changes, for [`import_archive_with`].
+pub fn dht_proxy_details() -> Details {
+    Details::from([("Account.proxyEnabled".into(), "true".into())])
 }
 
 /// Reach the DHT through a proxy (libjami's default list, dhtproxy.jami.net) instead of
