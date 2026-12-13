@@ -26,8 +26,9 @@ mobile/                    the Flutter app (Flutter 3.47.6, pinned in tools/buil
 **Sharing a build**: the pre-release `android-latest` on GitHub holds the newest
 release APK as `copper-android.apk` (one link for testers; its tag is not a version, so
 the desktop updater skips it). After `COPPER_MOBILE_MODE=release mobile/tools/build.sh apk`
-(or `scripts/remote-build.sh mobile apk`): `gh release upload android-latest
-<apk>#copper-android.apk --clobber` and the commit in its notes. APKs are signed with the
+(or `scripts/remote-build.sh mobile apk`): copy the APK to a file named
+`copper-android.apk`, `gh release upload android-latest copper-android.apk --clobber`,
+and put the commit in its notes. APKs are signed with the
 build machine's debug key: a build from another machine does not install over it.
 
 **libjami on Android** comes from `android/build.sh libs`: the gradle CMake build's
