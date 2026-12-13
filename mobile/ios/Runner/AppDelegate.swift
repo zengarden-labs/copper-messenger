@@ -1,6 +1,7 @@
 import AVFoundation
 import AudioToolbox
 import BackgroundTasks
+import CallKit
 import Flutter
 import UIKit
 import UserNotifications
@@ -200,16 +201,25 @@ final class Notify: NSObject, UNUserNotificationCenterDelegate {
 
 /// The phone's side of calls for lib/calls.dart, on the channel `copper/call`, as Android's
 /// Calls.kt. libjami plays and records the call itself (its CoreAudio layer, which sets up
-/// the audio session); this rings, routes the sound and keeps the screen dark at the ear.
+/// and activates the audio session); this tells CallKit about the call, routes the sound
+/// and keeps the screen dark at the ear.
 ///
-/// Dart to here: `incoming` (ring: in the app, the alert sound every few seconds; outside,
-/// a notification with Answer and Decline), `active` (talking: the earpiece, the proximity
-/// sensor), `speaker`, `ended`, `ready` (returns the action a notification took before
-/// Dart listened). Here to Dart: `answer`, `decline`, `open`, each with the call id.
+/// CallKit shows the system's call screens: ringing over the lock screen (or a banner on an
+/// unlocked phone) with Answer and Decline, the green indicator while talking, mute and
+/// end from the system's screen, Bluetooth and car buttons. Every answer goes through
+/// CallKit (the app's own button asks it too), and Dart is told to answer once CallKit has
+/// activated the audio session, so libjami's audio starts on an active session. If
+/// CallKit refuses a call (Focus, say), the app rings itself or posts a notification with
+/// Answer and Decline, as before.
+///
+/// Dart to here: `incoming`, `outgoing`, `answer` (the app's Answer button), `mute`,
+/// `active` (talking: the earpiece, the proximity sensor), `speaker`, `ended`, `ready`
+/// (returns the action taken before Dart listened). Here to Dart: `answer`, `decline`,
+/// `hangup`, `mute`, `unmute`, `open`, each with the call id.
 ///
 /// Without push (a paid developer account) a call reaches the iPhone only while Copper
 /// runs: open, in the half minute after you leave it, or in a background refresh.
-final class Calls: NSObject {
+final class Calls: NSObject, CXProviderDelegate {
   static let category = UNNotificationCategory(
     identifier: "call",
     actions: [
@@ -217,14 +227,40 @@ final class Calls: NSObject {
       UNNotificationAction(identifier: "decline", title: "Decline", options: [.destructive]),
     ],
     intentIdentifiers: [], options: [])
-  /// The system's alert sound for ringing (it vibrates when the phone is on silent).
+  /// The system's alert sound for ringing in the app when CallKit is not used.
   private static let ringSound: SystemSoundID = 1005
 
   private var channel: FlutterMethodChannel?
   private var ready = false
   private var pending: [String: String]?
   private var ringing: Timer?
+  /// The call (libjami's id) and its CallKit id; nil uuid when CallKit refused it.
   private var call: String?
+  private var uuid: UUID?
+  private var incoming = false
+  private var answered = false
+  /// Answered in CallKit, told to Dart once the audio session is active.
+  private var answering: String?
+  private var muted = false
+  /// Keeps Copper running while a call rings in the background.
+  private var keep: UIBackgroundTaskIdentifier = .invalid
+
+  private let provider: CXProvider = {
+    let c = CXProviderConfiguration()
+    c.supportsVideo = false
+    c.maximumCallGroups = 1
+    c.maximumCallsPerCallGroup = 1
+    c.supportedHandleTypes = [.generic]
+    // A Copper call in the Phone app's Recents would do nothing when tapped.
+    c.includesCallsInRecents = false
+    return CXProvider(configuration: c)
+  }()
+  private let controller = CXCallController()
+
+  override init() {
+    super.init()
+    provider.setDelegate(self, queue: nil)
+  }
 
   func attach(_ messenger: FlutterBinaryMessenger) {
     let ch = FlutterMethodChannel(name: "copper/call", binaryMessenger: messenger)
@@ -234,8 +270,14 @@ final class Calls: NSObject {
       switch c.method {
       case "incoming":
         self.incoming(a["call"] as? String ?? "", a["name"] as? String ?? "")
+      case "outgoing":
+        self.outgoing(a["call"] as? String ?? "", a["name"] as? String ?? "")
+      case "answer":
+        self.answer()
+      case "mute":
+        self.mute(a["on"] as? Bool ?? false)
       case "active":
-        self.active()
+        self.active(a["name"] as? String ?? "")
       case "speaker":
         self.speaker(a["on"] as? Bool ?? false)
       case "ended":
@@ -253,10 +295,82 @@ final class Calls: NSObject {
     channel = ch
   }
 
+  private func say(_ what: String, _ id: String) {
+    if ready, let channel {
+      channel.invokeMethod(what, arguments: id)
+    } else {
+      pending = ["call": id, "action": what]
+    }
+  }
+
+  private func update(_ name: String) -> CXCallUpdate {
+    let u = CXCallUpdate()
+    u.remoteHandle = CXHandle(type: .generic, value: name)
+    u.localizedCallerName = name
+    u.hasVideo = false
+    u.supportsHolding = false
+    u.supportsGrouping = false
+    u.supportsUngrouping = false
+    u.supportsDTMF = false
+    return u
+  }
+
   private func incoming(_ id: String, _ name: String) {
+    reset()
     call = id
+    incoming = true
+    let u = UUID()
+    uuid = u
+    keepRunning()
+    provider.reportNewIncomingCall(with: u, update: update(name)) { [weak self] error in
+      guard let self, error != nil, self.call == id else { return }
+      // CallKit said no (Focus, a blocked caller, …): ring the old way.
+      self.uuid = nil
+      self.ringOurselves(id, name)
+    }
+  }
+
+  private func outgoing(_ id: String, _ name: String) {
+    reset()
+    call = id
+    incoming = false
+    answered = true
+    let u = UUID()
+    uuid = u
+    let start = CXStartCallAction(call: u, handle: CXHandle(type: .generic, value: name))
+    controller.request(CXTransaction(action: start)) { [weak self] error in
+      guard let self, self.uuid == u else { return }
+      if error != nil {
+        self.uuid = nil
+        return
+      }
+      self.provider.reportCall(with: u, updated: self.update(name))
+    }
+  }
+
+  /// The app's Answer button: through CallKit, which then tells Dart.
+  private func answer() {
+    guard let call else { return }
+    if let uuid, !answered {
+      controller.request(CXTransaction(action: CXAnswerCallAction(call: uuid))) { [weak self] error in
+        if error != nil { self?.say("answer", call) }
+      }
+    } else {
+      say("answer", call)
+    }
+  }
+
+  /// The app's mute button: CallKit's screen shows it too.
+  private func mute(_ on: Bool) {
+    muted = on
+    if let uuid {
+      controller.request(CXTransaction(action: CXSetMutedCallAction(call: uuid, muted: on))) { _ in }
+    }
+  }
+
+  /// CallKit refused the call: ring in the app, or a notification with Answer and Decline.
+  private func ringOurselves(_ id: String, _ name: String) {
     if UIApplication.shared.applicationState == .active {
-      // On screen: Dart shows the call; ring until it is answered or gone.
       ring()
       ringing = Timer.scheduledTimer(withTimeInterval: 2.5, repeats: true) { [weak self] _ in self?.ring() }
     } else {
@@ -282,10 +396,30 @@ final class Calls: NSObject {
     }
   }
 
+  private func keepRunning() {
+    letGo()
+    keep = UIApplication.shared.beginBackgroundTask(withName: "copper.call") { [weak self] in self?.letGo() }
+  }
+
+  private func letGo() {
+    if keep != .invalid {
+      UIApplication.shared.endBackgroundTask(keep)
+      keep = .invalid
+    }
+  }
+
   /// Talking: the earpiece (libjami's output 3), the screen dark at the ear and awake
   /// otherwise; `UIBackgroundModes: audio` keeps the call going when the phone locks.
-  private func active() {
+  private func active(_ name: String) {
     stopRinging()
+    answered = true
+    if let uuid, !incoming {
+      provider.reportOutgoingCall(with: uuid, connectedAt: nil)
+    } else if let uuid, answering == nil {
+      // Answered without CallKit knowing (should not happen): tell it.
+      controller.request(CXTransaction(action: CXAnswerCallAction(call: uuid))) { _ in }
+    }
+    letGo()
     UIApplication.shared.isIdleTimerDisabled = true
     UIDevice.current.isProximityMonitoringEnabled = true
   }
@@ -296,21 +430,86 @@ final class Calls: NSObject {
     UIDevice.current.isProximityMonitoringEnabled = !on
   }
 
+  /// Over in Dart (hung up here or there, declined, failed): CallKit ends it too.
   private func ended() {
     stopRinging()
-    call = nil
+    if let uuid {
+      provider.reportCall(with: uuid, endedAt: nil, reason: answered ? .remoteEnded : .unanswered)
+    }
+    reset()
     UIApplication.shared.isIdleTimerDisabled = false
     UIDevice.current.isProximityMonitoringEnabled = false
+  }
+
+  private func reset() {
+    call = nil
+    uuid = nil
+    incoming = false
+    answered = false
+    answering = nil
+    muted = false
+    letGo()
   }
 
   /// A call notification's button, or a tap on it (show the call).
   func tapped(_ id: String, _ action: String) {
     stopRinging()
-    let what = action == "answer" || action == "decline" ? action : "open"
-    if ready, let channel {
-      channel.invokeMethod(what, arguments: id)
-    } else {
-      pending = ["call": id, "action": what]
+    say(action == "answer" || action == "decline" ? action : "open", id)
+  }
+
+  // MARK: CallKit
+
+  /// The audio session is set up as libjami sets it, before CallKit activates it.
+  private func prepareAudio() {
+    try? AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetooth])
+  }
+
+  func providerDidReset(_ provider: CXProvider) {
+    if let call { say("hangup", call) }
+    reset()
+  }
+
+  func provider(_ provider: CXProvider, perform action: CXStartCallAction) {
+    prepareAudio()
+    provider.reportOutgoingCall(with: action.callUUID, startedConnectingAt: nil)
+    action.fulfill()
+  }
+
+  func provider(_ provider: CXProvider, perform action: CXAnswerCallAction) {
+    guard action.callUUID == uuid, let call else { return action.fail() }
+    prepareAudio()
+    answered = true
+    answering = call
+    action.fulfill()
+    // If iOS does not say the session is active, answer anyway.
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.answerNow() }
+  }
+
+  func provider(_ provider: CXProvider, didActivate audioSession: AVAudioSession) {
+    answerNow()
+  }
+
+  func provider(_ provider: CXProvider, didDeactivate audioSession: AVAudioSession) {}
+
+  private func answerNow() {
+    guard let id = answering else { return }
+    answering = nil
+    say("answer", id)
+  }
+
+  func provider(_ provider: CXProvider, perform action: CXEndCallAction) {
+    if action.callUUID == uuid, let call {
+      say(answered ? "hangup" : "decline", call)
+      reset()
     }
+    action.fulfill()
+  }
+
+  func provider(_ provider: CXProvider, perform action: CXSetMutedCallAction) {
+    if action.callUUID == uuid, let call, action.isMuted != muted {
+      muted = action.isMuted
+      say(muted ? "mute" : "unmute", call)
+    }
+    action.fulfill()
   }
 }

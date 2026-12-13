@@ -712,11 +712,14 @@ and **Decline**; an accepted one becomes a chat.
   **Decline**. While talking: **Mute**, **Hang up**, **Speaker** (the earpiece otherwise,
   the screen off against your ear); leaving the screen keeps the call, its notification
   brings it back and hangs up. One call at a time. Video and Bluetooth headsets come later.
-- **Calls on the iPhone** (audio): the same buttons. A call rings while Copper is open
-  (the alert sound, a vibration on silent) or shows a notification with **Answer** and
-  **Decline** in the half minute after you leave it; with Copper closed it cannot reach
-  the iPhone (no push without a paid Apple account). The screen goes dark against your ear,
-  and the call goes on when the phone locks.
+- **Calls on the iPhone** (audio): the iPhone's own call screens (CallKit). A call rings
+  like a phone call, full screen over the lock screen or a banner on an unlocked phone,
+  with **Answer** and **Decline**; while talking, the green indicator, and **Mute** and
+  **End** on the iPhone's call screen as in Copper's. It reaches the iPhone while Copper
+  runs (open, or the half minute after you leave it); with Copper closed it cannot (no
+  push without a paid Apple account). If the iPhone turns the call away (a Focus), Copper
+  rings itself or shows a notification with Answer and Decline. The screen goes dark
+  against your ear, and the call goes on when the phone locks.
 
 ## Log
 - 0.6.0.dev10 (2026-12-11): **Joma is now Copper** (D-33): the app, the `copper`

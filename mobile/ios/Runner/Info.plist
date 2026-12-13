@@ -12,6 +12,7 @@
 	<array>
 		<string>fetch</string>
 		<string>audio</string>
+		<string>voip</string>
 	</array>
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>

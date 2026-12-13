@@ -88,14 +88,22 @@ ConnectionService (D-29 question 3).
 channel. libjami's CoreAudio layer (`coreaudio/ios/corelayer.mm`, VoiceProcessingIO) plays
 and records the call and sets up the audio session, as in the paused SwiftUI app; its
 default output (0) forces the loudspeaker, so `start` sets output 3 (the earpiece, or a
-headset when one is on), and the speaker button is `overrideOutputAudioPort`. Ringing: in
-the app, the system alert sound (1005) every 2.5 s, which only vibrates on silent; outside
-it, a local notification with Answer (opens the app) and Decline. While talking: the
-proximity sensor (off on the loudspeaker), no screen lock, and `UIBackgroundModes: audio`
-keeps the call going when the phone locks. Without push a call reaches the iPhone only
-while Copper runs (open, the half minute after leaving it, a background refresh). Not
-yet: CallKit (the system's call screen; it wants VoIP push to ring a closed app),
-Bluetooth, video.
+headset when one is on), and the speaker button is `overrideOutputAudioPort`. Ringing and
+the call go through CallKit (`CXProvider`, one call, generic handles, not in Recents since
+a tap there would do nothing): `incoming` reports the call (and a background task keeps
+Copper running while it rings), `outgoing` asks a `CXStartCallAction`, `active` reports an
+outgoing call connected, `ended` reports the call ended. Every answer goes through
+CallKit, the app's button included (`answer` asks a `CXAnswerCallAction`), and Dart hears
+`answer` once CallKit has activated the audio session (`didActivate`, or after 1.5 s), so
+libjami's audio unit starts on an active session; libjami sets the same category and
+mode itself. Mute goes both ways (`CXSetMutedCallAction`). If CallKit refuses a call
+(Focus, blocked), the old way: the system alert sound (1005) every 2.5 s in the app, a
+local notification with Answer and Decline outside it. While talking: the proximity
+sensor (off on the loudspeaker), no screen lock, and `UIBackgroundModes: audio` keeps the
+call going when the phone locks. Without push a call reaches the iPhone only while Copper
+runs (open, the half minute after leaving it, a background refresh): VoIP push (PushKit)
+needs a paid account. Not yet: the speaker chosen on CallKit's screen does not show in
+Copper's, Bluetooth, video.
 
 **Folders**: Application Support/jami (config in `config/`) and the cache's `jami`, as
 the SwiftUI app does it.

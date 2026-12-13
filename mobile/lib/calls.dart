@@ -47,10 +47,18 @@ class CallBridge {
     if (!supported) return;
     try {
       await _ch.invokeMethod<void>(method, args);
-    } on PlatformException catch (_) {}
+    } on PlatformException catch (_) {
+    } on MissingPluginException catch (_) {
+      // A method only one side has (iOS's outgoing, answer and mute go to CallKit).
+    }
   }
 
   Future<void> incoming(String call, String name) => _say('incoming', {'call': call, 'name': name});
+  Future<void> outgoing(String call, String name) => _say('outgoing', {'call': call, 'name': name});
+
+  /// The app's Answer button on iOS: CallKit answers, then says `answer` back.
+  Future<void> answer() => _say('answer');
+  Future<void> mute(bool on) => _say('mute', {'on': on});
   Future<void> active(String call, String name) => _say('active', {'call': call, 'name': name});
   Future<void> speaker(bool on) => _say('speaker', {'on': on});
   Future<void> ended() => _say('ended');

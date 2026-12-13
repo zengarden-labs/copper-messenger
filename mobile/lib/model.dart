@@ -107,12 +107,16 @@ class CopperModel extends ChangeNotifier {
     if (call?.id != id) return;
     switch (action) {
       case 'answer':
-        answerCall();
+        answerCall(system: true);
         _openCall();
       case 'decline':
         declineCall();
       case 'hangup':
         hangUp();
+      case 'mute':
+        setMute(true);
+      case 'unmute':
+        setMute(false);
       default:
         _openCall();
     }
@@ -137,6 +141,7 @@ class CopperModel extends ChangeNotifier {
     try {
       final id = await copper.placeCall(account: a.id, to: to);
       call = Call(id, c.peers.first, incoming: false, state: 'CONNECTING');
+      calls.outgoing(id, title(c));
       // States that came before placeCall returned.
       final early = _early.remove(id);
       if (early != null) _callState(id, early);
@@ -150,9 +155,15 @@ class CopperModel extends ChangeNotifier {
     }
   }
 
-  Future<void> answerCall() async {
+  /// Answer the ringing call. On iOS the app's button asks CallKit, which answers
+  /// through the phone ([system], once the audio session is active).
+  Future<void> answerCall({bool system = false}) async {
     final a = account, c = call;
     if (a == null || c == null || !c.ringing) return;
+    if (Platform.isIOS && !system) {
+      await calls.answer();
+      return;
+    }
     if (!await _microphone()) {
       await declineCall();
       return;
@@ -178,11 +189,18 @@ class CopperModel extends ChangeNotifier {
   }
 
   Future<void> toggleMute() async {
+    final c = call;
+    if (c == null) return;
+    await setMute(!c.muted);
+    calls.mute(c.muted);
+  }
+
+  Future<void> setMute(bool on) async {
     final a = account, c = call;
-    if (a == null || c == null) return;
-    c.muted = !c.muted;
+    if (a == null || c == null || c.muted == on) return;
+    c.muted = on;
     notifyListeners();
-    await copper.mute(account: a.id, call: c.id, mute: c.muted).catchError((_) {});
+    await copper.mute(account: a.id, call: c.id, mute: on).catchError((_) {});
   }
 
   void toggleSpeaker() {
