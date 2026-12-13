@@ -28,7 +28,8 @@ release APK as `copper-android.apk` (one link for testers; its tag is not a vers
 the desktop updater skips it). After `COPPER_MOBILE_MODE=release mobile/tools/build.sh apk`
 (or `scripts/remote-build.sh mobile apk`): copy the APK to a file named
 `copper-android.apk`, `gh release upload android-latest copper-android.apk --clobber`,
-and put the commit in its notes. APKs are signed with the
+put the commit in its notes, and move the tag (`git tag -f android-latest && git push -f
+origin android-latest`). APKs are signed with the
 build machine's debug key: a build from another machine does not install over it.
 
 **libjami on Android** comes from `android/build.sh libs`: the gradle CMake build's
