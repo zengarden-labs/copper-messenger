@@ -7,9 +7,19 @@ import '../model.dart';
 import '../theme/palette.dart';
 import '../theme/palettes.g.dart';
 
-class SettingsScreen extends StatelessWidget {
+class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key, required this.model});
   final CopperModel model;
+
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  /// The theme list is open (closed, only the active theme shows).
+  bool _themes = false;
+
+  CopperModel get model => widget.model;
 
   @override
   Widget build(BuildContext context) {
@@ -27,8 +37,12 @@ class SettingsScreen extends StatelessWidget {
               title: Text(title),
               subtitle: subtitle == null ? null : Text(subtitle),
               trailing: model.themeChoice == choice ? Icon(Icons.check, color: l.accent) : null,
-              onTap: () => model.setTheme(choice),
+              onTap: () {
+                model.setTheme(choice);
+                setState(() => _themes = false);
+              },
             );
+        final chosen = model.themeChoice == 'desktop' ? null : Palette.named(model.themeChoice);
         final a = model.account;
         String short(String id) => id.length > 8 ? id.substring(0, 8) : id;
         Widget pair(String key, String value, {bool copy = false}) => ListTile(
@@ -69,10 +83,23 @@ class SettingsScreen extends StatelessWidget {
                 ),
             ],
             head('Theme'),
-            row('desktop', 'Same as my desktop', desktop ?? Palette.standard,
-                subtitle: desktop == null ? 'not heard from your desktop yet' : desktop.title),
-            const Divider(),
-            for (final p in palettes) ...[row(p.name, p.title, p), const Divider()],
+            if (!_themes)
+              // Only the active theme; a tap opens the list.
+              ListTile(
+                leading: Swatch(chosen ?? desktop ?? Palette.standard, rounded: l.rounded),
+                title: Text(chosen?.title ?? 'Same as my desktop'),
+                subtitle: chosen != null
+                    ? null
+                    : Text(desktop == null ? 'not heard from your desktop yet' : desktop.title),
+                trailing: Icon(Icons.expand_more, color: l.quiet),
+                onTap: () => setState(() => _themes = true),
+              )
+            else ...[
+              row('desktop', 'Same as my desktop', desktop ?? Palette.standard,
+                  subtitle: desktop == null ? 'not heard from your desktop yet' : desktop.title),
+              const Divider(),
+              for (final p in palettes) ...[row(p.name, p.title, p), const Divider()],
+            ],
             head('Corners'),
             SwitchListTile(
               tileColor: l.panel,

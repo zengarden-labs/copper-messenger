@@ -681,8 +681,8 @@ and **Decline**; an accepted one becomes a chat.
 - **Copper's look**: Omarchy's 23 themes, JetBrains Mono, square corners (rounded when
   your desktop says so), **Same as my desktop** by default; the sliders in Chats open
   Settings: your account (name, username, Jami ID, a long press copies it, state), your
-  devices (this one first, updated when one is linked or revoked), then the theme list
-  and the corners, as in the iOS app. Copper's icon.
+  devices (this one first, updated when one is linked or revoked), then the theme (only the
+  active one; a tap opens the list) and the corners, as in the iOS app. Copper's icon.
 - **Photos and files**: pictures show in the chat (they come by themselves up to 50 MB),
   tap one for the whole picture (pinch to zoom, share or save); other files show name and
   size, come on a tap, and a second tap opens them in another app or saves them. **+**
