@@ -466,6 +466,46 @@ class CopperModel extends ChangeNotifier {
     });
   }
 
+  /// People this account talks to one to one, by name.
+  List<String> get contacts {
+    final out = {for (final c in chats.values) if (c.peers.length == 1 && c.title.isEmpty) c.peers.first}.toList();
+    out.sort((a, b) => name(a).toLowerCase().compareTo(name(b).toLowerCase()));
+    return out;
+  }
+
+  /// The one-to-one chat with [uri], if there is one.
+  Chat? chatWith(String uri) {
+    for (final c in chats.values) {
+      if (c.peers.length == 1 && c.peers.first == uri && c.title.isEmpty) return c;
+    }
+    return null;
+  }
+
+  /// Ask [uri] to talk; the chat is there at once (it waits for them to accept).
+  /// Returns an error to show, or null.
+  Future<String?> addContact(String uri) async {
+    final a = account;
+    if (a == null) return 'No account';
+    if (uri == a.uri) return 'That is you';
+    try {
+      await copper.addContact(account: a.id, uri: uri);
+    } catch (e) {
+      return 'Could not add: $e';
+    }
+    _askName(a.id, uri);
+    await refresh();
+    return null;
+  }
+
+  /// A group with [members], invited at once; returns its chat, or throws.
+  Future<Chat?> newGroup(String title, List<String> members) async {
+    final a = account;
+    if (a == null) return null;
+    final id = await copper.newGroup(account: a.id, title: title, members: members);
+    await refresh();
+    return chats[id];
+  }
+
   /// A conversation's name: its title, else its peers' usernames (or short ids).
   String title(Chat c) {
     if (c.title.isNotEmpty) return c.title;

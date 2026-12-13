@@ -442,6 +442,28 @@ pub fn decline(account: String, conversation: String) -> Result<()> {
     copper_jami::decline_request(&account, &conversation)
 }
 
+/// Ask someone to talk (their Jami id): libjami starts the one-to-one conversation at
+/// once (it shows with them as its peer) and sends the request; their messages come once
+/// they accept.
+pub fn add_contact(account: String, uri: String) -> Result<()> {
+    copper_jami::add_contact(&account, bare(&uri))
+}
+
+/// A group with a title and these members (Jami ids), each invited; returns its id.
+pub fn new_group(account: String, title: String, members: Vec<String>) -> Result<String> {
+    let id = copper_jami::start_conversation(&account)?;
+    let title = title.trim();
+    if !title.is_empty() {
+        let mut infos = copper_jami::Details::new();
+        infos.insert("title".into(), title.into());
+        copper_jami::update_conversation_infos(&account, &id, &infos)?;
+    }
+    for m in &members {
+        copper_jami::add_member(&account, &id, bare(m))?;
+    }
+    Ok(id)
+}
+
 /// Ask for the last `n` messages; they come as [`CopperEvent::Loaded`].
 pub fn load(account: String, conversation: String, n: u32) -> Result<u32> {
     copper_jami::load_conversation(&account, &conversation, "", n)

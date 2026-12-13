@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../model.dart';
 import '../src/rust/api/copper.dart' as copper;
 import 'conversation.dart';
+import 'new_chat.dart';
 import 'settings.dart';
 
 class ChatsScreen extends StatelessWidget {
@@ -21,6 +22,12 @@ class ChatsScreen extends StatelessWidget {
         title: Text(model.username.isNotEmpty ? model.username : 'Chats'),
         actions: [
           IconButton(
+            tooltip: 'New chat',
+            icon: const Icon(Icons.add),
+            onPressed: () => Navigator.of(context)
+                .push(MaterialPageRoute<void>(builder: (_) => NewChatScreen(model: model))),
+          ),
+          IconButton(
             tooltip: 'Settings',
             icon: const Icon(Icons.tune),
             onPressed: () => Navigator.of(context)
@@ -29,7 +36,7 @@ class ChatsScreen extends StatelessWidget {
         ],
       ),
       body: chats.isEmpty && model.requests.isEmpty
-          ? Center(child: Text('No conversations yet', style: TextStyle(color: l.quiet)))
+          ? Center(child: Text('No conversations yet: + starts one', style: TextStyle(color: l.quiet)))
           : ListView(children: [
               if (model.requests.isNotEmpty) ...[
                 Padding(

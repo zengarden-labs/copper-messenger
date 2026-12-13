@@ -678,6 +678,12 @@ GitHub** copies it and opens the page to paste it in), lists your chats (names f
 contacts' profiles and the name server) and sends and receives messages. **Requests**
 (someone adding you, an invitation to a group) show at the top of Chats with **Accept**
 and **Decline**; an accepted one becomes a chat.
+- **New chat** (**+** in Chats): type a username, a Jami ID or a GitHub name (`gh:alice`:
+  the accounts listed in their public copper.json, with ✓ github.com/alice) and **Add**:
+  the chat opens at once and they get a request; your messages reach them once they
+  accept. Someone you already talk to shows **Open**. **New group**: a title and some of
+  your contacts, each invited. At the bottom your username and Jami ID, with **Share**
+  (a long press copies the ID).
 - **Copper's look**: Omarchy's 23 themes, JetBrains Mono, square corners (rounded when
   your desktop says so), **Same as my desktop** by default; the sliders in Chats open
   Settings: your account (name, username, Jami ID, a long press copies it, state), your
@@ -722,6 +728,9 @@ and **Decline**; an accepted one becomes a chat.
   against your ear, and the call goes on when the phone locks.
 
 ## Log
+- 0.6.0.dev11 (2026-12-13): an invitation to a group whose only other member is someone
+  you already chat with (a group made on the phone with you) shows in Chats; it was taken
+  for a duplicate of your chat with them and hidden, before and after accepting.
 - 0.6.0.dev10 (2026-12-11): **Joma is now Copper** (D-33): the app, the `copper`
   command, the window, the launcher, the tray icon and @copper. The first start moves what
   Joma left: `~/.config/joma`, `~/.cache/joma` and `~/.local/share/joma` become `copper`,

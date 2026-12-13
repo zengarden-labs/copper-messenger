@@ -187,6 +187,8 @@ pub struct Conversation {
     pub unread: u32,
     /// An incoming request not yet accepted.
     pub request: bool,
+    /// A group (libjami's mode is not 0, one-to-one), even with one other member.
+    pub group: bool,
     /// Someone is typing.
     pub composing: bool,
     /// The newest message was loaded (the history may be partial before it).
@@ -518,6 +520,7 @@ impl Model {
         c.own_title = infos.get("title").is_some_and(|t| !t.is_empty());
         c.description = infos.get("description").cloned().unwrap_or_default();
         c.request = request;
+        c.group = infos.get("mode").is_some_and(|m| !m.is_empty() && m != "0");
     }
 
     /// Recompute titles made from member names, after a name arrived.
@@ -541,15 +544,16 @@ impl Model {
     pub fn conversation_with(&self, peer: &str) -> Option<&Conversation> {
         let peer = bare_uri(peer);
         // A feed channel has one other member too (@copper), but it is not a chat with it.
-        self.conversations.values().filter(|c| c.peers.len() == 1 && c.peers[0] == peer && !c.is_copper()).max_by_key(|c| {
+        self.conversations.values().filter(|c| c.peers.len() == 1 && c.peers[0] == peer && !c.group && !c.is_copper()).max_by_key(|c| {
             let said = c.messages.iter().rev().find(|m| m.kind == MsgKind::Text).map_or(0, |m| m.ts);
             (!c.request, said, c.last_ts(), c.id.clone())
         })
     }
 
-    /// A one-to-one conversation shadowed by another with the same peer.
+    /// A one-to-one conversation shadowed by another with the same peer. A group with one
+    /// other member is not one (a phone's new group with you was hidden, 2026-12-13).
     pub fn is_duplicate(&self, c: &Conversation) -> bool {
-        c.peers.len() == 1 && !c.is_copper() && self.conversation_with(&c.peers[0]).is_some_and(|b| b.id != c.id)
+        c.peers.len() == 1 && !c.group && !c.is_copper() && self.conversation_with(&c.peers[0]).is_some_and(|b| b.id != c.id)
     }
 
     /// Find a conversation by id, title or a member's name or URI.
@@ -801,6 +805,24 @@ mod tests {
         assert!(!m.is_duplicate(&m.conversations["ch"]));
         assert_eq!(m.resolve("copper").map(|c| c.id.as_str()), Some("chat"));
         assert_eq!(m.resolve("rust").map(|c| c.id.as_str()), Some("ch"));
+    }
+
+    #[test]
+    fn a_group_with_one_other_member_is_not_a_second_chat() {
+        let mut m = model();
+        let invite: Details = [("from".to_string(), "bob".to_string()), ("title".to_string(), "Testing groups".to_string()), ("mode".to_string(), "2".to_string())].into();
+        m.add_request("g1", &invite);
+        assert!(!m.is_duplicate(&m.conversations["g1"]), "the invitation shows");
+        assert_eq!(m.conversation_with("bob").map(|c| c.id.as_str()), Some("c1"));
+        assert!(!m.is_duplicate(&m.conversations["c1"]));
+        // Accepted: the group's infos and members as libjami gives them.
+        let infos: Details = [("title".to_string(), "Testing groups".to_string()), ("mode".to_string(), "2".to_string())].into();
+        m.set_conversation("g1", &infos, &[[("uri".to_string(), "bob".to_string())].into(), [("uri".to_string(), "me".to_string())].into()], false);
+        assert!(!m.is_duplicate(&m.conversations["g1"]));
+        assert_eq!(m.conversation_with("bob").map(|c| c.id.as_str()), Some("c1"));
+        // An old duplicate one-to-one chat is still hidden.
+        m.set_conversation("c2", &[("mode".to_string(), "0".to_string())].into(), &[[("uri".to_string(), "bob".to_string())].into()], false);
+        assert_eq!(m.conversations.values().filter(|c| c.peers == ["bob"] && m.is_duplicate(c)).count(), 1);
     }
 
     #[test]

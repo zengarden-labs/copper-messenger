@@ -172,3 +172,12 @@ asked again after 10 s, 30 s, then every 2 minutes. A contact request's `title` 
 sender's vCard name (libjami's `infosFromVCard`); a group's invitation carries `mode`.
 The home screen has its own listener on the model: the Navigator keeps the page it
 built first, so rebuilding the app alone does not redraw it.
+
+**New chat** (`lib/find.dart`, `screens/new_chat.dart`): a username goes to the name
+server from Dart (`GET https://ns.jami.net/name/<name>`, for the same reason as above), a
+40-hex Jami ID is taken as it is (the name server answers `addr`), `gh:<login>` reads GitHub's public API without a login
+(the user's id, their gists, the `copper.json` or `joma.json` file; its `github_id` must be
+the user's), as `crates/copper/src/github.rs` does. **Add** is `add_contact` (libjami's
+`addContact`: the one-to-one conversation exists at once and the request is sent). The phone does not keep the desktop's GitHub pin. **New group** is `new_group`:
+`startConversation`, the title in its infos (members' names when none is typed, so the
+list never takes it for a one-to-one chat), then `addConversationMember` for each.

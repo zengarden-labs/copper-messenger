@@ -61,6 +61,23 @@ Future<void> decline({required String account, required String conversation}) =>
       conversation: conversation,
     );
 
+/// Ask someone to talk (their Jami id): libjami starts the one-to-one conversation at
+/// once (it shows with them as its peer) and sends the request; their messages come once
+/// they accept.
+Future<void> addContact({required String account, required String uri}) =>
+    RustLib.instance.api.crateApiCopperAddContact(account: account, uri: uri);
+
+/// A group with a title and these members (Jami ids), each invited; returns its id.
+Future<String> newGroup({
+  required String account,
+  required String title,
+  required List<String> members,
+}) => RustLib.instance.api.crateApiCopperNewGroup(
+  account: account,
+  title: title,
+  members: members,
+);
+
 /// Ask for the last `n` messages; they come as [`CopperEvent::Loaded`].
 Future<int> load({
   required String account,

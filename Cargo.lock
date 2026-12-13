@@ -1149,7 +1149,7 @@ checksum = "6245d59a3e82a7fc217c5828a6692dbc6dfb63a0c8c90495621f7b9d79704a0e"
 
 [[package]]
 name = "copper"
-version = "0.6.0-dev.10"
+version = "0.6.0-dev.11"
 dependencies = [
  "anyhow",
  "copper-backup",
@@ -1177,7 +1177,7 @@ dependencies = [
 
 [[package]]
 name = "copper-backup"
-version = "0.6.0-dev.10"
+version = "0.6.0-dev.11"
 dependencies = [
  "anyhow",
  "argon2",
@@ -1190,7 +1190,7 @@ dependencies = [
 
 [[package]]
 name = "copper-desk"
-version = "0.6.0-dev.10"
+version = "0.6.0-dev.11"
 dependencies = [
  "anyhow",
  "ashpd 0.11.1",
@@ -1216,7 +1216,7 @@ dependencies = [
 
 [[package]]
 name = "copper-jami"
-version = "0.6.0-dev.10"
+version = "0.6.0-dev.11"
 dependencies = [
  "anyhow",
  "cc",
@@ -1227,7 +1227,7 @@ dependencies = [
 
 [[package]]
 name = "copper-mobile"
-version = "0.6.0-dev.10"
+version = "0.6.0-dev.11"
 dependencies = [
  "anyhow",
  "base64",
@@ -1240,7 +1240,7 @@ dependencies = [
 
 [[package]]
 name = "copper-quick"
-version = "0.6.0-dev.10"
+version = "0.6.0-dev.11"
 dependencies = [
  "anyhow",
  "serde",
@@ -1250,7 +1250,7 @@ dependencies = [
 
 [[package]]
 name = "copper-sync"
-version = "0.6.0-dev.10"
+version = "0.6.0-dev.11"
 dependencies = [
  "anyhow",
  "serde",
@@ -1259,7 +1259,7 @@ dependencies = [
 
 [[package]]
 name = "copper-theme"
-version = "0.6.0-dev.10"
+version = "0.6.0-dev.11"
 
 [[package]]
 name = "core-foundation"
