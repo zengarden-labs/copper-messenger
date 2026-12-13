@@ -590,7 +590,7 @@ new entry in a story you follow, notifies, and at most one story every three day
 story card to open the story; its sources and links open in the browser. It installs beside
 the older Joma build (a new id): restore or link the account, then remove Joma. Sizes as in
 the mock-up (0.1.0.dev15): chats on two lines with large avatars, larger text in bubbles,
-a larger bar.
+a larger bar. A story's timeline lists the latest entry first (0.1.0.dev16).
 
 `android/build.sh` builds **copper for Android**: an APK (arm64) at
 `~/builds/copper-android/copper-<version>.apk` (for example `copper-0.1.0.dev2.apk`), installed by hand (open it on the phone and allow

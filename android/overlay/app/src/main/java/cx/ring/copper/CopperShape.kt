@@ -139,11 +139,18 @@ object CopperShape {
      * rectangle ([radius] px, or half the height).
      */
     @JvmStatic
-    fun path(c: Context, kind: Kind, left: Float, top: Float, w: Float, h: Float, seed: Int, radius: Float = -1f, torn: Boolean = kind.torn): Path {
+    fun path(c: Context, kind: Kind, left0: Float, top0: Float, w0: Float, h0: Float, seed: Int, radius: Float = -1f, torn: Boolean = kind.torn): Path {
+        var left = left0; var top = top0; var w = w0; var h = h0
         val p = Path()
         if (w <= 0 || h <= 0) return p
         val density = c.resources.displayMetrics.density
         if (!slanted(c)) {
+            if (kind == Kind.AVATAR) {
+                // A circle on the shorter side, centred (the box is wider for the slanted look).
+                val s = min(w, h)
+                p.addOval(RectF(left + (w - s) / 2, top + (h - s) / 2, left + (w + s) / 2, top + (h + s) / 2), Path.Direction.CW)
+                return p
+            }
             val square = abs(w - h) < 2 * density
             if (square && (kind == Kind.AVATAR || kind == Kind.BUTTON || kind == Kind.BADGE)) {
                 p.addOval(RectF(left, top, left + w, top + h), Path.Direction.CW)
@@ -156,8 +163,17 @@ object CopperShape {
             }
             return p
         }
+        val lean = tan(Math.toRadians(kind.slant.toDouble())).toFloat()
+        if (kind == Kind.AVATAR) {
+            // As high as it is wide: a square side s leaning by s·tan(12°), centred in the box.
+            val s = min(h, w / (1 + lean))
+            left += (w - s * (1 + lean)) / 2
+            top += (h - s) / 2
+            w = s * (1 + lean)
+            h = s
+        }
         // Tall bubbles and cards lean no more than 10 dp, so their text stays inside.
-        val dx = min(min(w * 0.3f, 10 * density), h * tan(Math.toRadians(kind.slant.toDouble())).toFloat())
+        val dx = if (kind == Kind.AVATAR) h * lean else min(min(w * 0.3f, 10 * density), h * lean)
         // The tear in dp, then onto the parallelogram: top edge shifted right by dx.
         val wd = w / density
         val hd = h / density

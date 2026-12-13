@@ -103,13 +103,13 @@ def main():
          "                    cx.ring.copper.CopperQuiet.toggle(requireView(), presenter.copperConversation, item)\n"
          "                }\n")
 
-    # The conversation's header: a larger avatar (46dp, the mock-up's 38px), in the app's shape.
+    # The conversation's header: a larger avatar (46dp high, the mock-up's 38px; 56dp wide for the slant), in the app's shape.
     edit(res / "layout/frag_conversation.xml",
          '                android:id="@+id/conversation_avatar"\n'
          '                android:layout_width="36dp"\n'
          '                android:layout_height="36dp"\n',
          '                android:id="@+id/conversation_avatar"\n'
-         '                android:layout_width="46dp"\n'
+         '                android:layout_width="56dp"\n'
          '                android:layout_height="46dp"\n')
     edit(conv,
          "            conversationAvatar.setImageDrawable(img)\n",

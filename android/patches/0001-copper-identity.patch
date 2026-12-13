@@ -11,8 +11,8 @@
          targetSdk = 37
 -        versionCode = 507
 -        versionName = "20261106-01"
-+        versionCode = 15
-+        versionName = "0.1.0.dev15"
++        versionCode = 16
++        versionName = "0.1.0.dev16"
          testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
          externalNativeBuild {
              cmake {

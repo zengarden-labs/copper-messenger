@@ -468,7 +468,7 @@ object CopperCards {
         // A story: what this update changed, then its last entries (the Feed shows all).
         if (c.isStory) {
             for (l in c.log.take(3)) f.addView(label(ctx, l, 12f, quiet).apply { setPadding(0, dp(ctx, 6), 0, 0) })
-            for (e in c.entries.takeLast(3).reversed()) {
+            for (e in c.entries.sortedByDescending { e -> e.date }.take(3)) {
                 val m = shownMark(e.mark, false)
                 f.addView(label(ctx, "${markGlyph(m)} ${day(e.date)}  ${e.title}", 13f, if (m.isEmpty()) bright else markColor(m, quiet)).apply {
                     setPadding(0, dp(ctx, 4), 0, 0); maxLines = 1; ellipsize = TextUtils.TruncateAt.END

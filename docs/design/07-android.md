@@ -249,6 +249,11 @@ small"): the mock-up's sizes, scaled from its 282px-wide screen to the Pixel 9's
 were never scaled up); in a conversation 40dp avatars beside messages, 16sp bubble text, a
 46dp header avatar in the app's shape with its rim (`CopperShape.header`).
 
+0.1.0.dev16 (2026-12-13, the user): a slanted avatar is as high as it is wide (a square
+side s leaning by s·tan 12°, centred; its box is wider: 72×60dp in the list, 56×46dp in the
+header; round avatars are circles on the shorter side); the bar 60dp with 25dp icons (28dp
+was too big); story timelines newest first (the Feed's story page, its cards, chat cards).
+
 ## Decisions (to revisit after testing on the phone)
 
 - A-1 Build on Jami Android's whole app and reskin it, rather than new screens on its

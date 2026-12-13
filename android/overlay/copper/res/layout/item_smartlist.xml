@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
 copper: a conversation in the list as in the phone shapes mock-up (0.1.0.dev15): a large
-avatar (60dp), the name in bold with the time at the end, the last message under it in the
+avatar (60dp high, 72dp wide: room for the slanted square), the name in bold with the time at the end, the last message under it in the
 quiet colour. The name is bold while unread (SmartListViewHolder). Same ids and view types as Jami's item_smartlist.xml (its code
 binds them).
 -->
@@ -20,10 +20,10 @@ binds them).
 
     <cx.ring.views.AvatarView
         android:id="@+id/photo"
-        android:layout_width="60dp"
+        android:layout_width="72dp"
         android:layout_height="60dp"
         android:layout_centerVertical="true"
-        android:layout_marginEnd="14dp" />
+        android:layout_marginEnd="10dp" />
 
     <!-- copper: quick chat and call on the contacts tab (CopperRows). -->
     <LinearLayout

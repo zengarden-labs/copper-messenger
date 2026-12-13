@@ -29,8 +29,9 @@ object CopperBar {
         return t.data
     }
 
-    /** The bar's height: icons at 28dp as in the mock-up (20px on its 282px-wide screen). */
-    private const val BAR = 64
+    /** The bar's height, and its icons' size (28dp, the mock-up's scale, was too big: user, 2026-12-13). */
+    private const val BAR = 60
+    private const val ICON = 25
 
     private fun dp(v: View, n: Int) = (n * v.resources.displayMetrics.density).toInt()
 
@@ -68,7 +69,7 @@ object CopperBar {
                 contentDescription = item.name
                 tooltipText = item.name
                 scaleType = ImageView.ScaleType.FIT_CENTER
-                val pad = dp(bar, (BAR - 28) / 2)
+                val pad = dp(bar, (BAR - ICON) / 2)
                 setPadding(0, pad, 0, pad)
                 isClickable = true
                 setOnClickListener {
@@ -83,7 +84,7 @@ object CopperBar {
             contentDescription = "accounts"
             tooltipText = "accounts"
             scaleType = ImageView.ScaleType.FIT_CENTER
-            val pad = dp(bar, 13)
+            val pad = dp(bar, 15)
             setPadding(pad, pad, pad, pad)
             isClickable = true
             setOnClickListener { onAvatar() }

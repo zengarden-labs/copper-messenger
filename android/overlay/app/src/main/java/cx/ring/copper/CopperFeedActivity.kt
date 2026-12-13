@@ -411,7 +411,7 @@ class CopperFeedActivity : AppCompatActivity() {
         if (c.isStory) {
             c.log.firstOrNull()?.let { l -> f.addView(text(l, 12f, quiet).apply { setPadding(0, dp(4), 0, 0) }) }
             val read = readOf(c.story)
-            for (e in c.entries.takeLast(3).reversed()) f.addView(entryLine(e, e.found > read, true))
+            for (e in c.entries.sortedByDescending { e -> e.date }.take(3)) f.addView(entryLine(e, e.found > read, true))
         } else if (c.summary.isNotBlank()) f.addView(text(c.summary, 14f, bright).apply {
             setPadding(0, dp(6), 0, 0)
             if (!big) { maxLines = 4; ellipsize = TextUtils.TruncateAt.END }
@@ -574,7 +574,7 @@ class CopperFeedActivity : AppCompatActivity() {
         add(text(CopperCards.whenLine(c) + " · updated " + CopperCards.stamp(it.msg.timestamp), 12f, quiet), 4)
         // What changed: since you read it, or this update.
         val since = storySince
-        val newer = c.entries.filter { e -> since > 0 && e.found > since }
+        val newer = c.entries.filter { e -> since > 0 && e.found > since }.sortedByDescending { e -> e.date }
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(10), dp(8), dp(10), dp(8))
@@ -592,7 +592,8 @@ class CopperFeedActivity : AppCompatActivity() {
         if (c.summary.isNotBlank()) add(text(c.summary, 15f, bright).apply { setLineSpacing(0f, 1.15f) }, 12)
         if (c.why.isNotBlank()) add(text("✦ ${c.why}", 13f, lavender))
         group("timeline")
-        for (e in c.entries) {
+        // The latest first (user, 2026-12-13).
+        for (e in c.entries.sortedByDescending { e -> e.date }) {
             val fresh = if (since == 0L) e.found >= c.updated else e.found > since
             list.addView(LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
