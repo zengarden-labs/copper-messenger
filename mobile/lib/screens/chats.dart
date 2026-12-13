@@ -1,5 +1,7 @@
 // The chat list: conversations with their last text, newest first, rows on the panel's
 // fill with hairlines between them (the desktop's list).
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../model.dart';
@@ -118,7 +120,7 @@ class _RequestRow extends StatelessWidget {
   }
 }
 
-/// An avatar: a name's first letter in the app's shape (slanted and torn by [seedKey],
+/// An avatar: their picture (or a name's first letter) in the app's shape (slanted and torn by [seedKey],
 /// or round), on a colour of the palette; [rim] a 1 px line round it (the chat list's).
 class Initial extends StatelessWidget {
   const Initial(this.name, {super.key, required this.model, this.size = 40, this.seedKey, this.rim});
@@ -139,6 +141,9 @@ class Initial extends StatelessWidget {
     final seed = seedOf(seedKey ?? name);
     final copper = l.p.name == Palette.copper;
     final ground = copper ? Color(_grounds[seed % _grounds.length]) : l.raised;
+    final photo = seedKey == null ? null : model.photos[seedKey];
+    final letter = Text(name.isEmpty ? '?' : name.characters.first.toUpperCase(),
+        style: TextStyle(color: copper ? Colors.white : l.accent, fontWeight: FontWeight.w700, fontSize: size * 0.42));
     return ShapedAvatar(
       seed: seed,
       slanted: l.slanted,
@@ -146,9 +151,11 @@ class Initial extends StatelessWidget {
       fill: ground,
       ink: l.ink,
       rim: rim,
-      child: Text(name.isEmpty ? '?' : name.characters.first.toUpperCase(),
-          style: TextStyle(
-              color: copper ? Colors.white : l.accent, fontWeight: FontWeight.w700, fontSize: size * 0.42)),
+      // Their own picture when their profile has one, filling the shape; else the initial.
+      child: photo != null
+          ? SizedBox.expand(
+              child: Image.file(File(photo), fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, _, _) => letter))
+          : letter,
     );
   }
 }

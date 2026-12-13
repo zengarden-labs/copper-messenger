@@ -9,7 +9,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'copper.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `audio`, `bare`, `decode`, `download_path`, `event`, `of`, `of`, `of`, `phone_details`, `phone_settings`, `saved_file`, `sound`, `vcard_name`
+// These functions are ignored because they are not marked as `pub`: `audio`, `bare`, `decode`, `download_path`, `event`, `keep_photo`, `of`, `of`, `of`, `phone_details`, `phone_settings`, `saved_file`, `sound`, `vcard_name`, `vcard_photo`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `eq`, `fmt`
 
 /// libjami's signals, from [`start`] on; replaces an earlier listener. Call before [`start`].
@@ -41,7 +41,8 @@ Future<String> restore({
 Future<List<Conversation>> conversations({required String account}) =>
     RustLib.instance.api.crateApiCopperConversations(account: account);
 
-/// The names in the peers' vCards libjami keeps (`<account>/profiles/<base64 uri>.vcf`).
+/// The names and pictures in the peers' vCards libjami keeps
+/// (`<account>/profiles/<base64 uri>.vcf`).
 Future<List<PeerName>> names({required String account}) =>
     RustLib.instance.api.crateApiCopperNames(account: account);
 
@@ -366,11 +367,12 @@ sealed class CopperEvent with _$CopperEvent {
     required String name,
   }) = CopperEvent_NameFound;
 
-  /// A peer's profile arrived: the name in its vCard.
+  /// A peer's profile arrived: the name and picture in its vCard (either may be empty).
   const factory CopperEvent.profile({
     required String account,
     required String uri,
     required String name,
+    required String photo,
   }) = CopperEvent_Profile;
 
   /// A message straight from a device (`from`: its Jami id), MIME type to payload; your
@@ -502,12 +504,17 @@ class Message {
 
 class PeerName {
   final String uri;
+
+  /// Empty when the vCard has none.
   final String name;
 
-  const PeerName({required this.uri, required this.name});
+  /// Their picture as a file (see [`keep_photo`]); empty when the vCard has none.
+  final String photo;
+
+  const PeerName({required this.uri, required this.name, required this.photo});
 
   @override
-  int get hashCode => uri.hashCode ^ name.hashCode;
+  int get hashCode => uri.hashCode ^ name.hashCode ^ photo.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -515,7 +522,8 @@ class PeerName {
       other is PeerName &&
           runtimeType == other.runtimeType &&
           uri == other.uri &&
-          name == other.name;
+          name == other.name &&
+          photo == other.photo;
 }
 
 /// Someone waiting for an answer: who, when, and the group's title when it is one.

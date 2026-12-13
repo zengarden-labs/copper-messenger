@@ -979,7 +979,13 @@ impl SseDecode for crate::api::copper::CopperEvent {
                 let mut var_account = <String>::sse_decode(deserializer);
                 let mut var_uri = <String>::sse_decode(deserializer);
                 let mut var_name = <String>::sse_decode(deserializer);
-                return crate::api::copper::CopperEvent::Profile { account: var_account, uri: var_uri, name: var_name };
+                let mut var_photo = <String>::sse_decode(deserializer);
+                return crate::api::copper::CopperEvent::Profile {
+                    account: var_account,
+                    uri: var_uri,
+                    name: var_name,
+                    photo: var_photo,
+                };
             }
             11 => {
                 let mut var_account = <String>::sse_decode(deserializer);
@@ -1219,7 +1225,8 @@ impl SseDecode for crate::api::copper::PeerName {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_uri = <String>::sse_decode(deserializer);
         let mut var_name = <String>::sse_decode(deserializer);
-        return crate::api::copper::PeerName { uri: var_uri, name: var_name };
+        let mut var_photo = <String>::sse_decode(deserializer);
+        return crate::api::copper::PeerName { uri: var_uri, name: var_name, photo: var_photo };
     }
 }
 
@@ -1482,11 +1489,12 @@ impl flutter_rust_bridge::IntoDart for crate::api::copper::CopperEvent {
                 name.into_into_dart().into_dart(),
             ]
             .into_dart(),
-            crate::api::copper::CopperEvent::Profile { account, uri, name } => [
+            crate::api::copper::CopperEvent::Profile { account, uri, name, photo } => [
                 10.into_dart(),
                 account.into_into_dart().into_dart(),
                 uri.into_into_dart().into_dart(),
                 name.into_into_dart().into_dart(),
+                photo.into_into_dart().into_dart(),
             ]
             .into_dart(),
             crate::api::copper::CopperEvent::AccountMessage { account, from, payloads } => [
@@ -1577,7 +1585,12 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::copper::Message> for crate::a
 // Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::copper::PeerName {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
-        [self.uri.into_into_dart().into_dart(), self.name.into_into_dart().into_dart()].into_dart()
+        [
+            self.uri.into_into_dart().into_dart(),
+            self.name.into_into_dart().into_dart(),
+            self.photo.into_into_dart().into_dart(),
+        ]
+        .into_dart()
     }
 }
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::copper::PeerName {}
@@ -1778,11 +1791,12 @@ impl SseEncode for crate::api::copper::CopperEvent {
                 <String>::sse_encode(address, serializer);
                 <String>::sse_encode(name, serializer);
             }
-            crate::api::copper::CopperEvent::Profile { account, uri, name } => {
+            crate::api::copper::CopperEvent::Profile { account, uri, name, photo } => {
                 <i32>::sse_encode(10, serializer);
                 <String>::sse_encode(account, serializer);
                 <String>::sse_encode(uri, serializer);
                 <String>::sse_encode(name, serializer);
+                <String>::sse_encode(photo, serializer);
             }
             crate::api::copper::CopperEvent::AccountMessage { account, from, payloads } => {
                 <i32>::sse_encode(11, serializer);
@@ -1977,6 +1991,7 @@ impl SseEncode for crate::api::copper::PeerName {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.uri, serializer);
         <String>::sse_encode(self.name, serializer);
+        <String>::sse_encode(self.photo, serializer);
     }
 }
 

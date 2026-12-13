@@ -690,7 +690,8 @@ and **Decline**; an accepted one becomes a chat.
   Settings → **Shape**: **slanted** (the default: avatars, buttons and bubbles lean and are
   torn, each its own way and the same way as in the Kotlin app, with a hard ink shadow
   under avatars, buttons and your bubbles) or **round** (circles and soft corners). Chat
-  rows on two lines beside a large avatar with a copper rim; the new chat button floats
+  rows on two lines beside a large avatar with a copper rim (a contact's own picture from
+  their profile fills it; their initial on a copper, verdigris, cupric… ground else); the new chat button floats
   over the list; the conversation's header shows the avatar in the app's shape. A copper
   **wire** runs round the screen: verdigris sweeps round when a message is notified, copper
   runs round once when you send one, blue circles during a call, red pulses while a voice

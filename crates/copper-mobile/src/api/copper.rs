@@ -102,8 +102,8 @@ pub enum CopperEvent {
     /// A name server's answer: `state` 0 found, 1 not valid, 2 not found, 3 no answer
     /// (`query` is what was asked).
     NameFound { account: String, query: String, state: i32, address: String, name: String },
-    /// A peer's profile arrived: the name in its vCard.
-    Profile { account: String, uri: String, name: String },
+    /// A peer's profile arrived: the name and picture in its vCard (either may be empty).
+    Profile { account: String, uri: String, name: String, photo: String },
     /// A message straight from a device (`from`: its Jami id), MIME type to payload; your
     /// desktop sends its theme this way (`application/x-copper-theme+json`).
     AccountMessage { account: String, from: String, payloads: std::collections::HashMap<String, String> },
@@ -159,7 +159,13 @@ fn event(e: Event) -> Option<CopperEvent> {
         Event::CallState { account, call, state, .. } => CopperEvent::CallState { account, call, state },
         Event::ProfileReceived { account, from, vcard } => {
             let text = if !vcard.contains('\n') { std::fs::read_to_string(&vcard).unwrap_or_default() } else { vcard };
-            CopperEvent::Profile { account, uri: bare(&from).into(), name: vcard_name(&text)? }
+            let uri = bare(&from).to_owned();
+            let name = vcard_name(&text).unwrap_or_default();
+            let photo = vcard_photo(&text).and_then(|b| keep_photo(&uri, &b)).unwrap_or_default();
+            if name.is_empty() && photo.is_empty() {
+                return None;
+            }
+            CopperEvent::Profile { account, uri, name, photo }
         }
         _ => return None,
     })
@@ -199,6 +205,67 @@ fn bare(uri: &str) -> &str {
 }
 
 /// The display name inside a vCard (`FN:` or `FN;…:`), as the desktop's model.rs reads it.
+/// The picture of a vCard (`PHOTO;ENCODING=BASE64;TYPE=…:<data>`, folded or not), as the
+/// desktop reads it (crates/copper: avatar::vcard_photo).
+fn vcard_photo(vcard: &str) -> Option<Vec<u8>> {
+    use base64::Engine;
+    let mut lines = vcard.lines().peekable();
+    while let Some(line) = lines.next() {
+        if !line.to_ascii_uppercase().starts_with("PHOTO") {
+            continue;
+        }
+        let (head, data) = line.split_once(':')?;
+        // A URI photo (`VALUE=URI`) is not something we fetch.
+        if head.to_ascii_uppercase().contains("VALUE=URI") || data.starts_with("http") {
+            return None;
+        }
+        let mut b64 = data.trim().to_owned();
+        // Folded lines continue with a space or a tab.
+        while let Some(next) = lines.peek() {
+            if next.starts_with(' ') || next.starts_with('\t') {
+                b64.push_str(next.trim());
+                lines.next();
+            } else {
+                break;
+            }
+        }
+        let b64: String = b64.chars().filter(|c| !c.is_whitespace() && *c != '=').map(|c| match c {
+            '-' => '+',
+            '_' => '/',
+            c => c,
+        }).collect();
+        let bytes = base64::engine::general_purpose::STANDARD_NO_PAD.decode(b64).ok()?;
+        return (bytes.len() > 16).then_some(bytes);
+    }
+    None
+}
+
+/// Keep a peer's picture as `<files>/../avatars/<uri>-<hash>.<png|jpg>`, for Flutter to
+/// show: the name changes with the picture (images are cached by path) and the older ones
+/// of that peer go. Its path, or None when it is no picture we can show.
+fn keep_photo(uri: &str, bytes: &[u8]) -> Option<String> {
+    let ext = match image::guess_format(bytes).ok()? {
+        image::ImageFormat::Png => "png",
+        image::ImageFormat::Jpeg => "jpg",
+        _ => return None,
+    };
+    let dir = std::path::Path::new(FILES.get()?).parent()?.join("avatars");
+    std::fs::create_dir_all(&dir).ok()?;
+    let hash = bytes.iter().fold(0xcbf29ce484222325u64, |h, b| (h ^ *b as u64).wrapping_mul(0x100000001b3));
+    let name = format!("{uri}-{hash:016x}.{ext}");
+    let path = dir.join(&name);
+    if !path.exists() {
+        std::fs::write(&path, bytes).ok()?;
+        for e in std::fs::read_dir(&dir).ok()?.flatten() {
+            let n = e.file_name().to_string_lossy().into_owned();
+            if n.starts_with(&format!("{uri}-")) && n != name {
+                let _ = std::fs::remove_file(e.path());
+            }
+        }
+    }
+    Some(path.to_string_lossy().into_owned())
+}
+
 fn vcard_name(vcard: &str) -> Option<String> {
     vcard
         .lines()
@@ -377,10 +444,14 @@ pub fn conversations(account: String) -> Result<Vec<Conversation>> {
 
 pub struct PeerName {
     pub uri: String,
+    /// Empty when the vCard has none.
     pub name: String,
+    /// Their picture as a file (see [`keep_photo`]); empty when the vCard has none.
+    pub photo: String,
 }
 
-/// The names in the peers' vCards libjami keeps (`<account>/profiles/<base64 uri>.vcf`).
+/// The names and pictures in the peers' vCards libjami keeps
+/// (`<account>/profiles/<base64 uri>.vcf`).
 pub fn names(account: String) -> Vec<PeerName> {
     use base64::Engine;
     let Some(files) = FILES.get() else { return Vec::new() };
@@ -396,8 +467,11 @@ pub fn names(account: String) -> Vec<PeerName> {
         .filter_map(|e| {
             let path = e.path();
             let uri = String::from_utf8(decode(path.file_stem()?.to_str()?)?).ok()?;
-            let name = vcard_name(&std::fs::read_to_string(&path).ok()?)?;
-            Some(PeerName { uri: bare(&uri).into(), name })
+            let uri = bare(&uri).to_owned();
+            let text = std::fs::read_to_string(&path).ok()?;
+            let name = vcard_name(&text).unwrap_or_default();
+            let photo = vcard_photo(&text).and_then(|b| keep_photo(&uri, &b)).unwrap_or_default();
+            (!name.is_empty() || !photo.is_empty()).then_some(PeerName { uri, name, photo })
         })
         .collect()
 }
@@ -669,6 +743,19 @@ mod tests {
         p.insert("application/x-copper-theme+json".into(), r#"{"name":"kanagawa"}"#.into());
         let e = event(Event::AccountMessage { account: "a".into(), from: "ring:me@dev".into(), payloads: p });
         assert!(matches!(e, Some(CopperEvent::AccountMessage { from, payloads, .. }) if from == "me" && payloads.len() == 1));
+    }
+
+    #[test]
+    fn a_vcards_picture_folded_or_not() {
+        // A 1×1 PNG, folded as libjami writes long lines.
+        let png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+        let (a, b) = png.split_at(40);
+        let card = format!("BEGIN:VCARD\nFN:Ann\nPHOTO;ENCODING=BASE64;TYPE=PNG:{a}\n {b}\nEND:VCARD\n");
+        let bytes = vcard_photo(&card).expect("a picture");
+        assert_eq!(&bytes[1..4], b"PNG");
+        assert_eq!(vcard_photo(&format!("BEGIN:VCARD\nPHOTO;ENCODING=BASE64;TYPE=PNG:{png}\nEND:VCARD")), Some(bytes));
+        assert_eq!(vcard_photo("BEGIN:VCARD\nPHOTO;VALUE=URI:https://x/y.png\nEND:VCARD"), None);
+        assert_eq!(vcard_photo("BEGIN:VCARD\nFN:Ann\nEND:VCARD"), None);
     }
 
     #[test]

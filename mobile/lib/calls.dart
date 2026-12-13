@@ -151,7 +151,7 @@ class _CallScreenState extends State<CallScreen> {
                 child: Column(
                   children: [
                     const Spacer(flex: 2),
-                    Initial(name, model: m, size: 112),
+                    Initial(name, model: m, size: 112, seedKey: c?.peer),
                     const SizedBox(height: 24),
                     Text(
                       name,

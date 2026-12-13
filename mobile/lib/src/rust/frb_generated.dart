@@ -1192,6 +1192,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           account: dco_decode_String(raw[1]),
           uri: dco_decode_String(raw[2]),
           name: dco_decode_String(raw[3]),
+          photo: dco_decode_String(raw[4]),
         );
       case 11:
         return CopperEvent_AccountMessage(
@@ -1354,11 +1355,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   PeerName dco_decode_peer_name(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 2)
-      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
     return PeerName(
       uri: dco_decode_String(arr[0]),
       name: dco_decode_String(arr[1]),
+      photo: dco_decode_String(arr[2]),
     );
   }
 
@@ -1632,10 +1634,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_account = sse_decode_String(deserializer);
         var var_uri = sse_decode_String(deserializer);
         var var_name = sse_decode_String(deserializer);
+        var var_photo = sse_decode_String(deserializer);
         return CopperEvent_Profile(
           account: var_account,
           uri: var_uri,
           name: var_name,
+          photo: var_photo,
         );
       case 11:
         var var_account = sse_decode_String(deserializer);
@@ -1865,7 +1869,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_uri = sse_decode_String(deserializer);
     var var_name = sse_decode_String(deserializer);
-    return PeerName(uri: var_uri, name: var_name);
+    var var_photo = sse_decode_String(deserializer);
+    return PeerName(uri: var_uri, name: var_name, photo: var_photo);
   }
 
   @protected
@@ -2133,11 +2138,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         account: final account,
         uri: final uri,
         name: final name,
+        photo: final photo,
       ):
         sse_encode_i_32(10, serializer);
         sse_encode_String(account, serializer);
         sse_encode_String(uri, serializer);
         sse_encode_String(name, serializer);
+        sse_encode_String(photo, serializer);
       case CopperEvent_AccountMessage(
         account: final account,
         from: final from,
@@ -2347,6 +2354,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.uri, serializer);
     sse_encode_String(self.name, serializer);
+    sse_encode_String(self.photo, serializer);
   }
 
   @protected

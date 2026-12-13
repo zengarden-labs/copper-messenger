@@ -61,7 +61,12 @@ paints the shadow, the rim and the fill and clips its child to the inner shape. 
 a `CustomPaint` over every screen (`MaterialApp.builder`) with a rotating `SweepGradient`;
 Flutter cannot read the screen's corner radius, so it uses 44 on iOS and 28 on Android.
 Not yet: the rim in verdigris for unread chats or red while someone calls (the app keeps
-no unread count), the light theme, contacts' own pictures.
+no unread count), the light theme, your own picture.
+
+**Pictures**: `names()` and the `Profile` event read a peer's vCard `PHOTO` (base64,
+folded or not, as the desktop's `avatar::vcard_photo`) and keep it as
+`<support>/avatars/<id>-<hash>.png|jpg` (a new picture gets a new name, since images are
+cached by path; the peer's older one goes); the avatar draws it clipped to its shape.
 
 **Notifications**: Copper has no push, so it notifies only while libjami runs.
 `CopperApplication` starts one Flutter engine for the process and the activity attaches to

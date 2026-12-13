@@ -153,7 +153,7 @@ class _NewChatScreenState extends State<NewChatScreen> {
     final chat = model.chatWith(f.uri);
     final mine = f.uri == model.account?.uri;
     return ListTile(
-      leading: Initial(name, model: model),
+      leading: Initial(name, model: model, seedKey: f.uri),
       title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: l.quiet)),
       trailing: mine
@@ -249,7 +249,7 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
           CheckboxListTile(
             value: _picked.contains(c),
             onChanged: (on) => setState(() => on == true ? _picked.add(c) : _picked.remove(c)),
-            secondary: Initial(model.name(c), model: model),
+            secondary: Initial(model.name(c), model: model, seedKey: c),
             title: Text(model.name(c), maxLines: 1, overflow: TextOverflow.ellipsis),
             controlAffinity: ListTileControlAffinity.trailing,
           ),

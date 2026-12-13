@@ -302,6 +302,9 @@ class CopperModel extends ChangeNotifier {
   final Map<String, Chat> chats = {};
   final Map<String, String> names = {};
 
+  /// Peers' pictures from their vCards, as files (Jami id → path).
+  final Map<String, String> photos = {};
+
   /// People waiting for an answer, newest first.
   List<copper.Request> requests = [];
   String? error;
@@ -424,7 +427,8 @@ class CopperModel extends ChangeNotifier {
     }
     if (a != null) {
       for (final n in await copper.names(account: a.id)) {
-        names[n.uri] = n.name;
+        if (n.name.isNotEmpty) names[n.uri] = n.name;
+        if (n.photo.isNotEmpty) photos[n.uri] = n.photo;
       }
       requests = (await copper.requests(account: a.id))..sort((x, y) => y.received.compareTo(x.received));
       for (final r in requests) {
@@ -604,8 +608,9 @@ class CopperModel extends ChangeNotifier {
       case copper.CopperEvent_NameFound(:final query, :final state, :final address, :final name):
         if (state != 0) return;
         names.putIfAbsent(address.isNotEmpty ? address : query, () => name);
-      case copper.CopperEvent_Profile(:final uri, :final name):
-        names[uri] = name;
+      case copper.CopperEvent_Profile(:final uri, :final name, :final photo):
+        if (name.isNotEmpty) names[uri] = name;
+        if (photo.isNotEmpty) photos[uri] = photo;
       case copper.CopperEvent_IncomingCall(:final call, :final from):
         _incomingCall(call, from);
       case copper.CopperEvent_CallState(:final call, :final state):
