@@ -1,5 +1,7 @@
-// Settings › Look: the theme (your desktop's, or one of Omarchy's) and the corners.
+// Settings: the account (name, username, Jami ID, state), its devices, then the look: the
+// theme (your desktop's, or one of Omarchy's) and the corners. As in the iOS app.
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../model.dart';
 import '../theme/palette.dart';
@@ -27,9 +29,45 @@ class SettingsScreen extends StatelessWidget {
               trailing: model.themeChoice == choice ? Icon(Icons.check, color: l.accent) : null,
               onTap: () => model.setTheme(choice),
             );
+        final a = model.account;
+        String short(String id) => id.length > 8 ? id.substring(0, 8) : id;
+        Widget pair(String key, String value, {bool copy = false}) => ListTile(
+              dense: true,
+              title: Text(key, style: TextStyle(color: l.quiet)),
+              trailing: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.6),
+                child: Text(value, overflow: TextOverflow.ellipsis, textAlign: TextAlign.end),
+              ),
+              onLongPress: copy
+                  ? () {
+                      Clipboard.setData(ClipboardData(text: value));
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$key copied')));
+                    }
+                  : null,
+            );
+        final devices = [...?a?.devices]..sort((x, y) => x.id == a!.deviceId
+            ? -1
+            : y.id == a.deviceId
+                ? 1
+                : x.name.compareTo(y.name));
         return Scaffold(
           appBar: AppBar(title: const Text('Settings')),
           body: ListView(children: [
+            if (a != null) ...[
+              head('Account'),
+              pair('name', a.displayName.isEmpty ? 'none' : a.displayName),
+              pair('username', a.registeredName.isEmpty ? 'none' : a.registeredName),
+              pair('Jami ID', a.uri, copy: true),
+              pair('state', a.state.toLowerCase()),
+              head('Devices'),
+              for (final d in devices)
+                ListTile(
+                  dense: true,
+                  title: Text(d.name.isEmpty ? short(d.id) : d.name),
+                  trailing: Text(d.id == a.deviceId ? 'this device' : short(d.id),
+                      style: TextStyle(color: l.quiet, fontSize: 12)),
+                ),
+            ],
             head('Theme'),
             row('desktop', 'Same as my desktop', desktop ?? Palette.standard,
                 subtitle: desktop == null ? 'not heard from your desktop yet' : desktop.title),

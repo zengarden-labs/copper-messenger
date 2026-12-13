@@ -28,7 +28,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Map<String, String> dco_decode_Map_String_String_None(dynamic raw);
 
   @protected
-  RustStreamSink<CopperEvent> dco_decode_StreamSink_copper_event_Sse(dynamic raw);
+  RustStreamSink<CopperEvent> dco_decode_StreamSink_copper_event_Sse(
+    dynamic raw,
+  );
 
   @protected
   String dco_decode_String(dynamic raw);
@@ -58,6 +60,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Conversation dco_decode_conversation(dynamic raw);
 
   @protected
+  CopperEvent dco_decode_copper_event(dynamic raw);
+
+  @protected
+  Device dco_decode_device(dynamic raw);
+
+  @protected
   double dco_decode_f_32(dynamic raw);
 
   @protected
@@ -70,9 +78,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 dco_decode_i_64(dynamic raw);
 
   @protected
-  CopperEvent dco_decode_copper_event(dynamic raw);
-
-  @protected
   List<String> dco_decode_list_String(dynamic raw);
 
   @protected
@@ -80,6 +85,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<Conversation> dco_decode_list_conversation(dynamic raw);
+
+  @protected
+  List<Device> dco_decode_list_device(dynamic raw);
 
   @protected
   List<Message> dco_decode_list_message(dynamic raw);
@@ -176,6 +184,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Conversation sse_decode_conversation(SseDeserializer deserializer);
 
   @protected
+  CopperEvent sse_decode_copper_event(SseDeserializer deserializer);
+
+  @protected
+  Device sse_decode_device(SseDeserializer deserializer);
+
+  @protected
   double sse_decode_f_32(SseDeserializer deserializer);
 
   @protected
@@ -188,9 +202,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 sse_decode_i_64(SseDeserializer deserializer);
 
   @protected
-  CopperEvent sse_decode_copper_event(SseDeserializer deserializer);
-
-  @protected
   List<String> sse_decode_list_String(SseDeserializer deserializer);
 
   @protected
@@ -198,6 +209,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<Conversation> sse_decode_list_conversation(SseDeserializer deserializer);
+
+  @protected
+  List<Device> sse_decode_list_device(SseDeserializer deserializer);
 
   @protected
   List<Message> sse_decode_list_message(SseDeserializer deserializer);
@@ -306,6 +320,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_conversation(Conversation self, SseSerializer serializer);
 
   @protected
+  void sse_encode_copper_event(CopperEvent self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_device(Device self, SseSerializer serializer);
+
+  @protected
   void sse_encode_f_32(double self, SseSerializer serializer);
 
   @protected
@@ -318,9 +338,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer);
 
   @protected
-  void sse_encode_copper_event(CopperEvent self, SseSerializer serializer);
-
-  @protected
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
 
   @protected
@@ -331,6 +348,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     List<Conversation> self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_list_device(List<Device> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_message(List<Message> self, SseSerializer serializer);

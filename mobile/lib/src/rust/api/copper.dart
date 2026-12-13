@@ -9,7 +9,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'copper.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `audio`, `bare`, `decode`, `download_path`, `event`, `of`, `of`, `of`, `saved_file`, `sound`, `vcard_name`
+// These functions are ignored because they are not marked as `pub`: `audio`, `bare`, `decode`, `download_path`, `event`, `of`, `of`, `of`, `phone_details`, `phone_settings`, `saved_file`, `sound`, `vcard_name`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `eq`, `fmt`
 
 /// libjami's signals, from [`start`] on; replaces an earlier listener. Call before [`start`].
@@ -19,7 +19,8 @@ Stream<CopperEvent> events() => RustLib.instance.api.crateApiCopperEvents();
 Future<void> start({required AppPaths paths}) =>
     RustLib.instance.api.crateApiCopperStart(paths: paths);
 
-Future<List<Account>> accounts() => RustLib.instance.api.crateApiCopperAccounts();
+Future<List<Account>> accounts() =>
+    RustLib.instance.api.crateApiCopperAccounts();
 
 Future<BackupInfo> backupInfo({required List<int> data}) =>
     RustLib.instance.api.crateApiCopperBackupInfo(data: data);
@@ -167,11 +168,23 @@ class Account {
   final String displayName;
   final String registeredName;
 
+  /// libjami's registration state (`REGISTERED`, `TRYING`, `UNREGISTERED`, …).
+  final String state;
+
+  /// This device's id on the account.
+  final String deviceId;
+
+  /// The account's devices (getKnownRingDevices), this one included.
+  final List<Device> devices;
+
   const Account({
     required this.id,
     required this.uri,
     required this.displayName,
     required this.registeredName,
+    required this.state,
+    required this.deviceId,
+    required this.devices,
   });
 
   @override
@@ -179,7 +192,10 @@ class Account {
       id.hashCode ^
       uri.hashCode ^
       displayName.hashCode ^
-      registeredName.hashCode;
+      registeredName.hashCode ^
+      state.hashCode ^
+      deviceId.hashCode ^
+      devices.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -189,7 +205,10 @@ class Account {
           id == other.id &&
           uri == other.uri &&
           displayName == other.displayName &&
-          registeredName == other.registeredName;
+          registeredName == other.registeredName &&
+          state == other.state &&
+          deviceId == other.deviceId &&
+          devices == other.devices;
 }
 
 /// Where libjami keeps its files on the phone, and the name other devices see.
@@ -266,37 +285,6 @@ class Conversation {
           id == other.id &&
           title == other.title &&
           peers == other.peers;
-}
-
-class FileRef {
-  /// libjami's file id (`<hash>_<time>.<ext>` for most).
-  final String id;
-  final String name;
-  final BigInt size;
-
-  /// Where it is on this phone, empty until downloaded (or when sent from elsewhere).
-  final String path;
-
-  const FileRef({
-    required this.id,
-    required this.name,
-    required this.size,
-    required this.path,
-  });
-
-  @override
-  int get hashCode =>
-      id.hashCode ^ name.hashCode ^ size.hashCode ^ path.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is FileRef &&
-          runtimeType == other.runtimeType &&
-          id == other.id &&
-          name == other.name &&
-          size == other.size &&
-          path == other.path;
 }
 
 @freezed
@@ -391,6 +379,57 @@ sealed class CopperEvent with _$CopperEvent {
     required String call,
     required String state,
   }) = CopperEvent_CallState;
+}
+
+class Device {
+  final String id;
+
+  /// The name the device gave itself; empty when it never said.
+  final String name;
+
+  const Device({required this.id, required this.name});
+
+  @override
+  int get hashCode => id.hashCode ^ name.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Device &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          name == other.name;
+}
+
+class FileRef {
+  /// libjami's file id (`<hash>_<time>.<ext>` for most).
+  final String id;
+  final String name;
+  final BigInt size;
+
+  /// Where it is on this phone, empty until downloaded (or when sent from elsewhere).
+  final String path;
+
+  const FileRef({
+    required this.id,
+    required this.name,
+    required this.size,
+    required this.path,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^ name.hashCode ^ size.hashCode ^ path.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FileRef &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          name == other.name &&
+          size == other.size &&
+          path == other.path;
 }
 
 class Message {

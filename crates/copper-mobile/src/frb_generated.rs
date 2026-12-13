@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -186684791;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -95105967;
 
 // Section: executor
 
@@ -760,11 +760,17 @@ impl SseDecode for crate::api::copper::Account {
         let mut var_uri = <String>::sse_decode(deserializer);
         let mut var_displayName = <String>::sse_decode(deserializer);
         let mut var_registeredName = <String>::sse_decode(deserializer);
+        let mut var_state = <String>::sse_decode(deserializer);
+        let mut var_deviceId = <String>::sse_decode(deserializer);
+        let mut var_devices = <Vec<crate::api::copper::Device>>::sse_decode(deserializer);
         return crate::api::copper::Account {
             id: var_id,
             uri: var_uri,
             display_name: var_displayName,
             registered_name: var_registeredName,
+            state: var_state,
+            device_id: var_deviceId,
+            devices: var_devices,
         };
     }
 }
@@ -808,38 +814,6 @@ impl SseDecode for crate::api::copper::Conversation {
         let mut var_title = <String>::sse_decode(deserializer);
         let mut var_peers = <Vec<String>>::sse_decode(deserializer);
         return crate::api::copper::Conversation { id: var_id, title: var_title, peers: var_peers };
-    }
-}
-
-impl SseDecode for f32 {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        deserializer.cursor.read_f32::<NativeEndian>().unwrap()
-    }
-}
-
-impl SseDecode for crate::api::copper::FileRef {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        let mut var_id = <String>::sse_decode(deserializer);
-        let mut var_name = <String>::sse_decode(deserializer);
-        let mut var_size = <u64>::sse_decode(deserializer);
-        let mut var_path = <String>::sse_decode(deserializer);
-        return crate::api::copper::FileRef { id: var_id, name: var_name, size: var_size, path: var_path };
-    }
-}
-
-impl SseDecode for i32 {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        deserializer.cursor.read_i32::<NativeEndian>().unwrap()
-    }
-}
-
-impl SseDecode for i64 {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        deserializer.cursor.read_i64::<NativeEndian>().unwrap()
     }
 }
 
@@ -987,6 +961,47 @@ impl SseDecode for crate::api::copper::CopperEvent {
     }
 }
 
+impl SseDecode for crate::api::copper::Device {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_id = <String>::sse_decode(deserializer);
+        let mut var_name = <String>::sse_decode(deserializer);
+        return crate::api::copper::Device { id: var_id, name: var_name };
+    }
+}
+
+impl SseDecode for f32 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        deserializer.cursor.read_f32::<NativeEndian>().unwrap()
+    }
+}
+
+impl SseDecode for crate::api::copper::FileRef {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_id = <String>::sse_decode(deserializer);
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_size = <u64>::sse_decode(deserializer);
+        let mut var_path = <String>::sse_decode(deserializer);
+        return crate::api::copper::FileRef { id: var_id, name: var_name, size: var_size, path: var_path };
+    }
+}
+
+impl SseDecode for i32 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        deserializer.cursor.read_i32::<NativeEndian>().unwrap()
+    }
+}
+
+impl SseDecode for i64 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        deserializer.cursor.read_i64::<NativeEndian>().unwrap()
+    }
+}
+
 impl SseDecode for Vec<String> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1018,6 +1033,18 @@ impl SseDecode for Vec<crate::api::copper::Conversation> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<crate::api::copper::Conversation>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::copper::Device> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::copper::Device>::sse_decode(deserializer));
         }
         return ans_;
     }
@@ -1271,6 +1298,9 @@ impl flutter_rust_bridge::IntoDart for crate::api::copper::Account {
             self.uri.into_into_dart().into_dart(),
             self.display_name.into_into_dart().into_dart(),
             self.registered_name.into_into_dart().into_dart(),
+            self.state.into_into_dart().into_dart(),
+            self.device_id.into_into_dart().into_dart(),
+            self.devices.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -1325,24 +1355,6 @@ impl flutter_rust_bridge::IntoDart for crate::api::copper::Conversation {
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::copper::Conversation {}
 impl flutter_rust_bridge::IntoIntoDart<crate::api::copper::Conversation> for crate::api::copper::Conversation {
     fn into_into_dart(self) -> crate::api::copper::Conversation {
-        self
-    }
-}
-// Codec=Dco (DartCObject based), see doc to use other codecs
-impl flutter_rust_bridge::IntoDart for crate::api::copper::FileRef {
-    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
-        [
-            self.id.into_into_dart().into_dart(),
-            self.name.into_into_dart().into_dart(),
-            self.size.into_into_dart().into_dart(),
-            self.path.into_into_dart().into_dart(),
-        ]
-        .into_dart()
-    }
-}
-impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::copper::FileRef {}
-impl flutter_rust_bridge::IntoIntoDart<crate::api::copper::FileRef> for crate::api::copper::FileRef {
-    fn into_into_dart(self) -> crate::api::copper::FileRef {
         self
     }
 }
@@ -1447,6 +1459,36 @@ impl flutter_rust_bridge::IntoDart for crate::api::copper::CopperEvent {
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::copper::CopperEvent {}
 impl flutter_rust_bridge::IntoIntoDart<crate::api::copper::CopperEvent> for crate::api::copper::CopperEvent {
     fn into_into_dart(self) -> crate::api::copper::CopperEvent {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::copper::Device {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [self.id.into_into_dart().into_dart(), self.name.into_into_dart().into_dart()].into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::copper::Device {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::copper::Device> for crate::api::copper::Device {
+    fn into_into_dart(self) -> crate::api::copper::Device {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::copper::FileRef {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.id.into_into_dart().into_dart(),
+            self.name.into_into_dart().into_dart(),
+            self.size.into_into_dart().into_dart(),
+            self.path.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::copper::FileRef {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::copper::FileRef> for crate::api::copper::FileRef {
+    fn into_into_dart(self) -> crate::api::copper::FileRef {
         self
     }
 }
@@ -1572,6 +1614,9 @@ impl SseEncode for crate::api::copper::Account {
         <String>::sse_encode(self.uri, serializer);
         <String>::sse_encode(self.display_name, serializer);
         <String>::sse_encode(self.registered_name, serializer);
+        <String>::sse_encode(self.state, serializer);
+        <String>::sse_encode(self.device_id, serializer);
+        <Vec<crate::api::copper::Device>>::sse_encode(self.devices, serializer);
     }
 }
 
@@ -1606,37 +1651,6 @@ impl SseEncode for crate::api::copper::Conversation {
         <String>::sse_encode(self.id, serializer);
         <String>::sse_encode(self.title, serializer);
         <Vec<String>>::sse_encode(self.peers, serializer);
-    }
-}
-
-impl SseEncode for f32 {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        serializer.cursor.write_f32::<NativeEndian>(self).unwrap();
-    }
-}
-
-impl SseEncode for crate::api::copper::FileRef {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <String>::sse_encode(self.id, serializer);
-        <String>::sse_encode(self.name, serializer);
-        <u64>::sse_encode(self.size, serializer);
-        <String>::sse_encode(self.path, serializer);
-    }
-}
-
-impl SseEncode for i32 {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        serializer.cursor.write_i32::<NativeEndian>(self).unwrap();
-    }
-}
-
-impl SseEncode for i64 {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        serializer.cursor.write_i64::<NativeEndian>(self).unwrap();
     }
 }
 
@@ -1735,6 +1749,45 @@ impl SseEncode for crate::api::copper::CopperEvent {
     }
 }
 
+impl SseEncode for crate::api::copper::Device {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.id, serializer);
+        <String>::sse_encode(self.name, serializer);
+    }
+}
+
+impl SseEncode for f32 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        serializer.cursor.write_f32::<NativeEndian>(self).unwrap();
+    }
+}
+
+impl SseEncode for crate::api::copper::FileRef {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.id, serializer);
+        <String>::sse_encode(self.name, serializer);
+        <u64>::sse_encode(self.size, serializer);
+        <String>::sse_encode(self.path, serializer);
+    }
+}
+
+impl SseEncode for i32 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        serializer.cursor.write_i32::<NativeEndian>(self).unwrap();
+    }
+}
+
+impl SseEncode for i64 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        serializer.cursor.write_i64::<NativeEndian>(self).unwrap();
+    }
+}
+
 impl SseEncode for Vec<String> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -1761,6 +1814,16 @@ impl SseEncode for Vec<crate::api::copper::Conversation> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <crate::api::copper::Conversation>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::copper::Device> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::copper::Device>::sse_encode(item, serializer);
         }
     }
 }

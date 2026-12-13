@@ -116,7 +116,8 @@ pub enum CopperEvent {
 
 fn event(e: Event) -> Option<CopperEvent> {
     Some(match e {
-        Event::AccountsChanged => CopperEvent::AccountsChanged,
+        // A device linked, renamed or revoked: the account (and its devices) read again.
+        Event::AccountsChanged | Event::KnownDevices { .. } => CopperEvent::AccountsChanged,
         Event::Registration { account, state } => CopperEvent::Registration { account, state },
         Event::ConversationReady { account, conversation } => CopperEvent::ConversationReady { account, conversation },
         Event::ConversationRequest { account, conversation, metadata } => {
@@ -276,6 +277,18 @@ pub struct Account {
     pub uri: String,
     pub display_name: String,
     pub registered_name: String,
+    /// libjami's registration state (`REGISTERED`, `TRYING`, `UNREGISTERED`, …).
+    pub state: String,
+    /// This device's id on the account.
+    pub device_id: String,
+    /// The account's devices (getKnownRingDevices), this one included.
+    pub devices: Vec<Device>,
+}
+
+pub struct Device {
+    pub id: String,
+    /// The name the device gave itself; empty when it never said.
+    pub name: String,
 }
 
 pub fn accounts() -> Result<Vec<Account>> {
@@ -289,6 +302,15 @@ pub fn accounts() -> Result<Vec<Account>> {
                 uri: get(&d, "Account.username").trim_start_matches("ring:").to_owned(),
                 display_name: get(&d, "Account.displayName"),
                 registered_name: get(&v, "Account.registeredName"),
+                state: get(&v, "Account.registrationStatus"),
+                // The volatile details have it (as the desktop reads it); the stored ones
+                // are empty or stale for an account restored or linked here.
+                device_id: Some(get(&v, "Account.deviceID")).filter(|x| !x.is_empty()).unwrap_or_else(|| get(&d, "Account.deviceID")),
+                devices: copper_jami::known_devices(&id)
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|(id, name)| Device { id, name })
+                    .collect(),
                 id,
             })
         })
