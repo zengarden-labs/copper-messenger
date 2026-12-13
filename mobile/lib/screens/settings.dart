@@ -56,7 +56,7 @@ class SettingsScreen extends StatelessWidget {
             if (a != null) ...[
               head('Account'),
               pair('name', a.displayName.isEmpty ? 'none' : a.displayName),
-              pair('username', a.registeredName.isEmpty ? 'none' : a.registeredName),
+              pair('username', model.username.isEmpty ? 'none' : model.username),
               pair('Jami ID', a.uri, copy: true),
               pair('state', a.state.toLowerCase()),
               head('Devices'),

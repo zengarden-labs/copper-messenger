@@ -14,12 +14,11 @@ class ChatsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final chats = model.sorted;
-    final me = model.account!;
     final l = model.look;
     return Scaffold(
       backgroundColor: l.panel,
       appBar: AppBar(
-        title: Text(me.registeredName.isNotEmpty ? me.registeredName : 'Chats'),
+        title: Text(model.username.isNotEmpty ? model.username : 'Chats'),
         actions: [
           IconButton(
             tooltip: 'Settings',

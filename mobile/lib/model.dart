@@ -293,6 +293,17 @@ class CopperModel extends ChangeNotifier {
 
   copper.Account? get account => accounts.isEmpty ? null : accounts.first;
 
+  /// Our username from the name server, when libjami's registeredName stays empty (it does
+  /// for an account restored on the phone, as it did on the desktop before 0.4.3).
+  String _ownName = '';
+
+  /// The account's username, or '' when it has none.
+  String get username {
+    final a = account;
+    if (a == null) return '';
+    return a.registeredName.isNotEmpty ? a.registeredName : _ownName;
+  }
+
   /// The theme: "desktop" (the one your desktop Copper sends, the default) or a theme's name.
   String themeChoice = 'desktop';
   String desktopTheme = '';
@@ -366,6 +377,7 @@ class CopperModel extends ChangeNotifier {
   Future<void> refresh() async {
     accounts = await copper.accounts();
     final a = account;
+    if (a != null && a.registeredName.isEmpty) _askName(a.id, a.uri);
     if (a != null && !_notifying) {
       _notifying = true;
       notifier.begin();
@@ -420,6 +432,7 @@ class CopperModel extends ChangeNotifier {
       if (r.statusCode == 200) {
         final name = (jsonDecode(r.body) as Map<String, dynamic>)['name'];
         if (name is String && name.isNotEmpty) {
+          if (uri == account?.uri) _ownName = name;
           // A vCard's name wins over a username.
           names.putIfAbsent(uri, () => name);
           notifyListeners();
@@ -443,7 +456,7 @@ class CopperModel extends ChangeNotifier {
   }
 
   String name(String uri) {
-    if (uri == account?.uri) return account!.registeredName.isNotEmpty ? account!.registeredName : 'You';
+    if (uri == account?.uri) return username.isNotEmpty ? username : 'You';
     return names[uri] ?? (uri.length > 8 ? '${uri.substring(0, 8)}…' : uri);
   }
 
