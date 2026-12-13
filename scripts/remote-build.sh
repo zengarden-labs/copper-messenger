@@ -68,6 +68,7 @@ case "$WHAT" in
         # The Flutter app (mobile/tools/build.sh); `bridge` brings the generated glue back,
         # `apk` the APK (into ~/builds/copper-mobile/ here).
         out="$(ssh "$HOST" "bash -lc 'export PATH=\$HOME/.cargo/bin:\$PATH; \
+            export COPPER_MOBILE_MODE=${COPPER_MOBILE_MODE:-debug}; \
             cd $REMOTE_REPO && mobile/tools/build.sh ${STEP:-apk}'" | tee /dev/stderr | tail -1)"
         case "${STEP:-apk}" in
             bridge)
