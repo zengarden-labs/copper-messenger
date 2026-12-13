@@ -10,6 +10,7 @@ import 'screens/chats.dart';
 import 'screens/conversation.dart';
 import 'screens/restore.dart';
 import 'src/rust/frb_generated.dart';
+import 'theme/edge.dart';
 import 'theme/look.dart';
 
 Future<void> main() async {
@@ -46,6 +47,11 @@ class CopperApp extends StatelessWidget {
         navigatorKey: navigator,
         debugShowCheckedModeBanner: false,
         theme: themeOf(model.look),
+        // The copper wire round every screen (it takes no touches).
+        builder: (context, child) => Stack(children: [
+          if (child != null) child,
+          Positioned.fill(child: EdgeWire(look: model.look)),
+        ]),
         // Its own listener: the Navigator keeps the first page it built, so the app's
         // rebuild alone does not reach it (names that arrive later, requests).
         home: ListenableBuilder(listenable: model, builder: (context, _) => _home()),

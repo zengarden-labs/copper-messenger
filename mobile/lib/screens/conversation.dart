@@ -10,8 +10,9 @@ import '../calls.dart' show CallBridge;
 import '../model.dart';
 import '../src/rust/api/copper.dart' as copper;
 import '../theme/palette.dart';
+import '../theme/shape.dart';
 import '../voice.dart';
-import 'chats.dart' show when;
+import 'chats.dart' show Initial, when;
 
 class ConversationScreen extends StatefulWidget {
   const ConversationScreen({super.key, required this.model, required this.chat});
@@ -139,7 +140,18 @@ class _ConversationScreenState extends State<ConversationScreen> {
         final l = model.look;
         final msgs = widget.chat.visible.reversed.toList();
         return Scaffold(
-          appBar: AppBar(title: Text(model.title(widget.chat)), actions: [
+          appBar: AppBar(
+              titleSpacing: 0,
+              // The header's avatar, larger and in the app's shape (the mock-up's).
+              title: Row(children: [
+                Initial(model.title(widget.chat),
+                    model: model,
+                    size: 40,
+                    seedKey: widget.chat.peers.length == 1 ? widget.chat.peers.first : widget.chat.id),
+                const SizedBox(width: 10),
+                Expanded(child: Text(model.title(widget.chat), maxLines: 1, overflow: TextOverflow.ellipsis)),
+              ]),
+              actions: [
             if (CallBridge.supported && widget.chat.peers.isNotEmpty)
               IconButton(
                 tooltip: 'Call',
@@ -169,12 +181,24 @@ class _ConversationScreenState extends State<ConversationScreen> {
                     alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
                     child: Container(
                       margin: const EdgeInsets.symmetric(vertical: 3),
-                      padding: photo ? const EdgeInsets.all(3) : const EdgeInsets.fromLTRB(10, 7, 10, 5),
-                      constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.78),
-                      decoration: BoxDecoration(
-                        color: mine ? l.mine : l.panel,
-                        border: Border.all(color: l.hair),
-                        borderRadius: BorderRadius.circular(l.radius),
+                      // Slanted: room for the lean and the ink shadow.
+                      padding: photo
+                          ? EdgeInsets.fromLTRB(l.slanted ? 10 : 3, 3, l.slanted ? 10 : 3, l.slanted ? 6 : 3)
+                          : l.slanted
+                              ? const EdgeInsets.fromLTRB(18, 9, 18, 9)
+                              : const EdgeInsets.fromLTRB(12, 8, 12, 6),
+                      constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.8),
+                      // The app's shape: slanted and torn by the message's id (a photo's
+                      // edge is not torn), yours with the ink shadow; or round.
+                      decoration: ShapeDecoration(
+                        color: mine ? l.mine : l.theirs,
+                        shape: CopperBorder(
+                          kind: Kind.bubble,
+                          slanted: l.slanted,
+                          seed: seedOf(m.id),
+                          torn: photo ? false : null,
+                          ink: mine ? l.ink : null,
+                        ),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
@@ -184,7 +208,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
                             alignment: Alignment.centerLeft,
                             widthFactor: 1,
                             child: f == null
-                                ? Text(m.text, style: TextStyle(color: l.bright, fontSize: 14.5))
+                                ? Text(m.text, style: TextStyle(color: l.bright, fontSize: 16))
                                 : photo
                                     ? _Photo(model: model, chat: widget.chat, message: m)
                                     : sound

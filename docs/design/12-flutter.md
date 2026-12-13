@@ -40,14 +40,28 @@ libc++), which Flutter loads; no Java is involved. The phones' daemon is newer t
 Arch's, so the shim is built with `COPPER_JAMI_SHARED_SERVICES`. libjami starts with its
 local audio for calls and no local video (the camera comes later).
 
-**Look** (`lib/theme/`): Omarchy's themes from `android/themes/*.toml` (the files
-Android and iOS use; `tools/themes.py` writes `palettes.g.dart`), the roles of iOS's
-`Theme.swift` (panel, bar, raised, hair, mine, …), JetBrains Mono (`fonts/` links to
-Android's copies), square corners unless your desktop's option says rounded. The theme
-is "Same as my desktop" by default: the desktop sends its theme and corners to its
-devices (`application/x-copper-theme+json` account message); Settings picks another. The
-choice is kept in `copper-settings.json` in the app's folder. Icon: the mark on black
+**Look** (`lib/theme/`): Copper's own theme and Omarchy's from `android/themes/*.toml`
+(the files Android and iOS use; `tools/themes.py` writes `palettes.g.dart`, with green,
+blue and the `role_` lines copper.toml sets: buttons' fill, bubbles, rim, wire, ink), the
+roles of iOS's `Theme.swift` (panel, bar, raised, hair, mine, …) plus the Copper look's
+(theirs, fill, rim, wire, ink, verdigris, cupric), Google Sans (`fonts/` links to
+Android's copies; the slanted bold for titles). The theme is Copper's by default (settings
+from before it start there once); "Same as my desktop" takes the theme the desktop sends
+its devices (`application/x-copper-theme+json` account message). The choice and the shape
+are kept in `copper-settings.json` in the app's folder. Icon: the mark on black
 (`assets/icon/copper.svg`), adaptive on Android, one 1024 px image on iOS.
+
+**Shapes** (`lib/theme/shape.dart`, `title.dart`, `edge.dart`), ported from the Kotlin
+app's `CopperShape.kt`, `CopperTitle.kt` and `CopperEdge.kt` with the same numbers: the
+tear is mulberry32 seeded with Java's `String.hashCode` of a contact's Jami id (a group's
+conversation id) or a message's id, so both apps tear a thing the same way. `CopperBorder`
+is an `OutlinedBorder` (buttons, the new chat button, bubbles): the shape leaves room for
+the ink shadow and paints the shadow as the offset copy minus the shape. `ShapedAvatar`
+paints the shadow, the rim and the fill and clips its child to the inner shape. The edge is
+a `CustomPaint` over every screen (`MaterialApp.builder`) with a rotating `SweepGradient`;
+Flutter cannot read the screen's corner radius, so it uses 44 on iOS and 28 on Android.
+Not yet: the rim in verdigris for unread chats or red while someone calls (the app keeps
+no unread count), the light theme, contacts' own pictures.
 
 **Notifications**: Copper has no push, so it notifies only while libjami runs.
 `CopperApplication` starts one Flutter engine for the process and the activity attaches to

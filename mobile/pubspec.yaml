@@ -34,6 +34,16 @@ flutter:
   uses-material-design: true
   # The desktop's terminal font (links to Android's copies, OFL).
   fonts:
+    - family: Google Sans
+      fonts:
+        - asset: fonts/google_sans_regular.ttf
+        - asset: fonts/google_sans_medium.ttf
+          weight: 500
+        - asset: fonts/google_sans_bold.ttf
+          weight: 700
+        - asset: fonts/google_sans_bold_slant.ttf
+          weight: 700
+          style: italic
     - family: JetBrains Mono
       fonts:
         - asset: fonts/jetbrains_mono_light.ttf

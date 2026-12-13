@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 
 import 'src/rust/api/copper.dart' as copper;
+import 'theme/edge.dart';
 
 const _voiceTypes = {'ogg', 'opus', 'oga', 'm4a', 'mp3', 'wav', 'flac', 'aac'};
 
@@ -152,6 +153,7 @@ class Recording extends ChangeNotifier {
       notifyListeners();
     });
     _clock = Timer.periodic(const Duration(milliseconds: 500), (_) => notifyListeners());
+    Edge.record(true);
     notifyListeners();
     return true;
   }
@@ -175,6 +177,7 @@ class Recording extends ChangeNotifier {
     _started = null;
     _path = null;
     level = 0;
+    Edge.record(false);
     notifyListeners();
   }
 

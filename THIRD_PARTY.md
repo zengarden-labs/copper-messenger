@@ -15,7 +15,7 @@ Copper is licensed under the GNU General Public License, version 3 or later
 | [mise](https://mise.jdx.dev) | MIT | installs and updates Copper releases; not distributed with Copper |
 | [Omarchy](https://github.com/basecamp/omarchy) themes | MIT | `android/themes/*.toml`, the colours of Omarchy's themes for the Android app |
 | [JetBrains Mono](https://www.jetbrains.com/lp/mono/) | OFL-1.1 (`android/overlay/copper/JetBrainsMono-OFL.txt`) | the Android app's sizes and numbers in the files screen |
-| [Google Sans Flex](https://github.com/googlefonts/googlesans-flex) | OFL-1.1 (`android/overlay/copper/GoogleSansFlex-OFL.txt`); "Google Sans" is a Google trademark | the Android app's font (static instances) |
+| [Google Sans Flex](https://github.com/googlefonts/googlesans-flex) | OFL-1.1 (`android/overlay/copper/GoogleSansFlex-OFL.txt`); "Google Sans" is a Google trademark | the phone apps' font (static instances; also `mobile/fonts/`) |
 | [Bouncy Castle](https://www.bouncycastle.org) | Bouncy Castle Licence (MIT-style) | Argon2id in the Android app (restoring backups), a Gradle dependency |
 
 Other Rust dependencies are listed in `Cargo.lock` with their licences in their crates.

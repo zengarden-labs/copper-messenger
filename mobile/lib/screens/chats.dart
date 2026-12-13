@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 
 import '../model.dart';
 import '../src/rust/api/copper.dart' as copper;
+import '../theme/palette.dart';
+import '../theme/shape.dart';
+import '../theme/title.dart';
 import 'conversation.dart';
 import 'new_chat.dart';
 import 'settings.dart';
@@ -16,58 +19,68 @@ class ChatsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final chats = model.sorted;
     final l = model.look;
+    void open(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
     return Scaffold(
       backgroundColor: l.panel,
-      appBar: AppBar(
-        title: Text(model.username.isNotEmpty ? model.username : 'Chats'),
-        actions: [
-          IconButton(
-            tooltip: 'New chat',
-            icon: const Icon(Icons.add),
-            onPressed: () => Navigator.of(context)
-                .push(MaterialPageRoute<void>(builder: (_) => NewChatScreen(model: model))),
-          ),
-          IconButton(
-            tooltip: 'Settings',
-            icon: const Icon(Icons.tune),
-            onPressed: () => Navigator.of(context)
-                .push(MaterialPageRoute<void>(builder: (_) => SettingsScreen(model: model))),
-          ),
-        ],
+      // The new chat button: flat in the buttons' fill, torn (the mock-up's).
+      floatingActionButton: FloatingActionButton(
+        tooltip: 'New chat',
+        onPressed: () => open(NewChatScreen(model: model)),
+        child: const Icon(Icons.add, size: 28),
       ),
-      body: chats.isEmpty && model.requests.isEmpty
-          ? Center(child: Text('No conversations yet: + starts one', style: TextStyle(color: l.quiet)))
-          : ListView(children: [
-              if (model.requests.isNotEmpty) ...[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-                  child: Text('REQUESTS', style: TextStyle(color: l.quiet, fontSize: 12, letterSpacing: 1)),
-                ),
-                for (final r in model.requests) ...[_RequestRow(model: model, request: r), const Divider()],
-                if (chats.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-                    child: Text('CHATS', style: TextStyle(color: l.quiet, fontSize: 12, letterSpacing: 1)),
-                  ),
-              ],
-              for (final (i, c) in chats.indexed) ...[
-                if (i > 0) const Divider(),
-                Builder(builder: (context) {
-                  final title = model.title(c);
-                  final last = c.last;
-                  return ListTile(
-                    leading: Initial(title, model: model),
-                    title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    subtitle: last == null ? null : Text(preview(last), maxLines: 1, overflow: TextOverflow.ellipsis),
-                    trailing: last == null ? null : Text(when(last.timestamp)),
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                        builder: (_) => ConversationScreen(model: model, chat: c))),
-                  );
-                }),
-              ],
-            ]),
+      body: SafeArea(
+        bottom: false,
+        child: Column(children: [
+          // The screen's title, torn white capitals; the settings beside it.
+          Row(children: [
+            Expanded(child: CopperTitle('Chats', look: l)),
+            IconButton(
+              tooltip: 'Settings',
+              icon: const Icon(Icons.tune),
+              onPressed: () => open(SettingsScreen(model: model)),
+            ),
+            const SizedBox(width: 6),
+          ]),
+          Expanded(
+            child: chats.isEmpty && model.requests.isEmpty
+                ? Center(child: Text('No conversations yet: + starts one', style: TextStyle(color: l.quiet)))
+                : ListView(padding: const EdgeInsets.only(bottom: 88), children: [
+                    if (model.requests.isNotEmpty) ...[
+                      _head('Requests', l),
+                      for (final r in model.requests) _RequestRow(model: model, request: r),
+                      if (chats.isNotEmpty) _head('Chats', l),
+                    ],
+                    for (final c in chats)
+                      Builder(builder: (context) {
+                        final title = model.title(c);
+                        final last = c.last;
+                        // The mock-up's rows: two lines beside a 60 px avatar, its copper rim.
+                        return ListTile(
+                          contentPadding: const EdgeInsets.fromLTRB(14, 6, 16, 6),
+                          minTileHeight: 76,
+                          leading: Initial(title, model: model, size: 56, seedKey: c.peers.length == 1 ? c.peers.first : c.id, rim: l.rim),
+                          title: Text(title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: l.bright)),
+                          subtitle: last == null
+                              ? null
+                              : Text(preview(last), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15)),
+                          trailing: last == null ? null : Text(when(last.timestamp)),
+                          onTap: () => open(ConversationScreen(model: model, chat: c)),
+                        );
+                      }),
+                  ]),
+          ),
+        ]),
+      ),
     );
   }
+
+  Widget _head(String t, Look l) => Padding(
+        padding: const EdgeInsets.fromLTRB(18, 14, 16, 6),
+        child: Text(t.toUpperCase(), style: TextStyle(color: l.quiet, fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.2)),
+      );
 }
 
 /// Someone asking to talk: their name (or the group's title), Accept and Decline.
@@ -85,7 +98,7 @@ class _RequestRow extends StatelessWidget {
       color: l.panel,
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       child: Row(children: [
-        Initial(group && request.title.isNotEmpty ? request.title : who, model: model),
+        Initial(group && request.title.isNotEmpty ? request.title : who, model: model, seedKey: group ? request.conversation : request.from),
         const SizedBox(width: 16),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -105,26 +118,37 @@ class _RequestRow extends StatelessWidget {
   }
 }
 
-/// A name's first letter in a square (round with rounded corners), the accent on raised.
+/// An avatar: a name's first letter in the app's shape (slanted and torn by [seedKey],
+/// or round), on a colour of the palette; [rim] a 1 px line round it (the chat list's).
 class Initial extends StatelessWidget {
-  const Initial(this.name, {super.key, required this.model, this.size = 40});
+  const Initial(this.name, {super.key, required this.model, this.size = 40, this.seedKey, this.rim});
   final String name;
   final CopperModel model;
   final double size;
 
+  /// What the tear is drawn from (a contact's Jami id, a conversation's id); the name else.
+  final String? seedKey;
+  final Color? rim;
+
+  /// Copper's palette in its vivid grade (the mock-up's): an initial's ground by its seed.
+  static const _grounds = [0xffd8743a, 0xff2fa68c, 0xff4b84e8, 0xff7b5cc4, 0xffc99a2e, 0xffb5532a];
+
   @override
   Widget build(BuildContext context) {
     final l = model.look;
-    return Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: l.raised,
-        borderRadius: BorderRadius.circular(l.rounded ? size / 2 : 0),
-      ),
+    final seed = seedOf(seedKey ?? name);
+    final copper = l.p.name == Palette.copper;
+    final ground = copper ? Color(_grounds[seed % _grounds.length]) : l.raised;
+    return ShapedAvatar(
+      seed: seed,
+      slanted: l.slanted,
+      size: size,
+      fill: ground,
+      ink: l.ink,
+      rim: rim,
       child: Text(name.isEmpty ? '?' : name.characters.first.toUpperCase(),
-          style: TextStyle(color: l.accent, fontWeight: FontWeight.w500, fontSize: size * 0.45)),
+          style: TextStyle(
+              color: copper ? Colors.white : l.accent, fontWeight: FontWeight.w700, fontSize: size * 0.42)),
     );
   }
 }

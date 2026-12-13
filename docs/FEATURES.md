@@ -684,11 +684,20 @@ and **Decline**; an accepted one becomes a chat.
   accept. Someone you already talk to shows **Open**. **New group**: a title and some of
   your contacts, each invited. At the bottom your username and Jami ID, with **Share**
   (a long press copies the ID).
-- **Copper's look**: Omarchy's 23 themes, JetBrains Mono, square corners (rounded when
-  your desktop says so), **Same as my desktop** by default; the sliders in Chats open
-  Settings: your account (name, username, Jami ID, a long press copies it, state), your
-  devices (this one first, updated when one is linked or revoked), then the theme (only the
-  active one; a tap opens the list) and the corners, as in the iOS app. Copper's icon.
+- **Copper's look** (the phone shapes discussion, as Android 0.1.0.dev14–16): Copper's
+  dark theme by default (cupric ground, violet and cupric bubbles, copper rims), Google Sans,
+  the torn **CHATS** title with speed lines, and one shape for the whole app, chosen in
+  Settings → **Shape**: **slanted** (the default: avatars, buttons and bubbles lean and are
+  torn, each its own way and the same way as in the Kotlin app, with a hard ink shadow
+  under avatars, buttons and your bubbles) or **round** (circles and soft corners). Chat
+  rows on two lines beside a large avatar with a copper rim; the new chat button floats
+  over the list; the conversation's header shows the avatar in the app's shape. A copper
+  **wire** runs round the screen: verdigris sweeps round when a message is notified, copper
+  runs round once when you send one, blue circles during a call, red pulses while a voice
+  message records. Settings also offers your desktop's theme and Omarchy's 23; the sliders
+  in Chats open Settings: your account (name, username, Jami ID, a long press copies it,
+  state), your devices (this one first, updated when one is linked or revoked), then the
+  theme (only the active one; a tap opens the list) and the shape. Copper's icon.
 - **Photos and files**: pictures show in the chat (they come by themselves up to 50 MB),
   tap one for the whole picture (pinch to zoom, share or save); other files show name and
   size, come on a tap, and a second tap opens them in another app or saves them. **+**

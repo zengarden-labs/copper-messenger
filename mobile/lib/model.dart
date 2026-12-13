@@ -12,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 import 'calls.dart';
 import 'notify.dart';
 import 'src/rust/api/copper.dart' as copper;
+import 'theme/edge.dart';
 import 'theme/palette.dart';
 import 'voice.dart';
 
@@ -142,6 +143,7 @@ class CopperModel extends ChangeNotifier {
       final id = await copper.placeCall(account: a.id, to: to);
       call = Call(id, c.peers.first, incoming: false, state: 'CONNECTING');
       calls.outgoing(id, title(c));
+      Edge.call(true);
       // States that came before placeCall returned.
       final early = _early.remove(id);
       if (early != null) _callState(id, early);
@@ -217,6 +219,7 @@ class CopperModel extends ChangeNotifier {
     c.state = 'ended';
     call = null;
     calls.ended();
+    Edge.call(false);
     notifyListeners();
   }
 
@@ -231,6 +234,7 @@ class CopperModel extends ChangeNotifier {
     call = Call(id, from, incoming: true, state: 'INCOMING');
     lastCall = call;
     calls.incoming(id, name(from));
+    Edge.call(true);
     // On screen: the call screen at once (the notification rings).
     if (notifier.foreground) _openCall();
   }
@@ -291,6 +295,7 @@ class CopperModel extends ChangeNotifier {
     final at = m.timestamp * 1000;
     if (DateTime.now().millisecondsSinceEpoch - at > const Duration(days: 3).inMilliseconds) return;
     notifier.add(c.id, title(c), c.peers.length > 1, name(a.uri), Line(name(m.author), preview(m), at));
+    Edge.messageArrived();
   }
 
   List<copper.Account> accounts = [];
@@ -322,17 +327,21 @@ class CopperModel extends ChangeNotifier {
     return a.registeredName.isNotEmpty ? a.registeredName : _ownName;
   }
 
-  /// The theme: "desktop" (the one your desktop Copper sends, the default) or a theme's name.
-  String themeChoice = 'desktop';
+  /// The theme: Copper's own (the default), "desktop" (the one your desktop Copper sends)
+  /// or one of Omarchy's by name.
+  String themeChoice = Palette.copper;
   String desktopTheme = '';
 
   /// Square or rounded corners, as your desktop's option says ("square", "rounded").
   String corners = 'square';
+
+  /// The shapes: "slant" (the default) or "round" (discussion 2026-12-12-phone-shapes, Q1).
+  String shape = 'slant';
   File? _settings;
 
   Look get look {
     final wanted = themeChoice == 'desktop' ? desktopTheme : themeChoice;
-    return Look(Palette.named(wanted) ?? Palette.standard, rounded: corners == 'rounded');
+    return Look(Palette.named(wanted) ?? Palette.standard, rounded: corners == 'rounded', slanted: shape != 'round');
   }
 
   /// The account message your desktop Copper sends its devices (crates/copper: THEME_MIME).
@@ -342,18 +351,27 @@ class CopperModel extends ChangeNotifier {
     _settings = File('${support.path}/copper-settings.json');
     try {
       final v = jsonDecode(await _settings!.readAsString()) as Map<String, dynamic>;
-      themeChoice = v['theme'] as String? ?? themeChoice;
+      // Settings from before the Copper look (no shape yet) start in Copper's theme.
+      if (v.containsKey('shape')) themeChoice = v['theme'] as String? ?? themeChoice;
       desktopTheme = v['desktopTheme'] as String? ?? desktopTheme;
       corners = v['corners'] as String? ?? corners;
+      shape = v['shape'] as String? ?? shape;
     } catch (_) {}
   }
 
   void _saveSettings() {
-    _settings?.writeAsString(jsonEncode({'theme': themeChoice, 'desktopTheme': desktopTheme, 'corners': corners}));
+    _settings?.writeAsString(
+        jsonEncode({'theme': themeChoice, 'desktopTheme': desktopTheme, 'corners': corners, 'shape': shape}));
   }
 
   void setTheme(String choice) {
     themeChoice = choice;
+    _saveSettings();
+    notifyListeners();
+  }
+
+  void setShape(String s) {
+    shape = s;
     _saveSettings();
     notifyListeners();
   }
@@ -613,6 +631,7 @@ class CopperModel extends ChangeNotifier {
     final a = account;
     if (a == null) return;
     await copper.send(account: a.id, conversation: c.id, text: text);
+    if (text.trim().isNotEmpty) Edge.sent();
   }
 
   /// Accept or decline a request; an accepted one becomes a chat once libjami has it.

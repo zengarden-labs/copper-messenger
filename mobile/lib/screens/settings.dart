@@ -1,5 +1,5 @@
 // Settings: the account (name, username, Jami ID, state), its devices, then the look: the
-// theme (your desktop's, or one of Omarchy's) and the corners. As in the iOS app.
+// theme (Copper's, your desktop's, or one of Omarchy's) and the shape (slanted or round).
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -95,19 +95,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 onTap: () => setState(() => _themes = true),
               )
             else ...[
+              // Copper's own first, then your desktop's, then Omarchy's.
+              row(Palette.copper, 'Copper', Palette.named(Palette.copper)!),
+              const Divider(),
               row('desktop', 'Same as my desktop', desktop ?? Palette.standard,
                   subtitle: desktop == null ? 'not heard from your desktop yet' : desktop.title),
               const Divider(),
-              for (final p in palettes) ...[row(p.name, p.title, p), const Divider()],
+              for (final p in palettes)
+                if (p.name != Palette.copper) ...[row(p.name, p.title, p), const Divider()],
             ],
-            head('Corners'),
-            SwitchListTile(
-              tileColor: l.panel,
-              title: const Text('Rounded corners'),
-              subtitle: const Text('Your desktop sets this too'),
-              value: model.corners == 'rounded',
-              onChanged: (v) => model.setCorners(v ? 'rounded' : 'square'),
-            ),
+            head('Shape'),
+            for (final (value, title, about) in [
+              ('slant', 'Slanted', 'Leaning, torn, with a hard shadow'),
+              ('round', 'Round', 'Circles and soft corners'),
+            ])
+              ListTile(
+                title: Text(title),
+                subtitle: Text(about),
+                trailing: model.shape == value ? Icon(Icons.check, color: l.accent) : null,
+                onTap: () => model.setShape(value),
+              ),
           ]),
         );
       },
