@@ -214,6 +214,14 @@ object CopperShape {
     private val avatarPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val inkPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
+    /** An ImageView's avatar (the conversation's header) in the app's shape, with the rim. */
+    @JvmStatic
+    fun header(v: android.widget.ImageView, d: Drawable, key: String?) {
+        v.scaleType = android.widget.ImageView.ScaleType.FIT_XY
+        v.setImageDrawable(CopperShapeDrawable(v.context, Kind.AVATAR, 0, seedOf(key),
+            rim = attr(v.context, R.attr.jc_copper_rim), ink = true, inner = d))
+    }
+
     /**
      * Draws [d] (an avatar) in the shape of the app, on [v]'s canvas: true when drawn (the
      * caller draws nothing more). Every avatar gets the shape; the rim only where a list

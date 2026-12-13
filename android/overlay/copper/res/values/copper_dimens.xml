@@ -13,4 +13,8 @@
     <dimen name="conversation_message_minor_radius">0dp</dimen>
     <dimen name="bottom_sheet_radius">0dp</dimen>
     <dimen name="account_unread_radius">0dp</dimen>
+    <!-- The phone shapes mock-up's sizes (0.1.0.dev15): larger avatars and text in chats. -->
+    <dimen name="conversation_avatar_size">40dp</dimen>
+    <dimen name="custom_message_bubble_default_text_size">16sp</dimen>
+    <dimen name="message_display_name_textsize">13sp</dimen>
 </resources>

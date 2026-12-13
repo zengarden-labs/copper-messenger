@@ -103,6 +103,18 @@ def main():
          "                    cx.ring.copper.CopperQuiet.toggle(requireView(), presenter.copperConversation, item)\n"
          "                }\n")
 
+    # The conversation's header: a larger avatar (46dp, the mock-up's 38px), in the app's shape.
+    edit(res / "layout/frag_conversation.xml",
+         '                android:id="@+id/conversation_avatar"\n'
+         '                android:layout_width="36dp"\n'
+         '                android:layout_height="36dp"\n',
+         '                android:id="@+id/conversation_avatar"\n'
+         '                android:layout_width="46dp"\n'
+         '                android:layout_height="46dp"\n')
+    edit(conv,
+         "            conversationAvatar.setImageDrawable(img)\n",
+         "            cx.ring.copper.CopperShape.header(conversationAvatar, img, conversation.uri.uri)\n")
+
     # Home: the torn title above the search bar, the new chat button over the list.
     home = res / "layout/frag_home.xml"
     edit(home,

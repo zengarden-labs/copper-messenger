@@ -242,6 +242,13 @@ or link). The look:
 - Build: the contribs' `.pc`/`.cmake` files named the old `joma-android` folder; they now
   point at `copper-android`. Hooks in `android/tools/copperlook.py`.
 
+0.1.0.dev15 (2026-12-13, the user on the phone: "avatars half a centimetre, everything too
+small"): the mock-up's sizes, scaled from its 282px-wide screen to the Pixel 9's 412dp
+(×1.46). Chat rows on two lines (name and time, the last message under it), 60dp avatars,
+17sp names, 15sp messages; the bar 64dp with 28dp icons (`FIT_CENTER`: the 24dp vectors
+were never scaled up); in a conversation 40dp avatars beside messages, 16sp bubble text, a
+46dp header avatar in the app's shape with its rim (`CopperShape.header`).
+
 ## Decisions (to revisit after testing on the phone)
 
 - A-1 Build on Jami Android's whole app and reskin it, rather than new screens on its

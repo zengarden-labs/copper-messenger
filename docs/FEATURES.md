@@ -588,7 +588,9 @@ green for unread, blue in a call, red blinking while a call rings; the title "CH
 ⋮ menu; a struck bell marks it in the list. @copper's cards stay quiet: only a draft, or a
 new entry in a story you follow, notifies, and at most one story every three days. Tap a
 story card to open the story; its sources and links open in the browser. It installs beside
-the older Joma build (a new id): restore or link the account, then remove Joma.
+the older Joma build (a new id): restore or link the account, then remove Joma. Sizes as in
+the mock-up (0.1.0.dev15): chats on two lines with large avatars, larger text in bubbles,
+a larger bar.
 
 `android/build.sh` builds **copper for Android**: an APK (arm64) at
 `~/builds/copper-android/copper-<version>.apk` (for example `copper-0.1.0.dev2.apk`), installed by hand (open it on the phone and allow

@@ -1,29 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-copper: a conversation in the list as on the desktop's compact panel (0.5.3.dev14): one
-line, a small avatar, the name in bold, the last message after it in the quiet colour,
-the time at the end. Same ids and view types as Jami's item_smartlist.xml (its code
+copper: a conversation in the list as in the phone shapes mock-up (0.1.0.dev15): a large
+avatar (60dp), the name in bold with the time at the end, the last message under it in the
+quiet colour. The name is bold while unread (SmartListViewHolder). Same ids and view types as Jami's item_smartlist.xml (its code
 binds them).
 -->
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:minHeight="52dp"
+    android:minHeight="80dp"
     android:background="@drawable/background_item_smartlist"
     android:foreground="?attr/selectableItemBackground"
     android:descendantFocusability="blocksDescendants"
-    android:paddingLeft="12dp"
-    android:paddingTop="6dp"
-    android:paddingRight="12dp"
-    android:paddingBottom="6dp">
+    android:paddingLeft="16dp"
+    android:paddingTop="9dp"
+    android:paddingRight="16dp"
+    android:paddingBottom="9dp">
 
     <cx.ring.views.AvatarView
         android:id="@+id/photo"
-        android:layout_width="32dp"
-        android:layout_height="32dp"
+        android:layout_width="60dp"
+        android:layout_height="60dp"
         android:layout_centerVertical="true"
-        android:layout_marginEnd="10dp" />
+        android:layout_marginEnd="14dp" />
 
     <!-- copper: quick chat and call on the contacts tab (CopperRows). -->
     <LinearLayout
@@ -38,61 +38,64 @@ binds them).
 
         <ImageView
             android:id="@+id/copper_quick_chat"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:padding="10dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:padding="12dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/copper_quick_chat"
             android:src="@drawable/copper_ic_chat" />
 
         <ImageView
             android:id="@+id/copper_quick_call"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:padding="10dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:padding="12dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/copper_quick_call"
             android:src="@drawable/copper_ic_phone" />
     </LinearLayout>
-
-    <TextView
-        android:id="@+id/conv_last_time"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_toStartOf="@id/copper_quick"
-        android:layout_alignWithParentIfMissing="true"
-        android:layout_centerVertical="true"
-        android:layout_marginStart="8dp"
-        android:maxLines="1"
-        android:textColor="?attr/jc_copper_quiet"
-        android:textSize="11sp"
-        tools:text="Sat 28" />
-
-    <!-- copper: how you were last in touch (CopperRows.mark). -->
-    <ImageView
-        android:id="@+id/copper_mark"
-        android:layout_width="12dp"
-        android:layout_height="12dp"
-        android:layout_centerVertical="true"
-        android:layout_marginStart="6dp"
-        android:layout_toStartOf="@id/conv_last_time"
-        android:importantForAccessibility="no"
-        android:visibility="gone" />
 
     <RelativeLayout
         android:id="@+id/conv_info"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_centerVertical="true"
-        android:layout_toStartOf="@id/copper_mark"
-        android:layout_toEndOf="@id/photo">
+        android:layout_toStartOf="@id/copper_quick"
+        android:layout_toEndOf="@id/photo"
+        android:layout_alignWithParentIfMissing="true">
+
+        <TextView
+            android:id="@+id/conv_last_time"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_alignParentEnd="true"
+            android:layout_alignParentTop="true"
+            android:layout_marginTop="4dp"
+            android:layout_marginStart="8dp"
+            android:maxLines="1"
+            android:textColor="?attr/jc_copper_quiet"
+            android:textSize="12.5sp"
+            tools:text="Sat 28" />
+
+        <!-- copper: how you were last in touch (CopperRows.mark). -->
+        <ImageView
+            android:id="@+id/copper_mark"
+            android:layout_width="14dp"
+            android:layout_height="14dp"
+            android:layout_marginStart="6dp"
+            android:layout_alignTop="@id/conv_last_time"
+            android:layout_alignBottom="@id/conv_last_time"
+            android:layout_toStartOf="@id/conv_last_time"
+            android:importantForAccessibility="no"
+            android:visibility="gone" />
 
         <LinearLayout
             android:id="@+id/conv_title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_alignParentStart="true"
-            android:layout_centerVertical="true"
+            android:layout_alignParentTop="true"
+            android:layout_toStartOf="@id/copper_mark"
             android:baselineAligned="false"
             android:gravity="center_vertical"
             android:orientation="horizontal">
@@ -102,14 +105,13 @@ binds them).
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
-                android:maxWidth="190dp"
                 android:maxLines="1"
                 android:singleLine="true"
                 android:textAlignment="viewStart"
                 android:textColor="?attr/jc_copper_bright"
-                android:textSize="14sp"
+                android:textSize="17sp"
                 android:textStyle="bold"
-                tools:text="file test fb" />
+                tools:text="Kenshiro" />
 
             <cx.ring.views.ContactLabelsView
                 android:id="@+id/contact_labels"
@@ -122,18 +124,17 @@ binds them).
 
         <TextView
             android:id="@+id/conv_last_item"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_centerVertical="true"
-            android:layout_marginStart="8dp"
-            android:layout_toEndOf="@id/conv_title"
+            android:layout_below="@id/conv_title"
+            android:layout_marginTop="3dp"
             android:ellipsize="end"
             android:maxLines="1"
             android:singleLine="true"
             android:textAlignment="viewStart"
             android:textColor="?attr/jc_copper_quiet"
-            android:textSize="12sp"
-            tools:text="ciao telefono, test notturno" />
+            android:textSize="15sp"
+            tools:text="Sei in ritardo." />
 
     </RelativeLayout>
 

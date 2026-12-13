@@ -29,6 +29,9 @@ object CopperBar {
         return t.data
     }
 
+    /** The bar's height: icons at 28dp as in the mock-up (20px on its 282px-wide screen). */
+    private const val BAR = 64
+
     private fun dp(v: View, n: Int) = (n * v.resources.displayMetrics.density).toInt()
 
     private var avatar: ImageView? = null
@@ -64,31 +67,31 @@ object CopperBar {
                 setImageResource(item.icon)
                 contentDescription = item.name
                 tooltipText = item.name
-                scaleType = ImageView.ScaleType.CENTER_INSIDE
-                val pad = dp(bar, 13)
-                setPadding(pad, pad, pad, pad)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                val pad = dp(bar, (BAR - 28) / 2)
+                setPadding(0, pad, 0, pad)
                 isClickable = true
                 setOnClickListener {
                     if (item.keeps) select(i)
                     item.open()
                 }
             }
-            bar.addView(cell, LinearLayout.LayoutParams(0, dp(bar, 52), 1f))
+            bar.addView(cell, LinearLayout.LayoutParams(0, dp(bar, BAR), 1f))
             cells += cell
         }
         avatar = ImageView(bar.context).apply {
             contentDescription = "accounts"
             tooltipText = "accounts"
             scaleType = ImageView.ScaleType.FIT_CENTER
-            val pad = dp(bar, 12)
+            val pad = dp(bar, 13)
             setPadding(pad, pad, pad, pad)
             isClickable = true
             setOnClickListener { onAvatar() }
         }
-        bar.addView(avatar, LinearLayout.LayoutParams(dp(bar, 56), dp(bar, 52)))
+        bar.addView(avatar, LinearLayout.LayoutParams(dp(bar, BAR), dp(bar, BAR)))
         select(chosen)
         onNew?.let { fab(bar, it) }
-        list.updateLayoutParams<ViewGroup.MarginLayoutParams> { bottomMargin = dp(bar, 52) }
+        list.updateLayoutParams<ViewGroup.MarginLayoutParams> { bottomMargin = dp(bar, BAR) }
         // The home screen keeps clear of the gesture bar with its own padding: the bar
         // reaches down over it, so the strip under the icons has the bar's fill.
         (bar.parent as? ViewGroup)?.let { parent ->
@@ -98,7 +101,7 @@ object CopperBar {
                 if (bar.paddingBottom != under) {
                     bar.updatePadding(bottom = under)
                     bar.translationY = under.toFloat()
-                    list.updateLayoutParams<ViewGroup.MarginLayoutParams> { bottomMargin = dp(bar, 52) }
+                    list.updateLayoutParams<ViewGroup.MarginLayoutParams> { bottomMargin = dp(bar, BAR) }
                 }
             }
         }
@@ -131,7 +134,7 @@ object CopperBar {
         val lp = androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams(size, size).apply {
             gravity = Gravity.BOTTOM or Gravity.END
             marginEnd = dp(bar, 16)
-            bottomMargin = dp(bar, 52 + 16)
+            bottomMargin = dp(bar, BAR + 16)
         }
         parent.addView(fab, lp)
         parent.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> fab.translationY = bar.translationY }
