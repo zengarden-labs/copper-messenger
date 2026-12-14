@@ -35,6 +35,9 @@ class Chat {
   /// A channel of @copper (the desktop's `is_channel`): in Feed, not in Chats.
   bool get channel => description.startsWith('copper channel');
 
+  /// @copper's live chat (the desktop's `is_live`): pinned on top of Chats.
+  bool get live => description.startsWith('copper live');
+
   copper.Message? get last {
     for (final m in messages.reversed) {
       if (shown(m) && !isTranscript(m)) return m;
@@ -677,11 +680,11 @@ class CopperModel extends ChangeNotifier {
     return names[uri] ?? (uri.length > 8 ? '${uri.substring(0, 8)}…' : uri);
   }
 
-  /// Chats with the newest message first (channels go to Feed).
+  /// Chats with the newest message first, @copper's live chat on top (channels go to Feed).
   List<Chat> get sorted {
     final l = chats.values.where((c) => !c.channel).toList();
     int t(Chat c) => c.last?.timestamp ?? 0;
-    l.sort((a, b) => t(b).compareTo(t(a)));
+    l.sort((a, b) => a.live != b.live ? (a.live ? -1 : 1) : t(b).compareTo(t(a)));
     return l;
   }
 

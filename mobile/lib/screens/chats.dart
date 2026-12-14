@@ -14,13 +14,29 @@ import 'feed.dart';
 import 'new_chat.dart';
 import 'settings.dart';
 
-class ChatsScreen extends StatelessWidget {
+class ChatsScreen extends StatefulWidget {
   const ChatsScreen({super.key, required this.model});
   final CopperModel model;
 
   @override
+  State<ChatsScreen> createState() => _ChatsScreenState();
+}
+
+class _ChatsScreenState extends State<ChatsScreen> {
+  /// The search box's words (null: no box).
+  String? query;
+
+  CopperModel get model => widget.model;
+
+  @override
   Widget build(BuildContext context) {
-    final chats = model.sorted;
+    final q = query?.trim().toLowerCase() ?? '';
+    final chats = q.isEmpty
+        ? model.sorted
+        : model.sorted.where((c) {
+            if (model.title(c).toLowerCase().contains(q)) return true;
+            return c.peers.any((p) => model.name(p).toLowerCase().contains(q) || p.startsWith(q));
+          }).toList();
     final l = model.look;
     void open(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
     return Scaffold(
@@ -37,6 +53,11 @@ class ChatsScreen extends StatelessWidget {
           // The screen's title, torn white capitals; the settings beside it.
           Row(children: [
             Expanded(child: CopperTitle('Chats', look: l)),
+            IconButton(
+              tooltip: query == null ? 'Search' : 'Close search',
+              icon: Icon(query == null ? Icons.search : Icons.close),
+              onPressed: () => setState(() => query = query == null ? '' : null),
+            ),
             if (model.chats.values.any((c) => c.channel))
               IconButton(
                 tooltip: 'Feed',
@@ -50,9 +71,18 @@ class ChatsScreen extends StatelessWidget {
             ),
             const SizedBox(width: 6),
           ]),
+          if (query != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+              child: TextField(
+                autofocus: true,
+                decoration: const InputDecoration(hintText: 'Search chats', prefixIcon: Icon(Icons.search)),
+                onChanged: (v) => setState(() => query = v),
+              ),
+            ),
           Expanded(
             child: chats.isEmpty && model.requests.isEmpty
-                ? Center(child: Text('No conversations yet: + starts one', style: TextStyle(color: l.quiet)))
+                ? Center(child: Text(q.isEmpty ? 'No conversations yet: + starts one' : 'No chat matches', style: TextStyle(color: l.quiet)))
                 : ListView(padding: const EdgeInsets.only(bottom: 88), children: [
                     if (model.requests.isNotEmpty) ...[
                       _head('Requests', l),
