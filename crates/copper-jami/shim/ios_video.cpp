@@ -51,6 +51,11 @@ extern "C" void copper_ios_add_camera(const char *name, int width, int height, i
     }};
     libjami::addVideoDevice(name, info);
     libjami::setDefaultDevice(name);
+    // The iPhone's own H.264 encoder (VideoToolbox), as Jami's iOS app sets it: libjami's
+    // x264 crashed encoding the camera's first pictures (cavlc_block_residual_internal,
+    // 2026-12-14).
+    libjami::setEncodingAccelerated(true);
+    libjami::setDecodingAccelerated(true);
 }
 
 // One BGRA picture of the camera (rows `stride` bytes apart); 0 when libjami took it.
