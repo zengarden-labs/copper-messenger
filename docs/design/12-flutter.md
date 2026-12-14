@@ -70,6 +70,10 @@ replying from its notification calls `mark_read` (`setMessageDisplayed` on the n
 message). Messages carry libjami's per-member `status` and the `Status` event moves it
 forward; `ticksOf` is the desktop's `Model::ticks`.
 
+**Cards** (`lib/card.dart`): a text whose last line is `⟦copper⟧{json}` (or the old
+`⟦joma⟧`) is read as the desktop's `feed::Card` (the fields a card shows) and drawn as one;
+links open in the browser (url_launcher). Dart tests: `remote-build.sh mobile test`.
+
 **Replies and reactions**: `send` takes `reply_to`; `react` sends the emoji as libjami's
 reaction (`sendMessage` flag 2), `unreact` empties our reaction's message, as the desktop
 does. Messages carry their `reactions`; `Reacted` and `Unreacted` (libjami's

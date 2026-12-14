@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../calls.dart' show CallBridge, VideoBridge;
+import '../card.dart';
 import '../model.dart';
 import '../src/rust/api/copper.dart' as copper;
 import '../theme/palette.dart';
@@ -332,6 +333,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
                   final f = m.file;
                   final photo = f != null && isImage(f.name);
                   final sound = f != null && isVoice(f.name);
+                  final card = f == null ? cardOf(m.text) : null;
                   if (f != null) model.showing(widget.chat, m);
                   final quoted = m.replyTo.isEmpty ? null : widget.chat.messages.where((x) => x.id == m.replyTo).firstOrNull;
                   return Align(
@@ -371,7 +373,9 @@ class _ConversationScreenState extends State<ConversationScreen> {
                                 ? deleted(m)
                                     ? Text('message deleted',
                                         style: TextStyle(color: l.quiet, fontSize: 15, fontStyle: FontStyle.italic))
-                                    : Text(m.text, style: TextStyle(color: l.bright, fontSize: 16))
+                                    : card != null
+                                        ? CardView(card: card, look: l)
+                                        : Text(m.text, style: TextStyle(color: l.bright, fontSize: 16))
                                 : photo
                                     ? _Photo(model: model, chat: widget.chat, message: m)
                                     : sound

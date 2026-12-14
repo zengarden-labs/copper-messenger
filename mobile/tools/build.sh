@@ -5,6 +5,7 @@
 #   rust    libcopper_mobile.so: crates/copper-mobile with libjami linked in statically
 #           ($COPPER_JAMI_STATIC, default ~/builds/copper-android/jami: android/build.sh libs);
 #   apk     rust, then the app built: $OUT/copper-flutter.apk;
+#   test    the Dart tests (mobile/test);
 #   ios-rust  libcopper_mobile.a for arm64 iPhones (aarch64-apple-ios, release), compiled
 #           with ios/build.sh's toolchain ($COPPER_IOS_BUILD, default ~/builds/copper-ios),
 #           into $OUT/ios/lib; libjami's archives stay apart (the app links them);
@@ -126,11 +127,17 @@ ios_app() {
         bash "$oad/flutter/build.sh" "${install[@]}" "$OUT/src/mobile"
 }
 
+dart_test() {
+    sync_src
+    (cd "$OUT/src/mobile" && flutter test)
+}
+
 case "$STEP" in
     bridge) bridge ;;
+    test) dart_test ;;
     ios-app) ios_app ;;
     ios-rust) ios_rust ;;
     rust) rust ;;
     apk) apk ;;
-    *) echo "unknown step: $STEP (bridge, rust, apk, ios-rust, ios-app)" >&2; exit 2 ;;
+    *) echo "unknown step: $STEP (bridge, test, rust, apk, ios-rust, ios-app)" >&2; exit 2 ;;
 esac

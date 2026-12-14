@@ -689,6 +689,10 @@ and **Decline**; an accepted one becomes a chat.
   under the message with their count, yours framed in the accent; a tap on one adds the
   same, or takes yours back. They are Jami's own, so the desktop and Jami's apps show them
   (2026-12-14).
+- **Cards**: @copper's posts and stories show as cards in a chat, as on the desktop: what
+  and where from, the picture, the title (a tap opens it), the summary (a tap shows all),
+  a story's latest steps, why @copper picked it, and its links; the chat list shows its
+  title. Reactions and replies on a card work as on any message (2026-12-15).
 - **Typing**: "typing…" shows under the name in a chat and in its row in Chats while
   someone writes; they see the same while you write (2026-12-15).
 - **Edit and delete** your own messages from the same long press: **Edit** puts the text in

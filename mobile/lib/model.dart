@@ -10,6 +10,7 @@ import 'package:record/record.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'calls.dart';
+import 'card.dart';
 import 'notify.dart';
 import 'src/rust/api/copper.dart' as copper;
 import 'theme/edge.dart';
@@ -83,6 +84,7 @@ bool deleted(copper.Message m) => m.kind == 'text/plain' && m.text.isEmpty;
 /// A message in one line (the chat list).
 String preview(copper.Message m) {
   if (deleted(m)) return 'message deleted';
+  if (cardOf(m.text) != null) return cardLine(m.text);
   final f = m.file;
   if (f == null) return m.text;
   if (isVoice(f.name)) return 'voice message';
