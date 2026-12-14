@@ -244,11 +244,28 @@ object Video {
         val reader = ImageReader.newInstance(p.width, p.height, ImageFormat.YUV_420_888, 3)
         c.reader = reader
         val input = "camera://${p.id}"
+        // For now, while sent video is made smooth (2026-12-14): every 5 s, the pictures the
+        // camera gave, those passed on, and the time libjami took with them (it encodes on
+        // this thread).
+        var given = 0; var sent = 0; var busy = 0L; var since = System.nanoTime()
         reader.setOnImageAvailableListener({ r ->
             val image = try { r.acquireLatestImage() } catch (e: IllegalStateException) { null }
+            given++
             if (image != null) {
-                if (!c.stopped) captureFrame(input, image, p.rotation)
+                if (!c.stopped) {
+                    val t = System.nanoTime()
+                    captureFrame(input, image, p.rotation)
+                    busy += System.nanoTime() - t
+                    sent++
+                }
                 image.close()
+            }
+            val now = System.nanoTime()
+            if (now - since >= 5_000_000_000L) {
+                val secs = (now - since) / 1e9
+                Log.i(TAG, "camera ${p.id}: %.1f pictures/s, %.1f sent/s, %.1f ms each in libjami".format(
+                    given / secs, sent / secs, if (sent > 0) busy / 1e6 / sent else 0.0))
+                given = 0; sent = 0; busy = 0L; since = now
             }
         }, camHandler)
         try {
