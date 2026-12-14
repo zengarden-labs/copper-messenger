@@ -732,7 +732,11 @@ and **Decline**; an accepted one becomes a chat.
   that offers video rings with **Voice** and **Video**. The other side's video fills the
   screen, yours is small in the corner (tap it, or **Flip**, for the other camera);
   **Camera** turns yours off and on, and turns a voice call into a video call. Video calls
-  start on the loudspeaker.
+  start on the loudspeaker, and the screen stays on while the other side's video shows. A
+  laptop's wide picture shows whole on an upright phone. Both phones send 1280×720 at 30
+  pictures a second with their own hardware encoder (2026-12-14). Known limit: a desktop
+  that encodes with its GPU (Jami's `encodingAccelerated`) sends a picture the phones do
+  not show yet.
 - **Calls on the iPhone** (audio): the iPhone's own call screens (CallKit). A call rings
   like a phone call, full screen over the lock screen or a banner on an unlocked phone,
   with **Answer** and **Decline**; while talking, the green indicator, and **Mute** and

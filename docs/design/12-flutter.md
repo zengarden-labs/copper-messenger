@@ -112,16 +112,23 @@ signals (GetCameraInfo, SetParameters, StartCapture, StopCapture) are answered b
 for Android's `videomanager.i`); the Rust library's `JNI_OnLoad` forwards there (a cdylib
 exports only Rust symbols), run when `CopperApplication` loads the library before Dart
 starts. `init` (after libjami starts) adds the cameras, front first and the default.
-Camera2 sends YUV_420_888 frames through an ImageReader to `captureFrame` (input
-`camera://<id>`, with the turn the peer needs, as Jami computes it); libjami encodes them
-in software (x264, VP8). Our own picture is the same camera session's second output, a
+Camera2 draws 1280×720 into the phone's own H.264 encoder (MediaCodec's input Surface),
+as Jami for Android does; each packet goes to `capturePacket` (input `camera://<id>`,
+with the turn the peer needs, as Jami computes it, SPS/PPS before each keyframe) and
+libjami sends it as it is; its RequestKeyFrame and SetBitrate signals reach the encoder.
+x264 (YUV_420_888 frames through an ImageReader to `captureFrame`) is only the fallback
+for a phone without such an encoder: it managed 8 pictures a second at 1280×720, the
+encoder 30 (2026-12-14). The encoder always makes H.264 (every Jami app offers it): a
+call that settles on VP8 would get no picture from us. Our own picture is the same camera session's second output, a
 Flutter `SurfaceProducer`: Dart turns and mirrors it unless the producer handles the
 camera's transform (`handlesCropAndRotation`). The peer's video: `DecodingStarted`
 becomes `CopperEvent::Video`, Dart asks for a texture (`sink`), and libjami scales each
 frame straight into the producer's Surface (an `ANativeWindow`, RGBX; libjami turns the
 frames upright itself). A peer adding video is answered in Rust with our camera as it is;
 Flip asks a media change to the other camera's `camera://` source. A video call goes to
-the loudspeaker. Not yet: the camera while Copper is in the background (Android refuses
+the loudspeaker. Both phones keep the screen on while the peer's video shows, and show a
+picture sideways to the screen whole (a laptop's landscape picture on an upright phone),
+filling the screen otherwise. Not yet: the camera while Copper is in the background (Android refuses
 it), group video.
 
 **Video calls (iOS)**: as the paused SwiftUI app did it. libjami knows one camera,
@@ -130,8 +137,11 @@ it), group video.
 never switches. `StartCapture`/`StopCapture` reach `Video` in `AppDelegate.swift` through
 a C callback set at launch; each AVCapture picture (portrait, not mirrored) goes in with
 `getNewFrame`/`publishFrame` and is also our preview, a `FlutterTexture` (Dart mirrors the
-front camera). The peer's video: the shim's BGRA sink (`attachSink`), copied into a
-pixel buffer for a second texture on every screen refresh (CADisplayLink). Swift reaches
+front camera). libjami encodes with VideoToolbox (`setEncodingAccelerated`: its x264 crashed on
+the iPhone) and decodes in software (VideoToolbox pictures went back from the GPU for
+the BGRA sink, and lagged). The peer's video: the shim's BGRA sink (`attachSink`),
+copied once into a pooled pixel buffer (`copper_jami_sink_frame_into`) for a second
+texture on every screen refresh (CADisplayLink). Swift reaches
 these C functions through the copper_native plugin's header (the Linux build route does
 not use the Runner's bridging header); `ios-rust` keeps `ios_video.o` when it trims the
 archive. CallKit still shows an audio call; the Video button's choice waits for CallKit's
