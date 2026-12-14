@@ -695,6 +695,10 @@ and **Decline**; an accepted one becomes a chat.
   title. Replies to a card are its comments, as on the desktop: under the card **Comment**
   (or "3 comments") opens them with a box to write one ("@copper" in it asks @copper);
   they do not show in the chat itself. Reactions work as on any message (2026-12-15).
+- **Feed** (the button beside Chats' title, once you follow a channel of @copper): the
+  cards of all your channels, newest first, a story once in its newest version; 👍 and 👎
+  under each teach the channel (as on the desktop), and its comments open there. The list
+  button opens a channel as a chat. Channels no longer show in Chats (2026-12-15).
 - **Typing**: "typing…" shows under the name in a chat and in its row in Chats while
   someone writes; they see the same while you write (2026-12-15).
 - **Edit and delete** your own messages from the same long press: **Edit** puts the text in

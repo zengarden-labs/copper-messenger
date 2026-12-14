@@ -498,6 +498,8 @@ pub struct Conversation {
     pub peers: Vec<String>,
     /// Messages from the others since the last one read on any of this account's devices.
     pub unread: u32,
+    /// The conversation's description: `copper channel · …` for a channel of @copper.
+    pub description: String,
 }
 
 pub fn conversations(account: String) -> Result<Vec<Conversation>> {
@@ -515,7 +517,13 @@ pub fn conversations(account: String) -> Result<Vec<Conversation>> {
                 .unwrap_or_default();
             let unread = copper_jami::count_interactions(&account, &id, &read, me).unwrap_or(0);
             let peers = members.into_iter().filter_map(|m| m.get("uri").cloned()).filter(|u| u != me).collect();
-            Ok(Conversation { title: infos.get("title").cloned().unwrap_or_default(), peers, unread, id })
+            Ok(Conversation {
+                title: infos.get("title").cloned().unwrap_or_default(),
+                description: infos.get("description").cloned().unwrap_or_default(),
+                peers,
+                unread,
+                id,
+            })
         })
         .collect()
 }

@@ -145,7 +145,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
       isScrollControlled: true,
       backgroundColor: l.bar,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(l.radius))),
-      builder: (context) => _Comments(model: model, chat: widget.chat, card: card),
+      builder: (context) => CommentsSheet(model: model, chat: widget.chat, card: card),
     );
   }
 
@@ -906,17 +906,17 @@ class _Reactions extends StatelessWidget {
 
 /// A card's comments, newest at the bottom, and a box to write one (a reply to the card,
 /// as on the desktop; "@copper" in it asks the card's @copper).
-class _Comments extends StatefulWidget {
-  const _Comments({required this.model, required this.chat, required this.card});
+class CommentsSheet extends StatefulWidget {
+  const CommentsSheet({super.key, required this.model, required this.chat, required this.card});
   final CopperModel model;
   final Chat chat;
   final copper.Message card;
 
   @override
-  State<_Comments> createState() => _CommentsState();
+  State<CommentsSheet> createState() => _CommentsState();
 }
 
-class _CommentsState extends State<_Comments> {
+class _CommentsState extends State<CommentsSheet> {
   final text = TextEditingController();
 
   @override

@@ -1444,13 +1444,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Conversation dco_decode_conversation(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 4)
-      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
     return Conversation(
       id: dco_decode_String(arr[0]),
       title: dco_decode_String(arr[1]),
       peers: dco_decode_list_String(arr[2]),
       unread: dco_decode_u_32(arr[3]),
+      description: dco_decode_String(arr[4]),
     );
   }
 
@@ -1959,11 +1960,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_title = sse_decode_String(deserializer);
     var var_peers = sse_decode_list_String(deserializer);
     var var_unread = sse_decode_u_32(deserializer);
+    var var_description = sse_decode_String(deserializer);
     return Conversation(
       id: var_id,
       title: var_title,
       peers: var_peers,
       unread: var_unread,
+      description: var_description,
     );
   }
 
@@ -2604,6 +2607,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.title, serializer);
     sse_encode_list_String(self.peers, serializer);
     sse_encode_u_32(self.unread, serializer);
+    sse_encode_String(self.description, serializer);
   }
 
   @protected

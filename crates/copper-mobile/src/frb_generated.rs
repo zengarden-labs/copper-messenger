@@ -1097,7 +1097,14 @@ impl SseDecode for crate::api::copper::Conversation {
         let mut var_title = <String>::sse_decode(deserializer);
         let mut var_peers = <Vec<String>>::sse_decode(deserializer);
         let mut var_unread = <u32>::sse_decode(deserializer);
-        return crate::api::copper::Conversation { id: var_id, title: var_title, peers: var_peers, unread: var_unread };
+        let mut var_description = <String>::sse_decode(deserializer);
+        return crate::api::copper::Conversation {
+            id: var_id,
+            title: var_title,
+            peers: var_peers,
+            unread: var_unread,
+            description: var_description,
+        };
     }
 }
 
@@ -1762,6 +1769,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::copper::Conversation {
             self.title.into_into_dart().into_dart(),
             self.peers.into_into_dart().into_dart(),
             self.unread.into_into_dart().into_dart(),
+            self.description.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -2144,6 +2152,7 @@ impl SseEncode for crate::api::copper::Conversation {
         <String>::sse_encode(self.title, serializer);
         <Vec<String>>::sse_encode(self.peers, serializer);
         <u32>::sse_encode(self.unread, serializer);
+        <String>::sse_encode(self.description, serializer);
     }
 }
 

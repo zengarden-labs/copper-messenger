@@ -392,16 +392,24 @@ class Conversation {
   /// Messages from the others since the last one read on any of this account's devices.
   final int unread;
 
+  /// The conversation's description: `copper channel · …` for a channel of @copper.
+  final String description;
+
   const Conversation({
     required this.id,
     required this.title,
     required this.peers,
     required this.unread,
+    required this.description,
   });
 
   @override
   int get hashCode =>
-      id.hashCode ^ title.hashCode ^ peers.hashCode ^ unread.hashCode;
+      id.hashCode ^
+      title.hashCode ^
+      peers.hashCode ^
+      unread.hashCode ^
+      description.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -411,7 +419,8 @@ class Conversation {
           id == other.id &&
           title == other.title &&
           peers == other.peers &&
-          unread == other.unread;
+          unread == other.unread &&
+          description == other.description;
 }
 
 @freezed

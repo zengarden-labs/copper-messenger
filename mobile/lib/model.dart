@@ -28,6 +28,10 @@ class Chat {
   int unread = 0;
   /// Someone else is writing in it.
   bool composing = false;
+  String description = '';
+
+  /// A channel of @copper (the desktop's `is_channel`): in Feed, not in Chats.
+  bool get channel => description.startsWith('copper channel');
 
   copper.Message? get last {
     for (final m in messages.reversed) {
@@ -570,6 +574,7 @@ class CopperModel extends ChangeNotifier {
         chat
           ..title = c.title
           ..peers = c.peers
+          ..description = c.description
           ..unread = notifier.seen(c.id) ? 0 : c.unread;
         if (!chat.loaded) {
           chat.loaded = true;
@@ -670,9 +675,9 @@ class CopperModel extends ChangeNotifier {
     return names[uri] ?? (uri.length > 8 ? '${uri.substring(0, 8)}…' : uri);
   }
 
-  /// Chats with the newest message first.
+  /// Chats with the newest message first (channels go to Feed).
   List<Chat> get sorted {
-    final l = chats.values.toList();
+    final l = chats.values.where((c) => !c.channel).toList();
     int t(Chat c) => c.last?.timestamp ?? 0;
     l.sort((a, b) => t(b).compareTo(t(a)));
     return l;
@@ -822,6 +827,23 @@ class CopperModel extends ChangeNotifier {
       _composingSent = now;
       copper.composing(account: a.id, conversation: c.id, on_: true).catchError((_) {});
     }
+  }
+
+  /// The cards of all channels, newest first; a story once, its newest version.
+  List<(Chat, copper.Message)> get feed {
+    final out = <(Chat, copper.Message)>[];
+    final stories = <String>{};
+    final all = [
+      for (final c in chats.values.where((c) => c.channel))
+        for (final m in c.messages)
+          if (shown(m) && !deleted(m) && cardOf(m.text) != null) (c, m),
+    ]..sort((a, b) => b.$2.timestamp.compareTo(a.$2.timestamp));
+    for (final (c, m) in all) {
+      final story = cardOf(m.text)!.story;
+      if (story.isNotEmpty && !stories.add(story)) continue;
+      out.add((c, m));
+    }
+    return out;
   }
 
   /// Change the text of our message [m]; an empty [text] deletes it.

@@ -10,6 +10,7 @@ import '../theme/palette.dart';
 import '../theme/shape.dart';
 import '../theme/title.dart';
 import 'conversation.dart';
+import 'feed.dart';
 import 'new_chat.dart';
 import 'settings.dart';
 
@@ -36,6 +37,12 @@ class ChatsScreen extends StatelessWidget {
           // The screen's title, torn white capitals; the settings beside it.
           Row(children: [
             Expanded(child: CopperTitle('Chats', look: l)),
+            if (model.chats.values.any((c) => c.channel))
+              IconButton(
+                tooltip: 'Feed',
+                icon: const Icon(Icons.dynamic_feed_outlined),
+                onPressed: () => open(FeedScreen(model: model)),
+              ),
             IconButton(
               tooltip: 'Settings',
               icon: const Icon(Icons.tune),
