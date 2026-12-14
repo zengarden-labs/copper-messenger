@@ -678,6 +678,10 @@ GitHub** copies it and opens the page to paste it in), lists your chats (names f
 contacts' profiles and the name server) and sends and receives messages. **Requests**
 (someone adding you, an invitation to a group) show at the top of Chats with **Accept**
 and **Decline**; an accepted one becomes a chat.
+- **Chat info** (a tap on a chat's name at the top): its picture and title (a group's
+  can be renamed), its members with their Jami IDs (a long press copies one), all its
+  photos (a tap shows one whole, with Share) and files (a tap fetches or opens one), and
+  **Remove contact**, **Block** or **Leave group**, each asked first (2026-12-15).
 - **Your profile**: Settings starts with your picture and name; **Edit** changes the name
   and picks a picture from the library (made a square) or removes it. Contacts get it, as
   from the desktop (2026-12-15).

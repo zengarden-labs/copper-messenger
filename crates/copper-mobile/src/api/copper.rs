@@ -690,6 +690,24 @@ pub fn composing(account: String, conversation: String, on: bool) -> Result<()> 
     copper_jami::set_composing(&account, &conversation, on)
 }
 
+/// Remove contact `uri` (`block`: and refuse their messages, calls and requests); their
+/// one-to-one chat goes from this device.
+pub fn remove_contact(account: String, uri: String, block: bool) -> Result<()> {
+    copper_jami::remove_contact(&account, &uri, block)
+}
+
+/// Leave a group and drop it from this device.
+pub fn leave(account: String, conversation: String) -> Result<()> {
+    copper_jami::remove_conversation(&account, &conversation).map(drop)
+}
+
+/// Give a group a new title (every member sees it).
+pub fn rename(account: String, conversation: String, title: String) -> Result<()> {
+    let mut infos = copper_jami::Details::new();
+    infos.insert("title".into(), title);
+    copper_jami::update_conversation_infos(&account, &conversation, &infos)
+}
+
 /// Put `emoji` on `message`.
 pub fn react(account: String, conversation: String, message: String, emoji: String) -> Result<()> {
     copper_jami::react(&account, &conversation, &message, &emoji)

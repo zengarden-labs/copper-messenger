@@ -15,6 +15,7 @@ import '../theme/palette.dart';
 import '../theme/shape.dart';
 import '../voice.dart';
 import 'chats.dart' show Initial, when;
+import 'info.dart';
 
 class ConversationScreen extends StatefulWidget {
   const ConversationScreen({super.key, required this.model, required this.chat});
@@ -295,7 +296,10 @@ class _ConversationScreenState extends State<ConversationScreen> {
           appBar: AppBar(
               titleSpacing: 0,
               // The header's avatar, larger and in the app's shape (the mock-up's).
-              title: Row(children: [
+              title: GestureDetector(
+                onTap: () => Navigator.of(context)
+                    .push(MaterialPageRoute<void>(builder: (_) => InfoScreen(model: model, chat: widget.chat))),
+                child: Row(children: [
                 Initial(model.title(widget.chat),
                     model: model,
                     size: 40,
@@ -309,6 +313,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
                   ]),
                 ),
               ]),
+              ),
               actions: [
             if (CallBridge.supported && widget.chat.peers.isNotEmpty)
               IconButton(

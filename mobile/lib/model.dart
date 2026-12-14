@@ -29,8 +29,9 @@ class Chat {
   /// Someone else is writing in it.
   bool composing = false;
   String description = '';
-  /// Older messages asked for and not here yet; [complete] once none came back.
-  bool loadingOlder = false, complete = false;
+  /// Older messages asked for and not here yet; [complete] once none came back;
+  /// [wantAll]: keep asking until then (its info screen lists all its files).
+  bool loadingOlder = false, complete = false, wantAll = false;
 
   /// A channel of @copper (the desktop's `is_channel`): in Feed, not in Chats.
   bool get channel => description.startsWith('copper channel');
@@ -731,6 +732,7 @@ class CopperModel extends ChangeNotifier {
         if (c.loadingOlder) {
           c.loadingOlder = false;
           if (fresh.isEmpty) c.complete = true;
+          if (c.wantAll && !c.complete) older(c);
         }
       case copper.CopperEvent_Message(:final conversation, :final message):
         final c = chats[conversation];
@@ -855,6 +857,38 @@ class CopperModel extends ChangeNotifier {
       c.loadingOlder = false;
       return 0;
     });
+  }
+
+  /// All of [c]'s history, 50 messages at a time.
+  void loadAll(Chat c) {
+    c.wantAll = true;
+    older(c);
+  }
+
+  /// Remove the one other member of [c] as a contact ([block]: and refuse them).
+  Future<void> removeContact(Chat c, {required bool block}) async {
+    final a = account;
+    if (a == null || c.peers.length != 1) return;
+    await copper.removeContact(account: a.id, uri: c.peers.first, block: block);
+    chats.remove(c.id);
+    await refresh();
+  }
+
+  /// Leave group [c].
+  Future<void> leave(Chat c) async {
+    final a = account;
+    if (a == null) return;
+    await copper.leave(account: a.id, conversation: c.id);
+    chats.remove(c.id);
+    await refresh();
+  }
+
+  Future<void> rename(Chat c, String title) async {
+    final a = account;
+    if (a == null) return;
+    await copper.rename(account: a.id, conversation: c.id, title: title);
+    c.title = title;
+    notifyListeners();
   }
 
   /// Our name and picture as contacts see them ([photo]: a picture file, '-' to take it

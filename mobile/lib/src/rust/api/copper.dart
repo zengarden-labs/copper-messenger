@@ -155,6 +155,36 @@ Future<void> composing({
   on_: on_,
 );
 
+/// Remove contact `uri` (`block`: and refuse their messages, calls and requests); their
+/// one-to-one chat goes from this device.
+Future<void> removeContact({
+  required String account,
+  required String uri,
+  required bool block,
+}) => RustLib.instance.api.crateApiCopperRemoveContact(
+  account: account,
+  uri: uri,
+  block: block,
+);
+
+/// Leave a group and drop it from this device.
+Future<void> leave({required String account, required String conversation}) =>
+    RustLib.instance.api.crateApiCopperLeave(
+      account: account,
+      conversation: conversation,
+    );
+
+/// Give a group a new title (every member sees it).
+Future<void> rename({
+  required String account,
+  required String conversation,
+  required String title,
+}) => RustLib.instance.api.crateApiCopperRename(
+  account: account,
+  conversation: conversation,
+  title: title,
+);
+
 /// Put `emoji` on `message`.
 Future<void> react({
   required String account,
