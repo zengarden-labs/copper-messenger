@@ -54,8 +54,16 @@ extern "C" void copper_ios_add_camera(const char *name, int width, int height, i
 }
 
 // One BGRA picture of the camera (rows `stride` bytes apart); 0 when libjami took it.
+// `device` is StartCapture's name ("camera"); libjami keeps the input under its source,
+// "camera://camera" (the bare name found nothing: the iPhone sent no video, 2026-12-14).
 extern "C" int copper_ios_camera_frame(const char *device, const uint8_t *bgra, size_t stride, int width, int height) {
-    auto *frame = libjami::getNewFrame(device);
+    std::string input(device);
+    if (input.rfind("camera://", 0) != 0) input = "camera://" + input;
+    auto *frame = libjami::getNewFrame(input);
+    if (!frame) {
+        input = device;
+        frame = libjami::getNewFrame(input);
+    }
     if (!frame) return -1;
     frame->reserve(AV_PIX_FMT_BGRA, width, height);
     AVFrame *f = frame->pointer();
@@ -63,6 +71,6 @@ extern "C" int copper_ios_camera_frame(const char *device, const uint8_t *bgra, 
     size_t row = (size_t) width * 4;
     for (int y = 0; y < height; ++y)
         std::memcpy(f->data[0] + (size_t) f->linesize[0] * y, bgra + stride * y, row);
-    libjami::publishFrame(device);
+    libjami::publishFrame(input);
     return 0;
 }
