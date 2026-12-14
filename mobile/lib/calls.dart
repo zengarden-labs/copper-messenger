@@ -60,9 +60,11 @@ class Preview {
         height = m['height'] as int,
         turns = m['turns'] as int,
         mirror = m['mirror'] as bool,
-        front = m['front'] as bool;
+        front = m['front'] as bool,
+        switching = m['switching'] as bool? ?? false;
   final int texture, width, height, turns;
-  final bool mirror, front;
+  /// [switching]: Flip is changing the camera (Android); the picture is hidden meanwhile.
+  final bool mirror, front, switching;
 }
 
 /// The camera and video textures: Android's Video.kt, iOS's `Video` in AppDelegate.swift.
@@ -90,7 +92,9 @@ class VideoBridge {
   }
 
   /// The other camera (iOS: libjami knows one camera, the app picks front or back).
-  Future<void> flip() => _ask<void>('flip');
+  /// The other camera, switched by the app under libjami's one input (the peer's picture
+  /// does not stop); false when it cannot (Android: the other camera lacks the size).
+  Future<bool> flip() async => await _ask<bool>('flip') ?? Platform.isIOS;
 
   /// The cameras to libjami (once libjami runs).
   Future<void> init() => _ask<void>('init');
@@ -374,11 +378,18 @@ class _PreviewView extends StatelessWidget {
         height: width * h / w,
         child: FittedBox(
           fit: BoxFit.cover,
-          child: Transform.flip(
-            flipX: p.mirror,
-            child: RotatedBox(
-              quarterTurns: p.turns,
-              child: SizedBox(width: p.width.toDouble(), height: p.height.toDouble(), child: Texture(textureId: p.texture)),
+          child: ColoredBox(
+            color: Colors.black,
+            child: AnimatedOpacity(
+              opacity: p.switching ? 0 : 1,
+              duration: const Duration(milliseconds: 150),
+              child: Transform.flip(
+                flipX: p.mirror,
+                child: RotatedBox(
+                  quarterTurns: p.turns,
+                  child: SizedBox(width: p.width.toDouble(), height: p.height.toDouble(), child: Texture(textureId: p.texture)),
+                ),
+              ),
             ),
           ),
         ),

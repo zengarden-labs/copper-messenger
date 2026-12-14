@@ -125,7 +125,12 @@ camera's transform (`handlesCropAndRotation`). The peer's video: `DecodingStarte
 becomes `CopperEvent::Video`, Dart asks for a texture (`sink`), and libjami scales each
 frame straight into the producer's Surface (an `ANativeWindow`, RGBX; libjami turns the
 frames upright itself). A peer adding video is answered in Rust with our camera as it is;
-Flip asks a media change to the other camera's `camera://` source. A video call goes to
+Flip films with the other camera into the same encoder, under libjami's one input, as on the
+iPhone (libjami's own switch to the other `camera://` source blanked the peer's picture a
+moment; it stays the fallback when the other camera lacks the size): each packet's turn
+changes with the new camera's first picture (matched by timestamp; the encoder counts the
+monotonic clock where the camera counts boot time), and our preview fades out until that
+picture shows. A video call goes to
 the loudspeaker. Both phones keep the screen on while the peer's video shows, and show a
 picture sideways to the screen whole (a laptop's landscape picture on an upright phone),
 filling the screen otherwise. Not yet: the camera while Copper is in the background (Android refuses

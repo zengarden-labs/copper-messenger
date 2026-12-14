@@ -216,7 +216,7 @@ class CopperModel extends ChangeNotifier {
   Future<void> switchCamera() async {
     final a = account, c = call, p = cameraPreview;
     if (a == null || c == null || p == null) return;
-    if (Platform.isIOS) return videos.flip();
+    if (await videos.flip()) return;
     final other = (await videos.cameras()).where((x) => x.front != p.front).firstOrNull;
     if (other == null) return;
     await copper.switchCamera(account: a.id, call: c.id, device: other.id).catchError((_) {});

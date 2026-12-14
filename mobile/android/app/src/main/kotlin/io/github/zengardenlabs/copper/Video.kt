@@ -11,12 +11,15 @@ import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CaptureRequest
+import android.hardware.camera2.CaptureResult
+import android.hardware.camera2.TotalCaptureResult
 import android.hardware.display.DisplayManager
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaCodecList
 import android.media.MediaFormat
 import android.os.Bundle
+import android.os.SystemClock
 import java.nio.ByteBuffer
 import android.media.Image
 import android.media.ImageReader
@@ -62,15 +65,31 @@ object Video {
     /** What libjami asked of a camera. */
     private class Params(val id: String, val width: Int, val height: Int, val fps: Int,
                          val sensor: Int, val front: Boolean) {
-        /** The turn each frame carries (frameRotation); follows the screen. */
+        /** The turn libjami was told at setParameters. */
         @Volatile var rotation = 0
         /** libjami's latest bitrate for it, kbit/s (0: not said yet). */
         @Volatile var bitrate = 0
     }
     private val params = HashMap<String, Params>()
 
-    /** The camera running: its device, session, frames and preview. */
+    /** The camera that films: libjami's, or the other one after [flip]. */
+    private class Lens(val id: String, val sensor: Int, val front: Boolean, val realtime: Boolean = false)
+
+    /** The camera running: its device, session, frames and preview. libjami knows it as
+     *  [p]; [lens] films (Flip changes it under the same encoder, so the peer's picture
+     *  does not stop, as on the iPhone; libjami's own switch blanked it, 2026-12-14). */
     private class Capture(val p: Params) {
+        @Volatile var lens = Lens(p.id, p.sensor, p.front)
+        /** The turn each frame carries (frameRotation of [lens]); follows the screen. */
+        @Volatile var rotation = 0
+        /** After Flip: the new camera's turn ([rotation] from the picture taken at [nextFrom],
+         *  µs, on): the encoder repeats the last picture of the camera before until then,
+         *  and the peer showed it with the new turn a moment, 2026-12-14. -1: none. */
+        @Volatile var nextRotation = -1
+        @Volatile var nextFrom = 0L
+        /** When [nextFrom] was set (elapsedRealtime, ms): past half a second the turn
+         *  changes anyway. */
+        @Volatile var nextSince = 0L
         var device: CameraDevice? = null
         var session: CameraCaptureSession? = null
         var reader: ImageReader? = null
@@ -111,9 +130,8 @@ object Video {
     fun screenTurned() {
         val c = capture ?: return
         if (c.stopped) return
-        val r = frameRotation(c.p)
-        if (r != c.p.rotation) c.p.rotation = r
-        Log.d(TAG, "screen ${displayDegrees()}°: frames turned $r°, preview handled ${c.preview?.handlesCropAndRotation()}")
+        val r = frameRotation(c.lens.sensor, c.lens.front)
+        if (c.nextRotation >= 0) c.nextRotation = r else c.rotation = r
         sayPreview(c)
     }
 
@@ -136,6 +154,7 @@ object Video {
                         "init" -> { init(); result.success(null) }
                         "cameras" -> result.success(cameras())
                         "ask" -> ask(result)
+                        "flip" -> result.success(flip())
                         "sink" -> result.success(sink(call.argument<String>("id")!!,
                             call.argument<Number>("width")!!.toInt(), call.argument<Number>("height")!!.toInt()))
                         "unsink" -> { unsink(call.argument<String>("id")!!); result.success(null) }
@@ -235,9 +254,9 @@ object Video {
      * The turn libjami gives each frame so the peer sees it upright (as Jami for Android
      * computes it).
      */
-    private fun frameRotation(p: Params): Int {
+    private fun frameRotation(sensor: Int, front: Boolean): Int {
         val screen = displayDegrees()
-        val r = if (p.front) (p.sensor + screen + 360) % 360 else (p.sensor - screen + 360) % 360
+        val r = if (front) (sensor + screen + 360) % 360 else (sensor - screen + 360) % 360
         return (360 - r) % 360
     }
 
@@ -245,7 +264,7 @@ object Video {
     @JvmStatic
     fun setParameters(id: String, width: Int, height: Int, rate: Int): Int {
         val p = synchronized(params) { params[id] } ?: return 0
-        p.rotation = frameRotation(p)
+        p.rotation = frameRotation(p.sensor, p.front)
         return p.rotation
     }
 
@@ -254,12 +273,12 @@ object Video {
         val p = synchronized(params) { params[id] }
             ?: run { cameraInfo(id); synchronized(params) { params[id] } }
             ?: return
-        p.rotation = frameRotation(p)
         // A new call: libjami's bitrate of the last one does not hold (it says the new one).
         p.bitrate = 0
         main.post {
             capture?.let { stop(it) }
             val c = Capture(p)
+            c.rotation = frameRotation(p.sensor, p.front)
             capture = c
             // Our own picture: the camera's buffers as they come; Dart turns them upright.
             c.preview = textures.createSurfaceProducer().apply { setSize(p.width, p.height) }
@@ -310,25 +329,80 @@ object Video {
             Log.w(TAG, "no camera permission")
             return
         }
-        val p = c.p
-        val input = "camera://${p.id}"
+        val input = "camera://${c.p.id}"
         if (!encoder(c, input)) frames(c, input)
+        openLens(c)
+    }
+
+    /** The turn of the picture taken at [us] (µs, the camera's own clock: [encoded] packets
+     *  carry the encoder's, which is the monotonic clock where the camera counts boot time,
+     *  as on this phone, 2026-12-14). */
+    private fun rotationAt(c: Capture, us: Long, encoded: Boolean): Int {
+        val next = c.nextRotation
+        if (next < 0) return c.rotation
+        val at = if (encoded && c.lens.realtime)
+            us + (SystemClock.elapsedRealtimeNanos() - System.nanoTime()) / 1000 else us
+        val late = c.nextSince > 0 && SystemClock.elapsedRealtime() - c.nextSince > 500
+        if (at >= c.nextFrom || late) {
+            c.rotation = next
+            c.nextRotation = -1
+        }
+        return c.rotation
+    }
+
+    /** Opens [Capture.lens] into the capture's encoder (or frames) and preview. Camera thread. */
+    @SuppressLint("MissingPermission")
+    private fun openLens(c: Capture) {
+        val lens = c.lens
         try {
-            manager.openCamera(p.id, object : CameraDevice.StateCallback() {
+            manager.openCamera(lens.id, object : CameraDevice.StateCallback() {
                 override fun onOpened(device: CameraDevice) {
-                    if (c.stopped) return device.close()
+                    if (c.stopped || c.lens !== lens) return device.close()
                     c.device = device
                     session(c)
                 }
                 override fun onDisconnected(device: CameraDevice) { device.close() }
                 override fun onError(device: CameraDevice, error: Int) {
-                    Log.e(TAG, "camera ${p.id}: error $error")
+                    Log.e(TAG, "camera ${lens.id}: error $error")
                     device.close()
                 }
             }, camHandler)
         } catch (e: Exception) {
-            Log.e(TAG, "open ${p.id}: $e")
+            Log.e(TAG, "open ${lens.id}: $e")
         }
+    }
+
+    /**
+     * Flip: the other camera films into the same encoder, libjami's input does not change.
+     * False when it cannot give the size libjami chose (Dart then asks libjami to switch).
+     * Main thread.
+     */
+    private fun flip(): Boolean {
+        val c = capture ?: return false
+        if (c.stopped) return false
+        val (id, front) = cameraIds().firstOrNull { it.second != c.lens.front } ?: return false
+        val cc = manager.getCameraCharacteristics(id)
+        val map = cc.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP) ?: return false
+        val sizes = if (c.encoderInput != null) map.getOutputSizes(MediaCodec::class.java)
+                    else map.getOutputSizes(ImageFormat.YUV_420_888)
+        if (sizes?.any { it.width == c.p.width && it.height == c.p.height } != true) return false
+        val lens = Lens(id, cc.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0, front,
+            cc.get(CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE) ==
+                CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE_REALTIME)
+        sayPreview(c, switching = true)
+        camHandler.post {
+            if (c.stopped) return@post
+            try { c.session?.close() } catch (_: Exception) {}
+            try { c.device?.close() } catch (_: Exception) {}
+            c.session = null
+            c.device = null
+            c.lens = lens
+            c.nextFrom = Long.MAX_VALUE
+            c.nextSince = 0
+            c.nextRotation = frameRotation(lens.sensor, lens.front)
+            openLens(c)
+        }
+        return true
     }
 
     /**
@@ -378,9 +452,10 @@ object Video {
                             j.put(buffer)
                             j.flip()
                             c.joined = j
-                            capturePacket(input, j, need, 0, true, info.presentationTimeUs, p.rotation)
+                            capturePacket(input, j, need, 0, true, info.presentationTimeUs, rotationAt(c, info.presentationTimeUs, true))
                         } else {
-                            capturePacket(input, buffer, info.size, info.offset, key, info.presentationTimeUs, p.rotation)
+                            capturePacket(input, buffer, info.size, info.offset, key, info.presentationTimeUs,
+                                rotationAt(c, info.presentationTimeUs, true))
                         }
                     } catch (e: IllegalStateException) {
                         Log.e(TAG, "encoder ${p.id}: $e")
@@ -413,7 +488,7 @@ object Video {
         reader.setOnImageAvailableListener({ r ->
             val image = try { r.acquireLatestImage() } catch (e: IllegalStateException) { null }
             if (image != null) {
-                if (!c.stopped) captureFrame(input, image, p.rotation)
+                if (!c.stopped) captureFrame(input, image, rotationAt(c, image.timestamp / 1000, false))
                 image.close()
             }
         }, camHandler)
@@ -432,10 +507,27 @@ object Video {
                     c.session = session
                     val req = device.createCaptureRequest(CameraDevice.TEMPLATE_RECORD).apply {
                         for (t in targets) addTarget(t)
-                        fpsRange(c.p)?.let { set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, it) }
+                        fpsRange(c.lens.id, c.p.fps)?.let { set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, it) }
                     }
-                    session.setRepeatingRequest(req.build(), null, camHandler)
-                    main.post { if (!c.stopped) sayPreview(c) }
+                    // Our preview's turn and mirror change once this camera's pictures show:
+                    // told at once, they applied to the last picture of the one before Flip
+                    // (it showed mirrored a moment, 2026-12-14). Flip hides the preview
+                    // until then.
+                    var first = true
+                    session.setRepeatingRequest(req.build(), object : CameraCaptureSession.CaptureCallback() {
+                        override fun onCaptureCompleted(s: CameraCaptureSession, r: CaptureRequest, result: TotalCaptureResult) {
+                            if (!first) return
+                            first = false
+                            // This camera's pictures from this one on carry its turn.
+                            result.get(CaptureResult.SENSOR_TIMESTAMP)?.let { c.nextFrom = it / 1000 }
+                            c.nextSince = SystemClock.elapsedRealtime()
+                            main.postDelayed({ if (!c.stopped && c.session === session) sayPreview(c) }, 150)
+                        }
+                    }, camHandler)
+                    // After a Flip, the peer's decoder starts clean on the new camera.
+                    try {
+                        c.encoder?.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0) })
+                    } catch (_: IllegalStateException) {}
                 }
                 override fun onConfigureFailed(session: CameraCaptureSession) {
                     Log.e(TAG, "camera ${c.p.id}: session failed")
@@ -447,11 +539,11 @@ object Video {
     }
 
     /** The range closest to the camera's rate, at most 30 frames a second. */
-    private fun fpsRange(p: Params): Range<Int>? {
-        val ranges = manager.getCameraCharacteristics(p.id)
+    private fun fpsRange(id: String, fps: Int): Range<Int>? {
+        val ranges = manager.getCameraCharacteristics(id)
             .get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES) ?: return null
         return ranges.filter { it.upper <= 30 }
-            .minWithOrNull(compareBy<Range<Int>> { kotlin.math.abs(it.upper - p.fps) }.thenBy { -it.lower })
+            .minWithOrNull(compareBy<Range<Int>> { kotlin.math.abs(it.upper - fps) }.thenBy { -it.lower })
     }
 
     /** Main thread. */
@@ -473,12 +565,13 @@ object Video {
     }
 
     /** Tell Dart how to show our picture. Main thread. */
-    private fun sayPreview(c: Capture) {
+    private fun sayPreview(c: Capture, switching: Boolean = false) {
         val producer = c.preview ?: return
         val p = c.p
+        val lens = c.lens
         val screen = displayDegrees()
         // How far the camera's buffers are turned from upright, clockwise.
-        val turn = if (p.front) (p.sensor + screen) % 360 else (p.sensor - screen + 360) % 360
+        val turn = if (lens.front) (lens.sensor + screen) % 360 else (lens.sensor - screen + 360) % 360
         val handled = producer.handlesCropAndRotation()
         val sideways = turn % 180 != 0
         channel?.invokeMethod("preview", mapOf(
@@ -488,8 +581,10 @@ object Video {
             "width" to if (handled && sideways) p.height else p.width,
             "height" to if (handled && sideways) p.width else p.height,
             "turns" to if (handled) 0 else turn / 90,
-            "mirror" to (!handled && p.front),
-            "front" to p.front,
+            "mirror" to (!handled && lens.front),
+            "front" to lens.front,
+            // Flip: the camera changes (Dart hides our picture until it is told again).
+            "switching" to switching,
         ))
     }
 
