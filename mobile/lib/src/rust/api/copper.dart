@@ -79,14 +79,17 @@ Future<String> newGroup({
   members: members,
 );
 
-/// Ask for the last `n` messages; they come as [`CopperEvent::Loaded`].
+/// Ask for `n` messages back from message `from` (empty: the newest); they come as
+/// [`CopperEvent::Loaded`].
 Future<int> load({
   required String account,
   required String conversation,
+  required String from,
   required int n,
 }) => RustLib.instance.api.crateApiCopperLoad(
   account: account,
   conversation: conversation,
+  from: from,
   n: n,
 );
 

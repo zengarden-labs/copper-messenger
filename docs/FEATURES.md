@@ -678,6 +678,8 @@ GitHub** copies it and opens the page to paste it in), lists your chats (names f
 contacts' profiles and the name server) and sends and receives messages. **Requests**
 (someone adding you, an invitation to a group) show at the top of Chats with **Accept**
 and **Decline**; an accepted one becomes a chat.
+- **Older messages**: a chat opens with its latest messages; scrolling up brings the ones
+  before, 50 at a time, back to the first (2026-12-15).
 - **Unread and read**: a chat with unread messages shows their number on the accent, its
   time in the accent too; opening it (or replying from a notification) marks it read, on
   your other devices as well. The count is Jami's own, so it survives a restart. Under

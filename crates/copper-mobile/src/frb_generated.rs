@@ -452,11 +452,12 @@ fn wire__crate__api__copper__load_impl(
             let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_account = <String>::sse_decode(&mut deserializer);
             let api_conversation = <String>::sse_decode(&mut deserializer);
+            let api_from = <String>::sse_decode(&mut deserializer);
             let api_n = <u32>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>((move || {
-                    let output_ok = crate::api::copper::load(api_account, api_conversation, api_n)?;
+                    let output_ok = crate::api::copper::load(api_account, api_conversation, api_from, api_n)?;
                     std::result::Result::Ok(output_ok)
                 })())
             }

@@ -624,9 +624,10 @@ pub fn new_group(account: String, title: String, members: Vec<String>) -> Result
     Ok(id)
 }
 
-/// Ask for the last `n` messages; they come as [`CopperEvent::Loaded`].
-pub fn load(account: String, conversation: String, n: u32) -> Result<u32> {
-    copper_jami::load_conversation(&account, &conversation, "", n)
+/// Ask for `n` messages back from message `from` (empty: the newest); they come as
+/// [`CopperEvent::Loaded`].
+pub fn load(account: String, conversation: String, from: String, n: u32) -> Result<u32> {
+    copper_jami::load_conversation(&account, &conversation, &from, n)
 }
 
 /// The conversation is read up to `message` (the others see ✓✓ in colour, the account's

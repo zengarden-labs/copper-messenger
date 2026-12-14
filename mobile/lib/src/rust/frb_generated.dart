@@ -145,6 +145,7 @@ abstract class RustLibApi extends BaseApi {
   Future<int> crateApiCopperLoad({
     required String account,
     required String conversation,
+    required String from,
     required int n,
   });
 
@@ -689,6 +690,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Future<int> crateApiCopperLoad({
     required String account,
     required String conversation,
+    required String from,
     required int n,
   }) {
     return handler.executeNormal(
@@ -697,6 +699,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(account, serializer);
           sse_encode_String(conversation, serializer);
+          sse_encode_String(from, serializer);
           sse_encode_u_32(n, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
@@ -710,7 +713,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: sse_decode_AnyhowException,
         ),
         constMeta: kCrateApiCopperLoadConstMeta,
-        argValues: [account, conversation, n],
+        argValues: [account, conversation, from, n],
         apiImpl: this,
       ),
     );
@@ -718,7 +721,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   TaskConstMeta get kCrateApiCopperLoadConstMeta => const TaskConstMeta(
     debugName: "load",
-    argNames: ["account", "conversation", "n"],
+    argNames: ["account", "conversation", "from", "n"],
   );
 
   @override

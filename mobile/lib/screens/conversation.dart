@@ -340,6 +340,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
                 padding: const EdgeInsets.all(12),
                 itemCount: msgs.length,
                 itemBuilder: (context, i) {
+                  // Near the oldest one here: the ones before it.
+                  if (i >= msgs.length - 5) model.older(widget.chat);
                   final m = msgs[i];
                   final mine = m.author == me || m.author.isEmpty;
                   final f = m.file;

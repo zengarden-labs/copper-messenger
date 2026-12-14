@@ -29,6 +29,8 @@ class Chat {
   /// Someone else is writing in it.
   bool composing = false;
   String description = '';
+  /// Older messages asked for and not here yet; [complete] once none came back.
+  bool loadingOlder = false, complete = false;
 
   /// A channel of @copper (the desktop's `is_channel`): in Feed, not in Chats.
   bool get channel => description.startsWith('copper channel');
@@ -578,7 +580,7 @@ class CopperModel extends ChangeNotifier {
           ..unread = notifier.seen(c.id) ? 0 : c.unread;
         if (!chat.loaded) {
           chat.loaded = true;
-          await copper.load(account: a.id, conversation: c.id, n: 30);
+          await copper.load(account: a.id, conversation: c.id, from: '', n: 30);
         }
         for (final p in c.peers) {
           _askName(a.id, p);
@@ -714,7 +716,12 @@ class CopperModel extends ChangeNotifier {
         if (c == null) return;
         final known = c.messages.map((m) => m.id).toSet();
         // libjami gives the newest first.
-        c.messages.insertAll(0, messages.reversed.where((m) => !known.contains(m.id)));
+        final fresh = messages.reversed.where((m) => !known.contains(m.id)).toList();
+        c.messages.insertAll(0, fresh);
+        if (c.loadingOlder) {
+          c.loadingOlder = false;
+          if (fresh.isEmpty) c.complete = true;
+        }
       case copper.CopperEvent_Message(:final conversation, :final message):
         final c = chats[conversation];
         if (c == null) {
@@ -827,6 +834,17 @@ class CopperModel extends ChangeNotifier {
       _composingSent = now;
       copper.composing(account: a.id, conversation: c.id, on_: true).catchError((_) {});
     }
+  }
+
+  /// Scrolled up to the oldest message here: 50 more from libjami.
+  void older(Chat c) {
+    final a = account;
+    if (a == null || c.loadingOlder || c.complete || c.messages.isEmpty) return;
+    c.loadingOlder = true;
+    copper.load(account: a.id, conversation: c.id, from: c.messages.first.id, n: 50).catchError((_) {
+      c.loadingOlder = false;
+      return 0;
+    });
   }
 
   /// The cards of all channels, newest first; a story once, its newest version.
