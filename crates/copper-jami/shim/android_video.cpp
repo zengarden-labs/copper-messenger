@@ -247,13 +247,12 @@ extern "C" void copper_android_video_handlers(
         }));
     h.insert(exportable_callback<VideoSignal::SetParameters>(
         [](const std::string &device, int, int width, int height, int rate) {
-            int rotation = 0;
-            {
-                Env e;
-                if (!e.env || !g_video) return;
-                rotation = e.env->CallStaticIntMethod(g_video, g_set_parameters, e.str(bare(device)), width, height, rate);
-            }
-            libjami::setDeviceOrientation(device, rotation);
+            // Each frame carries its own turn (captureFrame). Not setDeviceOrientation
+            // here: libjami calls this holding its device monitor's lock, which that
+            // takes again (it hung the app at start, 2026-12-14).
+            Env e;
+            if (e.env && g_video)
+                e.env->CallStaticIntMethod(g_video, g_set_parameters, e.str(bare(device)), width, height, rate);
         }));
     h.insert(exportable_callback<VideoSignal::StartCapture>([](const std::string &device) {
         Env e;
