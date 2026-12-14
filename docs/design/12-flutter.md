@@ -134,7 +134,10 @@ it), group video.
 **libjami patches for both phones** (`mobile/libjami-patches/`, applied by `android/build.sh`
 and `ios/build.sh` on a clean daemon tree): `0001-decoder-low-delay` decodes video without
 frame threading, which held about 3 pictures back (the laptop's camera arrived behind on
-the phones, 2026-12-14).
+the phones, 2026-12-14); `0002-legacy-remb-by-value` reads a peer's old REMB commands
+(0x6803 slower, 0x7378 faster) by their value: libjami from before absolute REMB also says
+17.0.0, so the phones took them for 27 and 30 kbit/s and held their video at the
+200 kbit/s minimum with a desktop on Arch's libjami 20260917.
 
 **Video calls (iOS)**: as the paused SwiftUI app did it. libjami knows one camera,
 `camera` (BGRA, 720×1280 portrait, 30 fps), added by Rust once libjami runs

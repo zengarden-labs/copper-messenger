@@ -1,0 +1,16 @@
+--- a/src/media/congestion_control.cpp
++++ b/src/media/congestion_control.cpp
+@@ -40,8 +40,11 @@
+ LegacyRembCommand
+ legacyRembCommand(uint64_t bitrateBps, bool legacyMode)
+ {
+-    if (!legacyMode)
+-        return LegacyRembCommand::NONE;
++    // Copper: libjami from before absolute REMB also says 17.0.0, so the peer's version
++    // cannot tell; its two commands are told by value (26.6 and 29.6 kbit/s, below any
++    // real estimate). Read as bitrates, they held a phone's video at the 200 kbit/s
++    // minimum with Arch's libjami 20260917 on the other side (2026-12-14).
++    (void) legacyMode;
+     if (bitrateBps == 0x6803)
+         return LegacyRembCommand::DECREASE;
+     if (bitrateBps == 0x7378)
