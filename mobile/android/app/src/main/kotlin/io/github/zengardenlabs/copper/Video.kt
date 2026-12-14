@@ -333,9 +333,6 @@ object Video {
             codec = MediaCodec.createByCodecName(name)
             codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
             val surface = codec.createInputSurface()
-            // For now, while sent video is made smooth (2026-12-14): packets a second,
-            // every 5 s.
-            var sent = 0; var since = System.nanoTime()
             codec.setCallback(object : MediaCodec.Callback() {
                 override fun onInputBufferAvailable(codec: MediaCodec, index: Int) {}
                 override fun onOutputBufferAvailable(codec: MediaCodec, index: Int, info: MediaCodec.BufferInfo) {
@@ -361,13 +358,6 @@ object Video {
                             capturePacket(input, j, need, 0, true, info.presentationTimeUs, p.rotation)
                         } else {
                             capturePacket(input, buffer, info.size, info.offset, key, info.presentationTimeUs, p.rotation)
-                        }
-                        sent++
-                        val now = System.nanoTime()
-                        if (now - since >= 5_000_000_000L) {
-                            Log.i(TAG, "camera ${p.id}: %.1f packets/s (%s), %d kbit/s".format(
-                                sent / ((now - since) / 1e9), name, p.bitrate))
-                            sent = 0; since = now
                         }
                     } catch (e: IllegalStateException) {
                         Log.e(TAG, "encoder ${p.id}: $e")
@@ -397,28 +387,11 @@ object Video {
         val p = c.p
         val reader = ImageReader.newInstance(p.width, p.height, ImageFormat.YUV_420_888, 3)
         c.reader = reader
-        // For now, while sent video is made smooth (2026-12-14): every 5 s, the pictures the
-        // camera gave, those passed on, and the time libjami took with them (it encodes on
-        // this thread).
-        var given = 0; var sent = 0; var busy = 0L; var since = System.nanoTime()
         reader.setOnImageAvailableListener({ r ->
             val image = try { r.acquireLatestImage() } catch (e: IllegalStateException) { null }
-            given++
             if (image != null) {
-                if (!c.stopped) {
-                    val t = System.nanoTime()
-                    captureFrame(input, image, p.rotation)
-                    busy += System.nanoTime() - t
-                    sent++
-                }
+                if (!c.stopped) captureFrame(input, image, p.rotation)
                 image.close()
-            }
-            val now = System.nanoTime()
-            if (now - since >= 5_000_000_000L) {
-                val secs = (now - since) / 1e9
-                Log.i(TAG, "camera ${p.id}: %.1f pictures/s, %.1f sent/s, %.1f ms each in libjami".format(
-                    given / secs, sent / secs, if (sent > 0) busy / 1e6 / sent else 0.0))
-                given = 0; sent = 0; busy = 0L; since = now
             }
         }, camHandler)
     }
@@ -523,7 +496,6 @@ object Video {
         disconnect(s)
         s.producer.setSize(width, height)
         connect(s)
-        Log.i(TAG, "sink $id ${width}x$height: window ${s.window}")
         return if (s.window != 0L) s.producer.id() else null.also { unsink(id) }
     }
 

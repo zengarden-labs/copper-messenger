@@ -225,7 +225,6 @@ class CopperModel extends ChangeNotifier {
   /// libjami decodes video `id`: the peer's, into a texture.
   Future<void> _video(String id, int width, int height) async {
     final c = call;
-    debugPrint('copper-video: decoding $id ${width}x$height, call ${c?.id}');
     if (c == null || id.startsWith('camera://')) return;
     final texture = await videos.sink(id, width, height);
     if (texture == null || call != c) return;
@@ -294,7 +293,6 @@ class CopperModel extends ChangeNotifier {
 
   void _incomingCall(String id, String from, bool video) {
     final a = account;
-    debugPrint('copper-call: incoming $id from $from video $video, account ${a?.id}, busy ${call?.id}');
     if (a == null) return;
     if (call != null) {
       // Busy: one call at a time.
