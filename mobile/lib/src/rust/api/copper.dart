@@ -174,6 +174,17 @@ Future<void> leave({required String account, required String conversation}) =>
       conversation: conversation,
     );
 
+/// Invite contact `uri` into a group.
+Future<void> invite({
+  required String account,
+  required String conversation,
+  required String uri,
+}) => RustLib.instance.api.crateApiCopperInvite(
+  account: account,
+  conversation: conversation,
+  uri: uri,
+);
+
 /// Give a group a new title (every member sees it).
 Future<void> rename({
   required String account,

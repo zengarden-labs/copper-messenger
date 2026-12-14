@@ -97,7 +97,9 @@ class _ChatsScreenState extends State<ChatsScreen> {
                         return ListTile(
                           contentPadding: const EdgeInsets.fromLTRB(14, 6, 16, 6),
                           minTileHeight: 76,
-                          leading: Initial(title, model: model, size: 56, seedKey: c.peers.length == 1 ? c.peers.first : c.id, rim: l.rim),
+                          leading: Initial(title, model: model, size: 56, seedKey: c.peers.length == 1 ? c.peers.first : c.id,
+                              // Verdigris while it has unread messages (the mock-up's).
+                              rim: c.unread > 0 ? l.verdigris : l.rim),
                           title: Text(title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,

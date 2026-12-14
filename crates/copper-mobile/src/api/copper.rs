@@ -701,6 +701,11 @@ pub fn leave(account: String, conversation: String) -> Result<()> {
     copper_jami::remove_conversation(&account, &conversation).map(drop)
 }
 
+/// Invite contact `uri` into a group.
+pub fn invite(account: String, conversation: String, uri: String) -> Result<()> {
+    copper_jami::add_member(&account, &conversation, &uri)
+}
+
 /// Give a group a new title (every member sees it).
 pub fn rename(account: String, conversation: String, title: String) -> Result<()> {
     let mut infos = copper_jami::Details::new();

@@ -78,6 +78,53 @@ class _InfoScreenState extends State<InfoScreen> {
     }
   }
 
+  /// Contacts (the people of one-to-one chats) to invite into the group.
+  Future<void> _invite() async {
+    final l = model.look;
+    final candidates = {
+      for (final c in model.chats.values)
+        if (c.peers.length == 1 && c.title.isEmpty && !chat.peers.contains(c.peers.first)) c.peers.first,
+    }.toList()
+      ..sort((a, b) => model.name(a).compareTo(model.name(b)));
+    if (candidates.isEmpty) {
+      _say('Everyone you talk to is in it already');
+      return;
+    }
+    final picked = <String>{};
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, set) => AlertDialog(
+          backgroundColor: l.bar,
+          title: const Text('Add people'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: ListView(shrinkWrap: true, children: [
+              for (final u in candidates)
+                CheckboxListTile(
+                  value: picked.contains(u),
+                  onChanged: (v) => set(() => v == true ? picked.add(u) : picked.remove(u)),
+                  title: Text(model.name(u)),
+                  secondary: Initial(model.name(u), model: model, size: 36, seedKey: u),
+                ),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+            TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Invite')),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || picked.isEmpty) return;
+    try {
+      await model.invite(chat, picked.toList());
+      _say(picked.length == 1 ? 'Invited' : '${picked.length} invited');
+    } catch (e) {
+      _say('Not invited: $e');
+    }
+  }
+
   /// Back to Chats once the chat is gone.
   void _gone() {
     if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
@@ -130,6 +177,12 @@ class _InfoScreenState extends State<InfoScreen> {
                   Clipboard.setData(ClipboardData(text: p));
                   _say('Jami ID copied');
                 },
+              ),
+            if (group)
+              ListTile(
+                leading: Icon(Icons.person_add_alt, color: l.accent),
+                title: const Text('Add people'),
+                onTap: _invite,
               ),
             head('Photos (${photos.length})${chat.complete ? '' : ' …'}'),
             if (photos.isEmpty)

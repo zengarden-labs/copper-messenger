@@ -681,7 +681,9 @@ and **Decline**; an accepted one becomes a chat.
 - **Chat info** (a tap on a chat's name at the top): its picture and title (a group's
   can be renamed), its members with their Jami IDs (a long press copies one), all its
   photos (a tap shows one whole, with Share) and files (a tap fetches or opens one), and
-  **Remove contact**, **Block** or **Leave group**, each asked first (2026-12-15).
+  **Remove contact**, **Block** or **Leave group**, each asked first. A group's info has
+  **Add people**: tick contacts to invite (2026-12-15).
+- A chat with unread messages has its picture's rim in verdigris (2026-12-15).
 - **Your profile**: Settings starts with your picture and name; **Edit** changes the name
   and picks a picture from the library (made a square) or removes it. Contacts get it, as
   from the desktop (2026-12-15).

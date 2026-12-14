@@ -883,6 +883,16 @@ class CopperModel extends ChangeNotifier {
     await refresh();
   }
 
+  /// Invite [uris] into group [c].
+  Future<void> invite(Chat c, List<String> uris) async {
+    final a = account;
+    if (a == null) return;
+    for (final u in uris) {
+      await copper.invite(account: a.id, conversation: c.id, uri: u);
+    }
+    await refresh();
+  }
+
   Future<void> rename(Chat c, String title) async {
     final a = account;
     if (a == null) return;
