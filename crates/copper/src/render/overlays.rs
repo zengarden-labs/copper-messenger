@@ -97,8 +97,22 @@ impl Copper {
                 .when(v.cameras.is_empty(), |d| d.child(div().py(px(3.)).text_color(t.muted).child("no camera found")))
                 .when(!v.cameras.is_empty(), |d| {
                     d.child(row(label("camera"), chips(t, cx, "cam", v.cameras.iter().map(|c| (c.clone(), c.clone())).collect(), &v.camera, |j, x, cx| j.set_camera(x, cx))))
-                        .child(row(label("resolution"), chips(t, cx, "size", v.sizes.iter().take(8).map(|(s, _)| (s.clone(), s.clone())).collect(), &size_now, |j, x, cx| j.set_camera_mode(Some(x), None, cx))))
+                        .child(row(label("resolution"), chips(
+                            t,
+                            cx,
+                            "size",
+                            // A size the GPU cannot take is marked: the call is then encoded in
+                            // software (copper_jami::gpu_size, D-35).
+                            v.sizes.iter().take(8).map(|(s, _)| (s.clone(), if copper_jami::gpu_size(s) { s.clone() } else { format!("{s} · software") })).collect(),
+                            &size_now,
+                            |j, x, cx| j.set_camera_mode(Some(x), None, cx),
+                        )))
                         .child(row(label("frame rate"), chips(t, cx, "rate", rates, &rate_now, |j, x, cx| j.set_camera_mode(None, Some(x), cx))))
+                        .child(note(if size_now.is_empty() || copper_jami::gpu_size(&size_now) {
+                            "Video is encoded by the graphics card at this resolution. Resolutions marked software are encoded by the processor instead: slower and heavier on the battery (this Jami version's graphics-card encoder sends nothing at sizes that are not multiples of 8)."
+                        } else {
+                            "This resolution is encoded by the processor (software): slower and heavier on the battery. Pick one without the software mark to use the graphics card (this Jami version's graphics-card encoder sends nothing at sizes that are not multiples of 8)."
+                        }))
                 })
                 .child(row(
                     label("call quality"),

@@ -737,7 +737,8 @@ and **Decline**; an accepted one becomes a chat.
   pictures a second with their own hardware encoder (2026-12-14). On the desktop, Copper
   encodes video with the GPU when the camera's size suits it (1280×720, 1920×1080: sizes
   in steps of 8) and in software otherwise (960×540, a screen shared through the portal):
-  libjami's GPU path sent no video at all for other sizes (2026-12-14).
+  libjami's GPU path sent no video at all for other sizes (2026-12-14). Settings → Video
+  marks those resolutions "software", with a note on what that means.
 - **Calls on the iPhone** (audio): the iPhone's own call screens (CallKit). A call rings
   like a phone call, full screen over the lock screen or a banner on an unlocked phone,
   with **Answer** and **Decline**; while talking, the green indicator, and **Mute** and
