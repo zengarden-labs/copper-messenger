@@ -117,9 +117,13 @@ class _ChatsScreenState extends State<ChatsScreen> {
                                   children: [
                                     Text(when(last.timestamp),
                                         style: TextStyle(color: c.unread > 0 ? l.accent : null)),
-                                    if (c.unread > 0) ...[
+                                    if (c.unread > 0 || model.muted.contains(c.id)) ...[
                                       const SizedBox(height: 4),
-                                      _Count(c.unread, l),
+                                      Row(mainAxisSize: MainAxisSize.min, children: [
+                                        if (model.muted.contains(c.id))
+                                          Icon(Icons.notifications_off_outlined, size: 16, color: l.quiet),
+                                        if (c.unread > 0) ...[const SizedBox(width: 4), _Count(c.unread, l)],
+                                      ]),
                                     ],
                                   ],
                                 ),

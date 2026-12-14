@@ -428,7 +428,9 @@ class CopperModel extends ChangeNotifier {
   /// sync's history): a notification.
   void _notify(Chat c, copper.Message m) {
     final a = account;
-    if (a == null || m.author == a.uri || !shown(m) || c.isTranscript(m) || notifier.seen(c.id)) return;
+    if (a == null || m.author == a.uri || !shown(m) || c.isTranscript(m) || notifier.seen(c.id) || muted.contains(c.id)) {
+      return;
+    }
     final at = m.timestamp * 1000;
     if (DateTime.now().millisecondsSinceEpoch - at > const Duration(days: 3).inMilliseconds) return;
     notifier.add(c.id, title(c), c.peers.length > 1, name(a.uri), Line(name(m.author), preview(m), at));
@@ -496,12 +498,23 @@ class CopperModel extends ChangeNotifier {
       desktopTheme = v['desktopTheme'] as String? ?? desktopTheme;
       corners = v['corners'] as String? ?? corners;
       shape = v['shape'] as String? ?? shape;
+      muted = {...?(v['muted'] as List?)?.cast<String>()};
     } catch (_) {}
   }
 
   void _saveSettings() {
     _settings?.writeAsString(
-        jsonEncode({'theme': themeChoice, 'desktopTheme': desktopTheme, 'corners': corners, 'shape': shape}));
+        jsonEncode({'theme': themeChoice, 'desktopTheme': desktopTheme, 'corners': corners, 'shape': shape, 'muted': [...muted]}));
+  }
+
+  /// Chats whose messages make no notification (still counted as unread).
+  Set<String> muted = {};
+
+  void setMuted(Chat c, bool on) {
+    on ? muted.add(c.id) : muted.remove(c.id);
+    if (on) notifier.clear(c.id);
+    _saveSettings();
+    notifyListeners();
   }
 
   void setTheme(String choice) {

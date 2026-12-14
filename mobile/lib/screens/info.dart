@@ -184,6 +184,13 @@ class _InfoScreenState extends State<InfoScreen> {
                 title: const Text('Add people'),
                 onTap: _invite,
               ),
+            SwitchListTile(
+              secondary: Icon(Icons.notifications_off_outlined, color: l.accent),
+              title: const Text('Mute notifications'),
+              subtitle: Text('Messages still count as unread', style: TextStyle(color: l.quiet, fontSize: 12)),
+              value: model.muted.contains(chat.id),
+              onChanged: (v) => model.setMuted(chat, v),
+            ),
             head('Photos (${photos.length})${chat.complete ? '' : ' …'}'),
             if (photos.isEmpty)
               Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text('None', style: TextStyle(color: l.quiet)))
