@@ -37,8 +37,19 @@ class Chat {
   }
 
   /// What the conversation shows: texts and files, without the transcripts (shown under
-  /// their voice message).
-  List<copper.Message> get visible => messages.where((m) => shown(m) && !isTranscript(m)).toList();
+  /// their voice message) and a card's comments (shown with the card).
+  List<copper.Message> get visible => messages.where((m) => shown(m) && !isTranscript(m) && !isComment(m)).toList();
+
+  /// A reply to a card: one of its comments (the desktop's threads).
+  bool isComment(copper.Message m) {
+    if (m.replyTo.isEmpty) return false;
+    final to = messages.where((x) => x.id == m.replyTo).firstOrNull;
+    return to != null && cardOf(to.text) != null;
+  }
+
+  /// The comments on card [m], oldest first.
+  List<copper.Message> commentsOn(copper.Message m) =>
+      messages.where((x) => x.replyTo == m.id && shown(x) && !isTranscript(x)).toList();
 
   /// The desktop's transcript of a voice or video message: a reply starting with "📝 "
   /// (crates/copper: media::MARK) to a message with a file.

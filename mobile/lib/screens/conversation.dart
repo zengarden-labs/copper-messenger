@@ -137,6 +137,18 @@ class _ConversationScreenState extends State<ConversationScreen> {
     }
   }
 
+  /// A card's comments (its replies), with a box to add one.
+  Future<void> _comments(copper.Message card) async {
+    final model = widget.model, l = model.look;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: l.bar,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(l.radius))),
+      builder: (context) => _Comments(model: model, chat: widget.chat, card: card),
+    );
+  }
+
   Future<void> _react(copper.Message m, String emoji) async {
     try {
       await widget.model.react(widget.chat, m, emoji);
@@ -374,7 +386,25 @@ class _ConversationScreenState extends State<ConversationScreen> {
                                     ? Text('message deleted',
                                         style: TextStyle(color: l.quiet, fontSize: 15, fontStyle: FontStyle.italic))
                                     : card != null
-                                        ? CardView(card: card, look: l)
+                                        ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                            CardView(card: card, look: l),
+                                            const SizedBox(height: 4),
+                                            InkWell(
+                                              onTap: () => _comments(m),
+                                              child: Padding(
+                                                padding: const EdgeInsets.symmetric(vertical: 4),
+                                                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                                  Icon(Icons.mode_comment_outlined, size: 16, color: l.accent),
+                                                  const SizedBox(width: 6),
+                                                  Text(switch (widget.chat.commentsOn(m).length) {
+                                                    0 => 'Comment',
+                                                    1 => '1 comment',
+                                                    final n => '$n comments',
+                                                  }, style: TextStyle(color: l.accent, fontSize: 13)),
+                                                ]),
+                                              ),
+                                            ),
+                                          ])
                                         : Text(m.text, style: TextStyle(color: l.bright, fontSize: 16))
                                 : photo
                                     ? _Photo(model: model, chat: widget.chat, message: m)
@@ -870,6 +900,101 @@ class _Reactions extends StatelessWidget {
             ),
           ),
       ]),
+    );
+  }
+}
+
+/// A card's comments, newest at the bottom, and a box to write one (a reply to the card,
+/// as on the desktop; "@copper" in it asks the card's @copper).
+class _Comments extends StatefulWidget {
+  const _Comments({required this.model, required this.chat, required this.card});
+  final CopperModel model;
+  final Chat chat;
+  final copper.Message card;
+
+  @override
+  State<_Comments> createState() => _CommentsState();
+}
+
+class _CommentsState extends State<_Comments> {
+  final text = TextEditingController();
+
+  @override
+  void dispose() {
+    text.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final t = text.text;
+    if (t.trim().isEmpty) return;
+    text.clear();
+    try {
+      await widget.model.send(widget.chat, t, replyTo: widget.card.id);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Not sent: $e')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final model = widget.model, l = model.look;
+    final title = cardOf(widget.card.text)?.title ?? '';
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SizedBox(
+        height: MediaQuery.sizeOf(context).height * 0.7,
+        child: ListenableBuilder(
+          listenable: model,
+          builder: (context, _) {
+            final comments = widget.chat.commentsOn(widget.card);
+            return Column(children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+                child: Text(title.isEmpty ? 'Comments' : title,
+                    maxLines: 2, overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: l.bright, fontSize: 16, fontWeight: FontWeight.w700)),
+              ),
+              Divider(height: 1, color: l.hair),
+              Expanded(
+                child: comments.isEmpty
+                    ? Center(child: Text('No comments yet', style: TextStyle(color: l.quiet)))
+                    : ListView(padding: const EdgeInsets.all(12), children: [
+                        for (final m in comments)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text(
+                                  '${m.author == model.account?.uri ? 'You' : model.name(m.author)} · ${when(m.timestamp)}',
+                                  style: TextStyle(color: l.accent, fontSize: 12, fontWeight: FontWeight.w700)),
+                              const SizedBox(height: 2),
+                              Text(deleted(m) ? 'message deleted' : m.text,
+                                  style: TextStyle(color: deleted(m) ? l.quiet : l.bright, fontSize: 15)),
+                            ]),
+                          ),
+                      ]),
+              ),
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 4, 4, 8),
+                  child: Row(children: [
+                    Expanded(
+                      child: TextField(
+                        controller: text,
+                        autofocus: comments.isEmpty,
+                        decoration: const InputDecoration(hintText: 'Write a comment'),
+                        onSubmitted: (_) => _send(),
+                      ),
+                    ),
+                    IconButton(onPressed: _send, icon: Icon(Icons.send, color: l.accent), tooltip: 'Send'),
+                  ]),
+                ),
+              ),
+            ]);
+          },
+        ),
+      ),
     );
   }
 }

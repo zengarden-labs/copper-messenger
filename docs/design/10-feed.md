@@ -64,5 +64,7 @@ Discussion: [2026-12-03-feed](../discussions/2026-12-03-feed.qmd). Built in 0.6.
   feed digests (`run::digest`) and research. Comments on a story may return `entry`
   (added, or ✎ with `fix`). Reactions: 👎 = not for me (hidden from Now), 🕰 = outdated
   (counted in `State::undated`), 👀 = later (out of the deck).
-- Not yet: the phone shows cards as text with the JSON line; threads in any chat
+- The phone app (Flutter) shows cards as cards, their comments in a sheet (`lib/card.dart`,
+  `conversation.dart`'s `_Comments`), 2026-12-15.
+- Not yet: threads in any chat
   (discussion question 11's note); a public directory; a ranking across channels.
