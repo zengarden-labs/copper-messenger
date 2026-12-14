@@ -5,5 +5,7 @@
     public static *** setParameters(...);
     public static *** startCapture(...);
     public static *** stopCapture(...);
+    public static *** requestKeyFrame(...);
+    public static *** setBitrate(...);
     native <methods>;
 }

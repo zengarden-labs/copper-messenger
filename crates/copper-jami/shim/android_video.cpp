@@ -16,6 +16,7 @@
 #include <android/native_window_jni.h>
 #include <jni.h>
 
+#include <algorithm>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -24,6 +25,7 @@
 
 extern "C" {
 #include <libavcodec/jni.h>
+#include <libavcodec/packet.h>
 #include <libavutil/display.h>
 #include <libavutil/frame.h>
 #include <libavutil/pixfmt.h>
@@ -33,6 +35,7 @@ static constexpr char TAG[] = "copper-video";
 static JavaVM *g_vm = nullptr;
 static jclass g_video = nullptr;  // global ref to Video
 static jmethodID g_camera_info, g_set_parameters, g_start_capture, g_stop_capture;
+static jmethodID g_request_key_frame, g_set_bitrate;  // the phone's encoder (optional)
 
 // ---- Calling Kotlin from libjami's threads --------------------------------------
 
@@ -125,6 +128,39 @@ static void captureFrame(JNIEnv *env, jclass, jstring inputId, jobject image, ji
         libjami::publishFrame(input);
     } catch (const std::exception &e) {
         __android_log_print(ANDROID_LOG_ERROR, TAG, "frame: %s", e.what());
+    }
+}
+
+// A packet from the phone's H.264 encoder (MediaCodec), `size` bytes at `offset` of a
+// direct buffer, stamped in microseconds: libjami sends it as it is (Jami for Android's
+// captureVideoPacket). The buffer goes back to the encoder after: libjami has sent the
+// packet before publishFrame returns.
+static void capturePacket(JNIEnv *env, jclass, jstring inputId, jobject buffer, jint size, jint offset,
+                          jboolean keyframe, jlong pts, jint rotation) {
+    const char *chars = env->GetStringUTFChars(inputId, nullptr);
+    if (!chars) return;
+    std::string input(chars);
+    env->ReleaseStringUTFChars(inputId, chars);
+    auto *data = (uint8_t *)env->GetDirectBufferAddress(buffer);
+    if (!data || size <= 0) return;
+    try {
+        auto frame = libjami::getNewFrame(input);
+        if (!frame) return;
+        auto packet = libjami::PacketBuffer(av_packet_alloc());
+        if (!packet) return;
+        if (keyframe) packet->flags = AV_PKT_FLAG_KEY;
+        setRotation(rotation);
+        if (rotMatrix) {
+            auto *side = av_packet_new_side_data(packet.get(), AV_PKT_DATA_DISPLAYMATRIX, rotMatrix->size);
+            if (side) std::copy_n(rotMatrix->data, rotMatrix->size, side);
+        }
+        packet->data = data + offset;
+        packet->size = size;
+        packet->pts = pts;
+        frame->setPacket(std::move(packet));
+        libjami::publishFrame(input);
+    } catch (const std::exception &e) {
+        __android_log_print(ANDROID_LOG_ERROR, TAG, "packet: %s", e.what());
     }
 }
 
@@ -258,6 +294,16 @@ extern "C" void copper_android_video_handlers(
         Env e;
         if (e.env && g_video) e.env->CallStaticVoidMethod(g_video, g_start_capture, e.str(bare(device)));
     }));
+    h.insert(exportable_callback<VideoSignal::RequestKeyFrame>([](const std::string &device) {
+        Env e;
+        if (e.env && g_video && g_request_key_frame)
+            e.env->CallStaticVoidMethod(g_video, g_request_key_frame, e.str(bare(device)));
+    }));
+    h.insert(exportable_callback<VideoSignal::SetBitrate>([](const std::string &device, int kbps) {
+        Env e;
+        if (e.env && g_video && g_set_bitrate)
+            e.env->CallStaticVoidMethod(g_video, g_set_bitrate, e.str(bare(device)), kbps);
+    }));
     h.insert(exportable_callback<VideoSignal::StopCapture>([](const std::string &device) {
         Env e;
         if (e.env && g_video) e.env->CallStaticVoidMethod(g_video, g_stop_capture, e.str(bare(device)));
@@ -291,9 +337,12 @@ extern "C" int copper_android_jni_onload(JavaVM *vm) {
     g_start_capture = method("startCapture", "(Ljava/lang/String;)V");
     g_stop_capture = method("stopCapture", "(Ljava/lang/String;)V");
     if (!g_camera_info || !g_set_parameters || !g_start_capture || !g_stop_capture) return JNI_VERSION_1_6;
+    g_request_key_frame = method("requestKeyFrame", "(Ljava/lang/String;)V");
+    g_set_bitrate = method("setBitrate", "(Ljava/lang/String;I)V");
     g_video = (jclass)env->NewGlobalRef(c);
     static const JNINativeMethod natives[] = {
         {"captureFrame", "(Ljava/lang/String;Landroid/media/Image;I)V", (void *)captureFrame},
+        {"capturePacket", "(Ljava/lang/String;Ljava/nio/ByteBuffer;IIZJI)V", (void *)capturePacket},
         {"attach", "(Ljava/lang/String;Landroid/view/Surface;II)J", (void *)attach},
         {"detach", "(Ljava/lang/String;J)V", (void *)detach},
         {"addCamera", "(Ljava/lang/String;)V", (void *)addCamera},

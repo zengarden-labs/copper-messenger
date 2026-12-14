@@ -12,6 +12,12 @@ import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CaptureRequest
 import android.hardware.display.DisplayManager
+import android.media.MediaCodec
+import android.media.MediaCodecInfo
+import android.media.MediaCodecList
+import android.media.MediaFormat
+import android.os.Bundle
+import java.nio.ByteBuffer
 import android.media.Image
 import android.media.ImageReader
 import android.os.Handler
@@ -57,6 +63,8 @@ object Video {
     private class Params(val id: String, val width: Int, val height: Int, val fps: Int,
                          val sensor: Int, val front: Boolean) {
         var rotation = 0
+        /** libjami's latest bitrate for it, kbit/s (0: not said yet). */
+        @Volatile var bitrate = 0
     }
     private val params = HashMap<String, Params>()
 
@@ -66,6 +74,13 @@ object Video {
         var session: CameraCaptureSession? = null
         var reader: ImageReader? = null
         var preview: TextureRegistry.SurfaceProducer? = null
+        /** The phone's H.264 encoder and the Surface the camera draws into for it. */
+        var encoder: MediaCodec? = null
+        var encoderInput: Surface? = null
+        /** The encoder's SPS and PPS, put before each keyframe (a peer joining late, or
+         *  one that lost the first packets, can then decode). */
+        var config: ByteBuffer? = null
+        var joined: ByteBuffer? = null
         var stopped = false
     }
     private var capture: Capture? = null
@@ -81,6 +96,8 @@ object Video {
     // ---- natives (android_video.cpp) -------------------------------------------------
 
     @JvmStatic external fun captureFrame(input: String, image: Image, rotation: Int)
+    @JvmStatic external fun capturePacket(input: String, buffer: ByteBuffer, size: Int, offset: Int,
+                                          keyframe: Boolean, ptsUs: Long, rotation: Int)
     @JvmStatic external fun attach(sink: String, surface: Surface, width: Int, height: Int): Long
     @JvmStatic external fun detach(sink: String, window: Long)
     @JvmStatic external fun addCamera(id: String)
@@ -158,7 +175,9 @@ object Video {
 
     // ---- libjami asks (its threads) --------------------------------------------------
 
-    /** `[width, height, frames per second]`: the largest landscape size up to 1280×720. */
+    /** `[width, height, frames per second]`: the largest landscape size up to 1280×720.
+     *  The phone's own encoder compresses it ([encoder]); libjami's x264 took about 120 ms
+     *  a picture at this size, 8 pictures a second (2026-12-14). */
     @JvmStatic
     fun cameraInfo(id: String): IntArray {
         try {
@@ -223,6 +242,32 @@ object Video {
         }
     }
 
+    /** libjami: the peer needs a keyframe (it joined, or lost packets). */
+    @JvmStatic
+    fun requestKeyFrame(id: String) {
+        val c = capture ?: return
+        if (c.p.id != id) return
+        try {
+            c.encoder?.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0) })
+        } catch (e: IllegalStateException) {
+            Log.w(TAG, "keyframe $id: $e")
+        }
+    }
+
+    /** libjami's bandwidth estimate changed: kbit/s for the encoder. */
+    @JvmStatic
+    fun setBitrate(id: String, kbps: Int) {
+        val p = synchronized(params) { params[id] } ?: return
+        p.bitrate = kbps
+        val c = capture ?: return
+        if (c.p !== p) return
+        try {
+            c.encoder?.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_VIDEO_BITRATE, kbps * 1000) })
+        } catch (e: IllegalStateException) {
+            Log.w(TAG, "bitrate $id: $e")
+        }
+    }
+
     @JvmStatic
     fun stopCapture(id: String) {
         main.post {
@@ -241,9 +286,115 @@ object Video {
             return
         }
         val p = c.p
+        val input = "camera://${p.id}"
+        if (!encoder(c, input)) frames(c, input)
+        try {
+            manager.openCamera(p.id, object : CameraDevice.StateCallback() {
+                override fun onOpened(device: CameraDevice) {
+                    if (c.stopped) return device.close()
+                    c.device = device
+                    session(c)
+                }
+                override fun onDisconnected(device: CameraDevice) { device.close() }
+                override fun onError(device: CameraDevice, error: Int) {
+                    Log.e(TAG, "camera ${p.id}: error $error")
+                    device.close()
+                }
+            }, camHandler)
+        } catch (e: Exception) {
+            Log.e(TAG, "open ${p.id}: $e")
+        }
+    }
+
+    /**
+     * The phone's own H.264 encoder, as Jami for Android does it: the camera draws into its
+     * input Surface and each packet goes to libjami ready made (libjami sends it as it is).
+     * False when the phone has none that takes this size.
+     */
+    private fun encoder(c: Capture, input: String): Boolean {
+        val p = c.p
+        val bitrate = (if (p.bitrate > 0) p.bitrate else 1200) * 1000
+        val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, p.width, p.height).apply {
+            setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
+            setInteger(MediaFormat.KEY_BIT_RATE, bitrate)
+            setInteger(MediaFormat.KEY_FRAME_RATE, p.fps)
+            setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 5)
+            // A still picture is sent again, so the peer's decoder keeps going.
+            setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, 1_000_000L / p.fps)
+        }
+        val name = MediaCodecList(MediaCodecList.REGULAR_CODECS).findEncoderForFormat(format) ?: run {
+            Log.w(TAG, "no H.264 encoder for ${p.width}x${p.height}: x264")
+            return false
+        }
+        var codec: MediaCodec? = null
+        try {
+            codec = MediaCodec.createByCodecName(name)
+            codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            val surface = codec.createInputSurface()
+            // For now, while sent video is made smooth (2026-12-14): packets a second,
+            // every 5 s.
+            var sent = 0; var since = System.nanoTime()
+            codec.setCallback(object : MediaCodec.Callback() {
+                override fun onInputBufferAvailable(codec: MediaCodec, index: Int) {}
+                override fun onOutputBufferAvailable(codec: MediaCodec, index: Int, info: MediaCodec.BufferInfo) {
+                    try {
+                        val buffer = codec.getOutputBuffer(index) ?: return
+                        if (c.stopped || info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) return
+                        if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) {
+                            buffer.position(info.offset).limit(info.offset + info.size)
+                            c.config = ByteBuffer.allocateDirect(info.size).put(buffer).also { it.flip() }
+                            return
+                        }
+                        val key = info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME != 0
+                        val config = c.config
+                        if (key && config != null) {
+                            val need = config.remaining() + info.size
+                            val j = c.joined?.takeIf { it.capacity() >= need } ?: ByteBuffer.allocateDirect(need)
+                            j.clear()
+                            j.put(config.duplicate())
+                            buffer.position(info.offset).limit(info.offset + info.size)
+                            j.put(buffer)
+                            j.flip()
+                            c.joined = j
+                            capturePacket(input, j, need, 0, true, info.presentationTimeUs, p.rotation)
+                        } else {
+                            capturePacket(input, buffer, info.size, info.offset, key, info.presentationTimeUs, p.rotation)
+                        }
+                        sent++
+                        val now = System.nanoTime()
+                        if (now - since >= 5_000_000_000L) {
+                            Log.i(TAG, "camera ${p.id}: %.1f packets/s (%s), %d kbit/s".format(
+                                sent / ((now - since) / 1e9), name, p.bitrate))
+                            sent = 0; since = now
+                        }
+                    } catch (e: IllegalStateException) {
+                        Log.e(TAG, "encoder ${p.id}: $e")
+                    } finally {
+                        try { codec.releaseOutputBuffer(index, false) } catch (_: IllegalStateException) {}
+                    }
+                }
+                override fun onError(codec: MediaCodec, e: MediaCodec.CodecException) {
+                    Log.e(TAG, "encoder ${p.id}: $e")
+                }
+                override fun onOutputFormatChanged(codec: MediaCodec, format: MediaFormat) {}
+            }, camHandler)
+            codec.start()
+            c.encoder = codec
+            c.encoderInput = surface
+            Log.i(TAG, "camera ${p.id}: ${p.width}x${p.height} encoded by $name")
+            return true
+        } catch (e: Exception) {
+            Log.e(TAG, "encoder $name: $e")
+            try { codec?.release() } catch (_: Exception) {}
+            return false
+        }
+    }
+
+    /** No encoder: the camera's pictures go to libjami, which encodes them (x264). */
+    private fun frames(c: Capture, input: String) {
+        val p = c.p
         val reader = ImageReader.newInstance(p.width, p.height, ImageFormat.YUV_420_888, 3)
         c.reader = reader
-        val input = "camera://${p.id}"
         // For now, while sent video is made smooth (2026-12-14): every 5 s, the pictures the
         // camera gave, those passed on, and the time libjami took with them (it encodes on
         // this thread).
@@ -268,30 +419,14 @@ object Video {
                 given = 0; sent = 0; busy = 0L; since = now
             }
         }, camHandler)
-        try {
-            manager.openCamera(p.id, object : CameraDevice.StateCallback() {
-                override fun onOpened(device: CameraDevice) {
-                    if (c.stopped) return device.close()
-                    c.device = device
-                    session(c)
-                }
-                override fun onDisconnected(device: CameraDevice) { device.close() }
-                override fun onError(device: CameraDevice, error: Int) {
-                    Log.e(TAG, "camera ${p.id}: error $error")
-                    device.close()
-                }
-            }, camHandler)
-        } catch (e: Exception) {
-            Log.e(TAG, "open ${p.id}: $e")
-        }
     }
 
     @Suppress("DEPRECATION")
     private fun session(c: Capture) {
         val device = c.device ?: return
-        val reader = c.reader ?: return
+        val out = c.encoderInput ?: c.reader?.surface ?: return
         val preview = c.preview?.surface
-        val targets = listOfNotNull(reader.surface, preview)
+        val targets = listOfNotNull(out, preview)
         try {
             device.createCaptureSession(targets, object : CameraCaptureSession.StateCallback() {
                 override fun onConfigured(session: CameraCaptureSession) {
@@ -331,6 +466,9 @@ object Video {
             try { c.session?.close() } catch (_: Exception) {}
             try { c.device?.close() } catch (_: Exception) {}
             try { c.reader?.close() } catch (_: Exception) {}
+            try { c.encoder?.stop() } catch (_: Exception) {}
+            try { c.encoder?.release() } catch (_: Exception) {}
+            try { c.encoderInput?.release() } catch (_: Exception) {}
             main.post { preview?.release() }
         }
         channel?.invokeMethod("preview", null)
