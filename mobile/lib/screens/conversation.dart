@@ -72,6 +72,13 @@ class _ConversationScreenState extends State<ConversationScreen> {
               title: const Text('Copy'),
               onTap: () => Navigator.pop(context, 'copy'),
             ),
+          if (!deleted(m) && (m.file == null || widget.model.pathOf(m.file!) != null))
+            ListTile(
+              tileColor: l.bar,
+              leading: Icon(Icons.forward_outlined, color: l.accent),
+              title: const Text('Forward'),
+              onTap: () => Navigator.pop(context, 'forward'),
+            ),
           if (mine && m.file == null)
             ListTile(
               tileColor: l.bar,
@@ -107,6 +114,56 @@ class _ConversationScreenState extends State<ConversationScreen> {
       focus.requestFocus();
     } else if (what == 'delete') {
       _delete(m);
+    } else if (what == 'forward') {
+      _forward(m);
+    }
+  }
+
+  /// Send [m] (its text, or its file once here) to the chats picked.
+  Future<void> _forward(copper.Message m) async {
+    final model = widget.model, l = model.look;
+    final chats = model.sorted.where((c) => c.id != widget.chat.id).toList();
+    final picked = <Chat>{};
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, set) => AlertDialog(
+          backgroundColor: l.bar,
+          title: const Text('Forward to'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: ListView(shrinkWrap: true, children: [
+              for (final c in chats)
+                CheckboxListTile(
+                  value: picked.contains(c),
+                  onChanged: (v) => set(() => v == true ? picked.add(c) : picked.remove(c)),
+                  title: Text(model.title(c), maxLines: 1, overflow: TextOverflow.ellipsis),
+                ),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+            TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Send')),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || picked.isEmpty) return;
+    final path = m.file == null ? null : model.pathOf(m.file!);
+    try {
+      for (final c in picked) {
+        if (path != null) {
+          await model.sendFile(c, path, m.file!.name);
+        } else {
+          await model.send(c, m.text);
+        }
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(picked.length == 1 ? 'Forwarded' : 'Forwarded to ${picked.length} chats')));
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Not forwarded: $e')));
     }
   }
 

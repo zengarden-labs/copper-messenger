@@ -684,6 +684,8 @@ and **Decline**; an accepted one becomes a chat.
   **Remove contact**, **Block** or **Leave group**, each asked first. A group's info has
   **Add people**: tick contacts to invite (2026-12-15).
 - A chat with unread messages has its picture's rim in verdigris (2026-12-15).
+- **Forward** (long press on a message): tick one or more chats; a text is sent again,
+  a file once it is on the phone (2026-12-15).
 - **Your profile**: Settings starts with your picture and name; **Edit** changes the name
   and picks a picture from the library (made a square) or removes it. Contacts get it, as
   from the desktop (2026-12-15).
