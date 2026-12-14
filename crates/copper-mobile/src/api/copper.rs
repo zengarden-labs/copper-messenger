@@ -31,6 +31,28 @@ pub struct Message {
     /// How far it got with each member (Jami id), libjami's states: 1 sending, 2 on their
     /// device, 3 read, 4 failed; the author included.
     pub status: std::collections::HashMap<String, i32>,
+    /// The emojis put on it.
+    pub reactions: Vec<Reaction>,
+    /// Set when this message is itself a reaction (on that message): not shown as one.
+    pub react_to: String,
+}
+
+/// An emoji someone put on a message; `id` is the reaction's own message (taking it back
+/// empties that one, [`unreact`]).
+pub struct Reaction {
+    pub id: String,
+    pub author: String,
+    pub emoji: String,
+}
+
+impl Reaction {
+    fn of(r: &copper_jami::Details) -> Option<Self> {
+        Some(Reaction {
+            id: r.get("id")?.clone(),
+            author: bare(r.get("author").map(String::as_str).unwrap_or("")).into(),
+            emoji: r.get("body").filter(|b| !b.is_empty())?.clone(),
+        })
+    }
 }
 
 pub struct FileRef {
@@ -62,6 +84,8 @@ impl Message {
             file,
             reply_to: m.body.get("reply-to").cloned().unwrap_or_default(),
             status: m.status.iter().map(|(k, v)| (bare(k).to_owned(), *v)).collect(),
+            reactions: m.reactions.iter().filter_map(Reaction::of).collect(),
+            react_to: m.body.get("react-to").cloned().unwrap_or_default(),
         }
     }
 }
@@ -101,6 +125,10 @@ pub enum CopperEvent {
     Message { account: String, conversation: String, message: Message },
     /// A message changed (edited, reacted to, its file withdrawn).
     Updated { account: String, conversation: String, message: Message },
+    /// Someone put an emoji on `message`.
+    Reacted { account: String, conversation: String, message: String, reaction: Reaction },
+    /// Reaction `reaction` (its id) on `message` was taken back.
+    Unreacted { account: String, conversation: String, message: String, reaction: String },
     /// Message `message` got as far as `state` with member `peer` (see [`Message::status`]).
     Status { account: String, conversation: String, peer: String, message: String, state: i32 },
     /// A file moved on; `path` is where it is once `Done`.
@@ -152,6 +180,12 @@ fn event(e: Event) -> Option<CopperEvent> {
         Event::MessageUpdated { account, conversation, message } => {
             let message = Message::of(&account, &conversation, &message);
             CopperEvent::Updated { account, conversation, message }
+        }
+        Event::ReactionAdded { account, conversation, message, reaction } => {
+            CopperEvent::Reacted { account, conversation, message, reaction: Reaction::of(&reaction)? }
+        }
+        Event::ReactionRemoved { account, conversation, message, reaction } => {
+            CopperEvent::Unreacted { account, conversation, message, reaction }
         }
         Event::MessageStatus { account, conversation, peer, message, state } => {
             CopperEvent::Status { account, conversation, peer: bare(&peer).into(), message, state: state as i32 }
@@ -582,11 +616,22 @@ pub fn mark_read(account: String, conversation: String, message: String) -> Resu
     copper_jami::set_displayed(&account, &conversation, &message).map(drop)
 }
 
-pub fn send(account: String, conversation: String, text: String) -> Result<()> {
+/// Send a text, in answer to message `reply_to` (empty: to none).
+pub fn send(account: String, conversation: String, text: String, reply_to: String) -> Result<()> {
     if text.trim().is_empty() {
         return Err(anyhow!("nothing to send"));
     }
-    copper_jami::send_message(&account, &conversation, &text, "")
+    copper_jami::send_message(&account, &conversation, &text, &reply_to)
+}
+
+/// Put `emoji` on `message`.
+pub fn react(account: String, conversation: String, message: String, emoji: String) -> Result<()> {
+    copper_jami::react(&account, &conversation, &message, &emoji)
+}
+
+/// Take back our reaction `reaction` (its id).
+pub fn unreact(account: String, conversation: String, reaction: String) -> Result<()> {
+    copper_jami::edit_message(&account, &conversation, &reaction, "")
 }
 
 /// Send a file (a copy the app made, e.g. a picked photo) into a conversation; it comes

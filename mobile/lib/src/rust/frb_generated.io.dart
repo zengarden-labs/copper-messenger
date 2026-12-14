@@ -60,6 +60,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Message dco_decode_box_autoadd_message(dynamic raw);
 
   @protected
+  Reaction dco_decode_box_autoadd_reaction(dynamic raw);
+
+  @protected
   Conversation dco_decode_conversation(dynamic raw);
 
   @protected
@@ -108,6 +111,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
 
   @protected
+  List<Reaction> dco_decode_list_reaction(dynamic raw);
+
+  @protected
   List<(String, int)> dco_decode_list_record_string_i_32(dynamic raw);
 
   @protected
@@ -124,6 +130,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PeerName dco_decode_peer_name(dynamic raw);
+
+  @protected
+  Reaction dco_decode_reaction(dynamic raw);
 
   @protected
   (String, int) dco_decode_record_string_i_32(dynamic raw);
@@ -195,6 +204,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Message sse_decode_box_autoadd_message(SseDeserializer deserializer);
 
   @protected
+  Reaction sse_decode_box_autoadd_reaction(SseDeserializer deserializer);
+
+  @protected
   Conversation sse_decode_conversation(SseDeserializer deserializer);
 
   @protected
@@ -243,6 +255,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
+  List<Reaction> sse_decode_list_reaction(SseDeserializer deserializer);
+
+  @protected
   List<(String, int)> sse_decode_list_record_string_i_32(
     SseDeserializer deserializer,
   );
@@ -263,6 +278,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PeerName sse_decode_peer_name(SseDeserializer deserializer);
+
+  @protected
+  Reaction sse_decode_reaction(SseDeserializer deserializer);
 
   @protected
   (String, int) sse_decode_record_string_i_32(SseDeserializer deserializer);
@@ -345,6 +363,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_message(Message self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_reaction(Reaction self, SseSerializer serializer);
+
+  @protected
   void sse_encode_conversation(Conversation self, SseSerializer serializer);
 
   @protected
@@ -402,6 +423,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_reaction(List<Reaction> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_record_string_i_32(
     List<(String, int)> self,
     SseSerializer serializer,
@@ -427,6 +451,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_peer_name(PeerName self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_reaction(Reaction self, SseSerializer serializer);
 
   @protected
   void sse_encode_record_string_i_32(

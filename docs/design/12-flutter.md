@@ -70,6 +70,12 @@ replying from its notification calls `mark_read` (`setMessageDisplayed` on the n
 message). Messages carry libjami's per-member `status` and the `Status` event moves it
 forward; `ticksOf` is the desktop's `Model::ticks`.
 
+**Replies and reactions**: `send` takes `reply_to`; `react` sends the emoji as libjami's
+reaction (`sendMessage` flag 2), `unreact` empties our reaction's message, as the desktop
+does. Messages carry their `reactions`; `Reacted` and `Unreacted` (libjami's
+`ReactionAdded`, `ReactionRemoved`) change them, and a message that is itself a reaction
+(`react_to` set) is not shown.
+
 **Pictures**: `names()` and the `Profile` event read a peer's vCard `PHOTO` (base64,
 folded or not, as the desktop's `avatar::vcard_photo`) and keep it as
 `<support>/avatars/<id>-<hash>.png|jpg` (a new picture gets a new name, since images are

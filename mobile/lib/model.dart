@@ -71,8 +71,8 @@ Ticks? ticksOf(copper.Message m, String? me) {
   return least >= 3 ? Ticks.read : least == 2 ? Ticks.delivered : Ticks.sent;
 }
 
-/// The messages the screens show: texts and files.
-bool shown(copper.Message m) => m.kind == 'text/plain' || m.file != null;
+/// The messages the screens show: texts and files (a reaction shows on its message).
+bool shown(copper.Message m) => m.reactTo.isEmpty && (m.kind == 'text/plain' || m.file != null);
 
 /// A message in one line (the chat list).
 String preview(copper.Message m) {
@@ -369,7 +369,7 @@ class CopperModel extends ChangeNotifier {
   Future<void> _reply(String id, String text) async {
     final c = chats[id], a = account;
     if (c == null || a == null) return;
-    await copper.send(account: a.id, conversation: c.id, text: text);
+    await copper.send(account: a.id, conversation: c.id, text: text, replyTo: '');
     _read(c, force: true);
     await notifier.add(c.id, title(c), c.peers.length > 1, name(a.uri),
         Line(name(a.uri), text, DateTime.now().millisecondsSinceEpoch, mine: true));
@@ -710,6 +710,18 @@ class CopperModel extends ChangeNotifier {
         final i = c?.messages.indexWhere((m) => m.id == message.id) ?? -1;
         if (i < 0) return;
         c!.messages[i] = message;
+      case copper.CopperEvent_Reacted(:final conversation, :final message, :final reaction):
+        final c = chats[conversation];
+        final i = c?.messages.lastIndexWhere((m) => m.id == message) ?? -1;
+        if (i < 0) return;
+        final rs = c!.messages[i].reactions;
+        if (rs.any((r) => r.id == reaction.id)) return;
+        rs.add(reaction);
+      case copper.CopperEvent_Unreacted(:final conversation, :final message, :final reaction):
+        final c = chats[conversation];
+        final i = c?.messages.lastIndexWhere((m) => m.id == message) ?? -1;
+        if (i < 0) return;
+        c!.messages[i].reactions.removeWhere((r) => r.id == reaction);
       case copper.CopperEvent_Status(:final conversation, :final peer, :final message, :final state):
         final c = chats[conversation];
         final i = c?.messages.lastIndexWhere((m) => m.id == message) ?? -1;
@@ -761,11 +773,24 @@ class CopperModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> send(Chat c, String text) async {
+  /// Send [text] to [c], in answer to [replyTo] (a message's id) when given.
+  Future<void> send(Chat c, String text, {String replyTo = ''}) async {
     final a = account;
     if (a == null) return;
-    await copper.send(account: a.id, conversation: c.id, text: text);
+    await copper.send(account: a.id, conversation: c.id, text: text, replyTo: replyTo);
     if (text.trim().isNotEmpty) Edge.sent();
+  }
+
+  /// Put [emoji] on [m], or take it back when it is already ours.
+  Future<void> react(Chat c, copper.Message m, String emoji) async {
+    final a = account;
+    if (a == null) return;
+    final mine = m.reactions.where((r) => r.author == a.uri && r.emoji == emoji).firstOrNull;
+    if (mine != null) {
+      await copper.unreact(account: a.id, conversation: c.id, reaction: mine.id);
+    } else {
+      await copper.react(account: a.id, conversation: c.id, message: m.id, emoji: emoji);
+    }
   }
 
   /// Accept or decline a request; an accepted one becomes a chat once libjami has it.

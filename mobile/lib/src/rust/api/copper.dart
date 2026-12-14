@@ -9,7 +9,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'copper.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `answer_media_change`, `bare`, `call_media`, `camera_source`, `cameras`, `decode`, `download_path`, `event`, `is_video`, `keep_photo`, `of`, `of`, `of`, `phone_details`, `phone_settings`, `saved_file`, `sound`, `vcard_name`, `vcard_photo`
+// These functions are ignored because they are not marked as `pub`: `answer_media_change`, `bare`, `call_media`, `camera_source`, `cameras`, `decode`, `download_path`, `event`, `is_video`, `keep_photo`, `of`, `of`, `of`, `of`, `phone_details`, `phone_settings`, `saved_file`, `sound`, `vcard_name`, `vcard_photo`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `eq`, `fmt`
 
 /// libjami's signals, from [`start`] on; replaces an earlier listener. Call before [`start`].
@@ -102,14 +102,41 @@ Future<void> markRead({
   message: message,
 );
 
+/// Send a text, in answer to message `reply_to` (empty: to none).
 Future<void> send({
   required String account,
   required String conversation,
   required String text,
+  required String replyTo,
 }) => RustLib.instance.api.crateApiCopperSend(
   account: account,
   conversation: conversation,
   text: text,
+  replyTo: replyTo,
+);
+
+/// Put `emoji` on `message`.
+Future<void> react({
+  required String account,
+  required String conversation,
+  required String message,
+  required String emoji,
+}) => RustLib.instance.api.crateApiCopperReact(
+  account: account,
+  conversation: conversation,
+  message: message,
+  emoji: emoji,
+);
+
+/// Take back our reaction `reaction` (its id).
+Future<void> unreact({
+  required String account,
+  required String conversation,
+  required String reaction,
+}) => RustLib.instance.api.crateApiCopperUnreact(
+  account: account,
+  conversation: conversation,
+  reaction: reaction,
 );
 
 /// Send a file (a copy the app made, e.g. a picked photo) into a conversation; it comes
@@ -404,6 +431,22 @@ sealed class CopperEvent with _$CopperEvent {
     required Message message,
   }) = CopperEvent_Updated;
 
+  /// Someone put an emoji on `message`.
+  const factory CopperEvent.reacted({
+    required String account,
+    required String conversation,
+    required String message,
+    required Reaction reaction,
+  }) = CopperEvent_Reacted;
+
+  /// Reaction `reaction` (its id) on `message` was taken back.
+  const factory CopperEvent.unreacted({
+    required String account,
+    required String conversation,
+    required String message,
+    required String reaction,
+  }) = CopperEvent_Unreacted;
+
   /// Message `message` got as far as `state` with member `peer` (see [`Message::status`]).
   const factory CopperEvent.status({
     required String account,
@@ -550,6 +593,12 @@ class Message {
   /// device, 3 read, 4 failed; the author included.
   final Map<String, int> status;
 
+  /// The emojis put on it.
+  final List<Reaction> reactions;
+
+  /// Set when this message is itself a reaction (on that message): not shown as one.
+  final String reactTo;
+
   const Message({
     required this.id,
     required this.kind,
@@ -559,6 +608,8 @@ class Message {
     this.file,
     required this.replyTo,
     required this.status,
+    required this.reactions,
+    required this.reactTo,
   });
 
   @override
@@ -570,7 +621,9 @@ class Message {
       timestamp.hashCode ^
       file.hashCode ^
       replyTo.hashCode ^
-      status.hashCode;
+      status.hashCode ^
+      reactions.hashCode ^
+      reactTo.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -584,7 +637,9 @@ class Message {
           timestamp == other.timestamp &&
           file == other.file &&
           replyTo == other.replyTo &&
-          status == other.status;
+          status == other.status &&
+          reactions == other.reactions &&
+          reactTo == other.reactTo;
 }
 
 class PeerName {
@@ -609,6 +664,28 @@ class PeerName {
           uri == other.uri &&
           name == other.name &&
           photo == other.photo;
+}
+
+/// An emoji someone put on a message; `id` is the reaction's own message (taking it back
+/// empties that one, [`unreact`]).
+class Reaction {
+  final String id;
+  final String author;
+  final String emoji;
+
+  const Reaction({required this.id, required this.author, required this.emoji});
+
+  @override
+  int get hashCode => id.hashCode ^ author.hashCode ^ emoji.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Reaction &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          author == other.author &&
+          emoji == other.emoji;
 }
 
 /// Someone waiting for an answer: who, when, and the group's title when it is one.

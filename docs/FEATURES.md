@@ -683,6 +683,12 @@ and **Decline**; an accepted one becomes a chat.
   your other devices as well. The count is Jami's own, so it survives a restart. Under
   your messages, as on the desktop: ✓ sent, ✓✓ on their devices, ✓✓ in the accent once
   read (in a group once everyone has), a red ! if it failed (2026-12-14).
+- **Replies and reactions**: a long press on a message offers six emojis (👍 ❤️ 😂 😮 😢
+  🙏), **Reply** and **Copy**. A reply shows who and what it answers above the box (✕
+  makes it a plain message again) and, once sent, at the top of its bubble. Emojis show
+  under the message with their count, yours framed in the accent; a tap on one adds the
+  same, or takes yours back. They are Jami's own, so the desktop and Jami's apps show them
+  (2026-12-14).
 - **New chat** (**+** in Chats): type a username, a Jami ID or a GitHub name (`gh:alice`:
   the accounts listed in their public copper.json, with ✓ github.com/alice) and **Add**:
   the chat opens at once and they get a request; your messages reach them once they

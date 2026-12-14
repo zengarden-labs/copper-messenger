@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -25,6 +26,67 @@ class ConversationScreen extends StatefulWidget {
 
 class _ConversationScreenState extends State<ConversationScreen> {
   final text = TextEditingController();
+  final focus = FocusNode();
+  /// The message the next one answers (Reply in a message's menu).
+  copper.Message? replying;
+
+  /// The emojis a long press offers, as WhatsApp's row.
+  static const quick = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+
+  /// A long press on a message: an emoji on it, Reply, Copy.
+  Future<void> _menu(copper.Message m) async {
+    final model = widget.model, l = model.look;
+    final what = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: l.bar,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(l.radius))),
+      builder: (context) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 14, 12, 6),
+            child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+              for (final e in quick)
+                InkResponse(
+                  onTap: () => Navigator.pop(context, 'emoji:$e'),
+                  radius: 26,
+                  child: Padding(padding: const EdgeInsets.all(6), child: Text(e, style: const TextStyle(fontSize: 28))),
+                ),
+            ]),
+          ),
+          ListTile(
+            tileColor: l.bar,
+            leading: Icon(Icons.reply, color: l.accent),
+            title: const Text('Reply'),
+            onTap: () => Navigator.pop(context, 'reply'),
+          ),
+          if (m.file == null)
+            ListTile(
+              tileColor: l.bar,
+              leading: Icon(Icons.copy, color: l.accent),
+              title: const Text('Copy'),
+              onTap: () => Navigator.pop(context, 'copy'),
+            ),
+        ]),
+      ),
+    );
+    if (what == null || !mounted) return;
+    if (what.startsWith('emoji:')) {
+      _react(m, what.substring(6));
+    } else if (what == 'reply') {
+      setState(() => replying = m);
+      focus.requestFocus();
+    } else if (what == 'copy') {
+      await Clipboard.setData(ClipboardData(text: m.text));
+    }
+  }
+
+  Future<void> _react(copper.Message m, String emoji) async {
+    try {
+      await widget.model.react(widget.chat, m, emoji);
+    } catch (e) {
+      _say('Not sent: $e');
+    }
+  }
 
   @override
   void initState() {
@@ -40,6 +102,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
     if (m.notifier.open == widget.chat.id) m.viewing(null);
     if (m.recording.on) m.recording.cancel();
     text.dispose();
+    focus.dispose();
     super.dispose();
   }
 
@@ -67,8 +130,10 @@ class _ConversationScreenState extends State<ConversationScreen> {
     final t = text.text;
     if (t.trim().isEmpty) return;
     text.clear();
+    final to = replying?.id ?? '';
+    setState(() => replying = null);
     try {
-      await widget.model.send(widget.chat, t);
+      await widget.model.send(widget.chat, t, replyTo: to);
     } catch (e) {
       _say('Not sent: $e');
     }
@@ -188,8 +253,11 @@ class _ConversationScreenState extends State<ConversationScreen> {
                   final photo = f != null && isImage(f.name);
                   final sound = f != null && isVoice(f.name);
                   if (f != null) model.showing(widget.chat, m);
+                  final quoted = m.replyTo.isEmpty ? null : widget.chat.messages.where((x) => x.id == m.replyTo).firstOrNull;
                   return Align(
                     alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+                    child: GestureDetector(
+                    onLongPress: () => _menu(m),
                     child: Container(
                       margin: const EdgeInsets.symmetric(vertical: 3),
                       // Slanted: room for the lean and the ink shadow.
@@ -215,6 +283,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
                         crossAxisAlignment: CrossAxisAlignment.end,
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          if (m.replyTo.isNotEmpty) _Quote(model: model, message: quoted),
                           Align(
                             alignment: Alignment.centerLeft,
                             widthFactor: 1,
@@ -226,6 +295,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
                                         ? VoiceBubble(model: model, chat: widget.chat, message: m)
                                         : _File(model: model, chat: widget.chat, message: m),
                           ),
+                          if (m.reactions.isNotEmpty) _Reactions(model: model, message: m, onTap: (e) => _react(m, e)),
                           const SizedBox(height: 2),
                           Padding(
                             padding: photo ? const EdgeInsets.fromLTRB(0, 0, 6, 2) : EdgeInsets.zero,
@@ -240,10 +310,26 @@ class _ConversationScreenState extends State<ConversationScreen> {
                         ],
                       ),
                     ),
+                    ),
                   );
                 },
               ),
             ),
+            if (replying case final r?)
+              Container(
+                color: l.bar,
+                padding: const EdgeInsets.fromLTRB(12, 8, 4, 0),
+                child: Row(children: [
+                  Icon(Icons.reply, color: l.accent, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(child: _Quote(model: model, message: r)),
+                  IconButton(
+                    onPressed: () => setState(() => replying = null),
+                    icon: Icon(Icons.close, color: l.quiet),
+                    tooltip: 'Not a reply',
+                  ),
+                ]),
+              ),
             Container(
               decoration: BoxDecoration(color: l.bar, border: Border(top: BorderSide(color: l.hair))),
               child: SafeArea(
@@ -258,6 +344,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
                             Expanded(
                               child: TextField(
                                 controller: text,
+                                focusNode: focus,
                                 key: const Key('composer'),
                                 decoration: const InputDecoration(hintText: 'Message'),
                                 onSubmitted: (_) => _send(),
@@ -612,5 +699,70 @@ class _Ticks extends StatelessWidget {
       Ticks.delivered => Icon(Icons.done_all, size: 14, color: l.quiet),
       Ticks.read => Icon(Icons.done_all, size: 14, color: l.accent),
     };
+  }
+}
+
+/// The message a reply answers, in one line above it: who and what (an older one not
+/// loaded here: "an earlier message").
+class _Quote extends StatelessWidget {
+  const _Quote({required this.model, required this.message});
+  final CopperModel model;
+  final copper.Message? message;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = model.look, m = message;
+    final who = m == null ? '' : (m.author == model.account?.uri ? 'You' : model.name(m.author));
+    return Container(
+      margin: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.fromLTRB(8, 3, 8, 3),
+      decoration: BoxDecoration(
+        color: l.background.withValues(alpha: 0.35),
+        border: Border(left: BorderSide(color: l.accent, width: 3)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        if (who.isNotEmpty) Text(who, style: TextStyle(color: l.accent, fontSize: 12, fontWeight: FontWeight.w700)),
+        Text(m == null ? 'an earlier message' : preview(m),
+            maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: l.foreground, fontSize: 13)),
+      ]),
+    );
+  }
+}
+
+/// The emojis on a message, one chip each with its count; yours in the accent. A tap
+/// adds the same emoji, or takes yours back.
+class _Reactions extends StatelessWidget {
+  const _Reactions({required this.model, required this.message, required this.onTap});
+  final CopperModel model;
+  final copper.Message message;
+  final void Function(String emoji) onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = model.look, me = model.account?.uri;
+    final counts = <String, int>{}, mine = <String>{};
+    for (final r in message.reactions) {
+      counts[r.emoji] = (counts[r.emoji] ?? 0) + 1;
+      if (r.author == me) mine.add(r.emoji);
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Wrap(spacing: 4, runSpacing: 4, children: [
+        for (final e in counts.entries)
+          InkWell(
+            onTap: () => onTap(e.key),
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: l.background.withValues(alpha: 0.35),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: mine.contains(e.key) ? l.accent : l.hair),
+              ),
+              child: Text(e.value > 1 ? '${e.key} ${e.value}' : e.key, style: TextStyle(fontSize: 13, color: l.bright)),
+            ),
+          ),
+      ]),
+    );
   }
 }

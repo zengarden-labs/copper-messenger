@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -272508173;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1824209004;
 
 // Section: executor
 
@@ -579,6 +579,37 @@ fn wire__crate__api__copper__place_call_impl(
         },
     )
 }
+fn wire__crate__api__copper__react_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "react",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_account = <String>::sse_decode(&mut deserializer);
+            let api_conversation = <String>::sse_decode(&mut deserializer);
+            let api_message = <String>::sse_decode(&mut deserializer);
+            let api_emoji = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>((move || {
+                    let output_ok = crate::api::copper::react(api_account, api_conversation, api_message, api_emoji)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__copper__refuse_call_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -686,10 +717,11 @@ fn wire__crate__api__copper__send_impl(
             let api_account = <String>::sse_decode(&mut deserializer);
             let api_conversation = <String>::sse_decode(&mut deserializer);
             let api_text = <String>::sse_decode(&mut deserializer);
+            let api_reply_to = <String>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>((move || {
-                    let output_ok = crate::api::copper::send(api_account, api_conversation, api_text)?;
+                    let output_ok = crate::api::copper::send(api_account, api_conversation, api_text, api_reply_to)?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -778,6 +810,36 @@ fn wire__crate__api__copper__switch_camera_impl(
             move |context| {
                 transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>((move || {
                     let output_ok = crate::api::copper::switch_camera(api_account, api_call, api_device)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__copper__unreact_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "unreact",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_account = <String>::sse_decode(&mut deserializer);
+            let api_conversation = <String>::sse_decode(&mut deserializer);
+            let api_reaction = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>((move || {
+                    let output_ok = crate::api::copper::unreact(api_account, api_conversation, api_reaction)?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -1050,6 +1112,30 @@ impl SseDecode for crate::api::copper::CopperEvent {
             8 => {
                 let mut var_account = <String>::sse_decode(deserializer);
                 let mut var_conversation = <String>::sse_decode(deserializer);
+                let mut var_message = <String>::sse_decode(deserializer);
+                let mut var_reaction = <crate::api::copper::Reaction>::sse_decode(deserializer);
+                return crate::api::copper::CopperEvent::Reacted {
+                    account: var_account,
+                    conversation: var_conversation,
+                    message: var_message,
+                    reaction: var_reaction,
+                };
+            }
+            9 => {
+                let mut var_account = <String>::sse_decode(deserializer);
+                let mut var_conversation = <String>::sse_decode(deserializer);
+                let mut var_message = <String>::sse_decode(deserializer);
+                let mut var_reaction = <String>::sse_decode(deserializer);
+                return crate::api::copper::CopperEvent::Unreacted {
+                    account: var_account,
+                    conversation: var_conversation,
+                    message: var_message,
+                    reaction: var_reaction,
+                };
+            }
+            10 => {
+                let mut var_account = <String>::sse_decode(deserializer);
+                let mut var_conversation = <String>::sse_decode(deserializer);
                 let mut var_peer = <String>::sse_decode(deserializer);
                 let mut var_message = <String>::sse_decode(deserializer);
                 let mut var_state = <i32>::sse_decode(deserializer);
@@ -1061,7 +1147,7 @@ impl SseDecode for crate::api::copper::CopperEvent {
                     state: var_state,
                 };
             }
-            9 => {
+            11 => {
                 let mut var_account = <String>::sse_decode(deserializer);
                 let mut var_conversation = <String>::sse_decode(deserializer);
                 let mut var_interaction = <String>::sse_decode(deserializer);
@@ -1077,7 +1163,7 @@ impl SseDecode for crate::api::copper::CopperEvent {
                     path: var_path,
                 };
             }
-            10 => {
+            12 => {
                 let mut var_account = <String>::sse_decode(deserializer);
                 let mut var_query = <String>::sse_decode(deserializer);
                 let mut var_state = <i32>::sse_decode(deserializer);
@@ -1091,7 +1177,7 @@ impl SseDecode for crate::api::copper::CopperEvent {
                     name: var_name,
                 };
             }
-            11 => {
+            13 => {
                 let mut var_account = <String>::sse_decode(deserializer);
                 let mut var_uri = <String>::sse_decode(deserializer);
                 let mut var_name = <String>::sse_decode(deserializer);
@@ -1103,7 +1189,7 @@ impl SseDecode for crate::api::copper::CopperEvent {
                     photo: var_photo,
                 };
             }
-            12 => {
+            14 => {
                 let mut var_account = <String>::sse_decode(deserializer);
                 let mut var_from = <String>::sse_decode(deserializer);
                 let mut var_payloads = <std::collections::HashMap<String, String>>::sse_decode(deserializer);
@@ -1113,7 +1199,7 @@ impl SseDecode for crate::api::copper::CopperEvent {
                     payloads: var_payloads,
                 };
             }
-            13 => {
+            15 => {
                 let mut var_account = <String>::sse_decode(deserializer);
                 let mut var_call = <String>::sse_decode(deserializer);
                 let mut var_from = <String>::sse_decode(deserializer);
@@ -1125,7 +1211,7 @@ impl SseDecode for crate::api::copper::CopperEvent {
                     video: var_video,
                 };
             }
-            14 => {
+            16 => {
                 let mut var_account = <String>::sse_decode(deserializer);
                 let mut var_call = <String>::sse_decode(deserializer);
                 let mut var_state = <String>::sse_decode(deserializer);
@@ -1135,13 +1221,13 @@ impl SseDecode for crate::api::copper::CopperEvent {
                     state: var_state,
                 };
             }
-            15 => {
+            17 => {
                 let mut var_id = <String>::sse_decode(deserializer);
                 let mut var_width = <i64>::sse_decode(deserializer);
                 let mut var_height = <i64>::sse_decode(deserializer);
                 return crate::api::copper::CopperEvent::Video { id: var_id, width: var_width, height: var_height };
             }
-            16 => {
+            18 => {
                 let mut var_id = <String>::sse_decode(deserializer);
                 return crate::api::copper::CopperEvent::VideoStopped { id: var_id };
             }
@@ -1289,6 +1375,18 @@ impl SseDecode for Vec<u8> {
     }
 }
 
+impl SseDecode for Vec<crate::api::copper::Reaction> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::copper::Reaction>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<(String, i32)> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1336,6 +1434,8 @@ impl SseDecode for crate::api::copper::Message {
         let mut var_file = <Option<crate::api::copper::FileRef>>::sse_decode(deserializer);
         let mut var_replyTo = <String>::sse_decode(deserializer);
         let mut var_status = <std::collections::HashMap<String, i32>>::sse_decode(deserializer);
+        let mut var_reactions = <Vec<crate::api::copper::Reaction>>::sse_decode(deserializer);
+        let mut var_reactTo = <String>::sse_decode(deserializer);
         return crate::api::copper::Message {
             id: var_id,
             kind: var_kind,
@@ -1345,6 +1445,8 @@ impl SseDecode for crate::api::copper::Message {
             file: var_file,
             reply_to: var_replyTo,
             status: var_status,
+            reactions: var_reactions,
+            react_to: var_reactTo,
         };
     }
 }
@@ -1367,6 +1469,16 @@ impl SseDecode for crate::api::copper::PeerName {
         let mut var_name = <String>::sse_decode(deserializer);
         let mut var_photo = <String>::sse_decode(deserializer);
         return crate::api::copper::PeerName { uri: var_uri, name: var_name, photo: var_photo };
+    }
+}
+
+impl SseDecode for crate::api::copper::Reaction {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_id = <String>::sse_decode(deserializer);
+        let mut var_author = <String>::sse_decode(deserializer);
+        let mut var_emoji = <String>::sse_decode(deserializer);
+        return crate::api::copper::Reaction { id: var_id, author: var_author, emoji: var_emoji };
     }
 }
 
@@ -1482,16 +1594,18 @@ fn pde_ffi_dispatcher_primary_impl(
         16 => wire__crate__api__copper__names_impl(port, ptr, rust_vec_len, data_len),
         17 => wire__crate__api__copper__new_group_impl(port, ptr, rust_vec_len, data_len),
         18 => wire__crate__api__copper__place_call_impl(port, ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__copper__refuse_call_impl(port, ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__copper__requests_impl(port, ptr, rust_vec_len, data_len),
-        21 => wire__crate__api__copper__restore_impl(port, ptr, rust_vec_len, data_len),
-        22 => wire__crate__api__copper__send_impl(port, ptr, rust_vec_len, data_len),
-        23 => wire__crate__api__copper__send_file_impl(port, ptr, rust_vec_len, data_len),
-        24 => wire__crate__api__copper__start_impl(port, ptr, rust_vec_len, data_len),
-        25 => wire__crate__api__copper__switch_camera_impl(port, ptr, rust_vec_len, data_len),
-        26 => wire__crate__api__copper__upright_photo_impl(port, ptr, rust_vec_len, data_len),
-        27 => wire__crate__api__copper__voice_impl(port, ptr, rust_vec_len, data_len),
-        28 => wire__crate__api__copper__wake_impl(port, ptr, rust_vec_len, data_len),
+        19 => wire__crate__api__copper__react_impl(port, ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__copper__refuse_call_impl(port, ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__copper__requests_impl(port, ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__copper__restore_impl(port, ptr, rust_vec_len, data_len),
+        23 => wire__crate__api__copper__send_impl(port, ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__copper__send_file_impl(port, ptr, rust_vec_len, data_len),
+        25 => wire__crate__api__copper__start_impl(port, ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__copper__switch_camera_impl(port, ptr, rust_vec_len, data_len),
+        27 => wire__crate__api__copper__unreact_impl(port, ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__copper__upright_photo_impl(port, ptr, rust_vec_len, data_len),
+        29 => wire__crate__api__copper__voice_impl(port, ptr, rust_vec_len, data_len),
+        30 => wire__crate__api__copper__wake_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1623,8 +1737,24 @@ impl flutter_rust_bridge::IntoDart for crate::api::copper::CopperEvent {
                 message.into_into_dart().into_dart(),
             ]
             .into_dart(),
-            crate::api::copper::CopperEvent::Status { account, conversation, peer, message, state } => [
+            crate::api::copper::CopperEvent::Reacted { account, conversation, message, reaction } => [
                 8.into_dart(),
+                account.into_into_dart().into_dart(),
+                conversation.into_into_dart().into_dart(),
+                message.into_into_dart().into_dart(),
+                reaction.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
+            crate::api::copper::CopperEvent::Unreacted { account, conversation, message, reaction } => [
+                9.into_dart(),
+                account.into_into_dart().into_dart(),
+                conversation.into_into_dart().into_dart(),
+                message.into_into_dart().into_dart(),
+                reaction.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
+            crate::api::copper::CopperEvent::Status { account, conversation, peer, message, state } => [
+                10.into_dart(),
                 account.into_into_dart().into_dart(),
                 conversation.into_into_dart().into_dart(),
                 peer.into_into_dart().into_dart(),
@@ -1633,7 +1763,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::copper::CopperEvent {
             ]
             .into_dart(),
             crate::api::copper::CopperEvent::Transfer { account, conversation, interaction, file, state, path } => [
-                9.into_dart(),
+                11.into_dart(),
                 account.into_into_dart().into_dart(),
                 conversation.into_into_dart().into_dart(),
                 interaction.into_into_dart().into_dart(),
@@ -1643,7 +1773,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::copper::CopperEvent {
             ]
             .into_dart(),
             crate::api::copper::CopperEvent::NameFound { account, query, state, address, name } => [
-                10.into_dart(),
+                12.into_dart(),
                 account.into_into_dart().into_dart(),
                 query.into_into_dart().into_dart(),
                 state.into_into_dart().into_dart(),
@@ -1652,7 +1782,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::copper::CopperEvent {
             ]
             .into_dart(),
             crate::api::copper::CopperEvent::Profile { account, uri, name, photo } => [
-                11.into_dart(),
+                13.into_dart(),
                 account.into_into_dart().into_dart(),
                 uri.into_into_dart().into_dart(),
                 name.into_into_dart().into_dart(),
@@ -1660,14 +1790,14 @@ impl flutter_rust_bridge::IntoDart for crate::api::copper::CopperEvent {
             ]
             .into_dart(),
             crate::api::copper::CopperEvent::AccountMessage { account, from, payloads } => [
-                12.into_dart(),
+                14.into_dart(),
                 account.into_into_dart().into_dart(),
                 from.into_into_dart().into_dart(),
                 payloads.into_into_dart().into_dart(),
             ]
             .into_dart(),
             crate::api::copper::CopperEvent::IncomingCall { account, call, from, video } => [
-                13.into_dart(),
+                15.into_dart(),
                 account.into_into_dart().into_dart(),
                 call.into_into_dart().into_dart(),
                 from.into_into_dart().into_dart(),
@@ -1675,21 +1805,21 @@ impl flutter_rust_bridge::IntoDart for crate::api::copper::CopperEvent {
             ]
             .into_dart(),
             crate::api::copper::CopperEvent::CallState { account, call, state } => [
-                14.into_dart(),
+                16.into_dart(),
                 account.into_into_dart().into_dart(),
                 call.into_into_dart().into_dart(),
                 state.into_into_dart().into_dart(),
             ]
             .into_dart(),
             crate::api::copper::CopperEvent::Video { id, width, height } => [
-                15.into_dart(),
+                17.into_dart(),
                 id.into_into_dart().into_dart(),
                 width.into_into_dart().into_dart(),
                 height.into_into_dart().into_dart(),
             ]
             .into_dart(),
             crate::api::copper::CopperEvent::VideoStopped { id } => {
-                [16.into_dart(), id.into_into_dart().into_dart()].into_dart()
+                [18.into_dart(), id.into_into_dart().into_dart()].into_dart()
             }
             _ => {
                 unimplemented!("");
@@ -1745,6 +1875,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::copper::Message {
             self.file.into_into_dart().into_dart(),
             self.reply_to.into_into_dart().into_dart(),
             self.status.into_into_dart().into_dart(),
+            self.reactions.into_into_dart().into_dart(),
+            self.react_to.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -1769,6 +1901,23 @@ impl flutter_rust_bridge::IntoDart for crate::api::copper::PeerName {
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::copper::PeerName {}
 impl flutter_rust_bridge::IntoIntoDart<crate::api::copper::PeerName> for crate::api::copper::PeerName {
     fn into_into_dart(self) -> crate::api::copper::PeerName {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::copper::Reaction {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.id.into_into_dart().into_dart(),
+            self.author.into_into_dart().into_dart(),
+            self.emoji.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::copper::Reaction {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::copper::Reaction> for crate::api::copper::Reaction {
+    fn into_into_dart(self) -> crate::api::copper::Reaction {
         self
     }
 }
@@ -1955,8 +2104,22 @@ impl SseEncode for crate::api::copper::CopperEvent {
                 <String>::sse_encode(conversation, serializer);
                 <crate::api::copper::Message>::sse_encode(message, serializer);
             }
-            crate::api::copper::CopperEvent::Status { account, conversation, peer, message, state } => {
+            crate::api::copper::CopperEvent::Reacted { account, conversation, message, reaction } => {
                 <i32>::sse_encode(8, serializer);
+                <String>::sse_encode(account, serializer);
+                <String>::sse_encode(conversation, serializer);
+                <String>::sse_encode(message, serializer);
+                <crate::api::copper::Reaction>::sse_encode(reaction, serializer);
+            }
+            crate::api::copper::CopperEvent::Unreacted { account, conversation, message, reaction } => {
+                <i32>::sse_encode(9, serializer);
+                <String>::sse_encode(account, serializer);
+                <String>::sse_encode(conversation, serializer);
+                <String>::sse_encode(message, serializer);
+                <String>::sse_encode(reaction, serializer);
+            }
+            crate::api::copper::CopperEvent::Status { account, conversation, peer, message, state } => {
+                <i32>::sse_encode(10, serializer);
                 <String>::sse_encode(account, serializer);
                 <String>::sse_encode(conversation, serializer);
                 <String>::sse_encode(peer, serializer);
@@ -1964,7 +2127,7 @@ impl SseEncode for crate::api::copper::CopperEvent {
                 <i32>::sse_encode(state, serializer);
             }
             crate::api::copper::CopperEvent::Transfer { account, conversation, interaction, file, state, path } => {
-                <i32>::sse_encode(9, serializer);
+                <i32>::sse_encode(11, serializer);
                 <String>::sse_encode(account, serializer);
                 <String>::sse_encode(conversation, serializer);
                 <String>::sse_encode(interaction, serializer);
@@ -1973,7 +2136,7 @@ impl SseEncode for crate::api::copper::CopperEvent {
                 <String>::sse_encode(path, serializer);
             }
             crate::api::copper::CopperEvent::NameFound { account, query, state, address, name } => {
-                <i32>::sse_encode(10, serializer);
+                <i32>::sse_encode(12, serializer);
                 <String>::sse_encode(account, serializer);
                 <String>::sse_encode(query, serializer);
                 <i32>::sse_encode(state, serializer);
@@ -1981,39 +2144,39 @@ impl SseEncode for crate::api::copper::CopperEvent {
                 <String>::sse_encode(name, serializer);
             }
             crate::api::copper::CopperEvent::Profile { account, uri, name, photo } => {
-                <i32>::sse_encode(11, serializer);
+                <i32>::sse_encode(13, serializer);
                 <String>::sse_encode(account, serializer);
                 <String>::sse_encode(uri, serializer);
                 <String>::sse_encode(name, serializer);
                 <String>::sse_encode(photo, serializer);
             }
             crate::api::copper::CopperEvent::AccountMessage { account, from, payloads } => {
-                <i32>::sse_encode(12, serializer);
+                <i32>::sse_encode(14, serializer);
                 <String>::sse_encode(account, serializer);
                 <String>::sse_encode(from, serializer);
                 <std::collections::HashMap<String, String>>::sse_encode(payloads, serializer);
             }
             crate::api::copper::CopperEvent::IncomingCall { account, call, from, video } => {
-                <i32>::sse_encode(13, serializer);
+                <i32>::sse_encode(15, serializer);
                 <String>::sse_encode(account, serializer);
                 <String>::sse_encode(call, serializer);
                 <String>::sse_encode(from, serializer);
                 <bool>::sse_encode(video, serializer);
             }
             crate::api::copper::CopperEvent::CallState { account, call, state } => {
-                <i32>::sse_encode(14, serializer);
+                <i32>::sse_encode(16, serializer);
                 <String>::sse_encode(account, serializer);
                 <String>::sse_encode(call, serializer);
                 <String>::sse_encode(state, serializer);
             }
             crate::api::copper::CopperEvent::Video { id, width, height } => {
-                <i32>::sse_encode(15, serializer);
+                <i32>::sse_encode(17, serializer);
                 <String>::sse_encode(id, serializer);
                 <i64>::sse_encode(width, serializer);
                 <i64>::sse_encode(height, serializer);
             }
             crate::api::copper::CopperEvent::VideoStopped { id } => {
-                <i32>::sse_encode(16, serializer);
+                <i32>::sse_encode(18, serializer);
                 <String>::sse_encode(id, serializer);
             }
             _ => {
@@ -2142,6 +2305,16 @@ impl SseEncode for Vec<u8> {
     }
 }
 
+impl SseEncode for Vec<crate::api::copper::Reaction> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::copper::Reaction>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<(String, i32)> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -2183,6 +2356,8 @@ impl SseEncode for crate::api::copper::Message {
         <Option<crate::api::copper::FileRef>>::sse_encode(self.file, serializer);
         <String>::sse_encode(self.reply_to, serializer);
         <std::collections::HashMap<String, i32>>::sse_encode(self.status, serializer);
+        <Vec<crate::api::copper::Reaction>>::sse_encode(self.reactions, serializer);
+        <String>::sse_encode(self.react_to, serializer);
     }
 }
 
@@ -2202,6 +2377,15 @@ impl SseEncode for crate::api::copper::PeerName {
         <String>::sse_encode(self.uri, serializer);
         <String>::sse_encode(self.name, serializer);
         <String>::sse_encode(self.photo, serializer);
+    }
+}
+
+impl SseEncode for crate::api::copper::Reaction {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.id, serializer);
+        <String>::sse_encode(self.author, serializer);
+        <String>::sse_encode(self.emoji, serializer);
     }
 }
 
