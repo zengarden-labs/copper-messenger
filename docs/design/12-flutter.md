@@ -74,7 +74,9 @@ forward; `ticksOf` is the desktop's `Model::ticks`.
 reaction (`sendMessage` flag 2), `unreact` empties our reaction's message, as the desktop
 does. Messages carry their `reactions`; `Reacted` and `Unreacted` (libjami's
 `ReactionAdded`, `ReactionRemoved`) change them, and a message that is itself a reaction
-(`react_to` set) is not shown.
+(`react_to` set) is not shown. `edit` changes our message's text (empty deletes it, a
+file's message withdraws the file); messages carry `edited`, and an edit's own commit
+(`edit_of` set) is not shown.
 
 **Pictures**: `names()` and the `Profile` event read a peer's vCard `PHOTO` (base64,
 folded or not, as the desktop's `avatar::vcard_photo`) and keep it as

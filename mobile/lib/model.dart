@@ -72,10 +72,15 @@ Ticks? ticksOf(copper.Message m, String? me) {
 }
 
 /// The messages the screens show: texts and files (a reaction shows on its message).
-bool shown(copper.Message m) => m.reactTo.isEmpty && (m.kind == 'text/plain' || m.file != null);
+bool shown(copper.Message m) =>
+    m.reactTo.isEmpty && m.editOf.isEmpty && (m.kind == 'text/plain' || m.file != null);
+
+/// A text its author deleted: the place stays, the text is gone (as on the desktop).
+bool deleted(copper.Message m) => m.kind == 'text/plain' && m.text.isEmpty;
 
 /// A message in one line (the chat list).
 String preview(copper.Message m) {
+  if (deleted(m)) return 'message deleted';
   final f = m.file;
   if (f == null) return m.text;
   if (isVoice(f.name)) return 'voice message';
@@ -779,6 +784,13 @@ class CopperModel extends ChangeNotifier {
     if (a == null) return;
     await copper.send(account: a.id, conversation: c.id, text: text, replyTo: replyTo);
     if (text.trim().isNotEmpty) Edge.sent();
+  }
+
+  /// Change the text of our message [m]; an empty [text] deletes it.
+  Future<void> edit(Chat c, copper.Message m, String text) async {
+    final a = account;
+    if (a == null) return;
+    await copper.edit(account: a.id, conversation: c.id, message: m.id, text: text);
   }
 
   /// Put [emoji] on [m], or take it back when it is already ours.

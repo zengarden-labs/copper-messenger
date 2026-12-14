@@ -115,6 +115,20 @@ Future<void> send({
   replyTo: replyTo,
 );
 
+/// Change the text of our message `message`; an empty text deletes it (a file's message:
+/// the file is withdrawn).
+Future<void> edit({
+  required String account,
+  required String conversation,
+  required String message,
+  required String text,
+}) => RustLib.instance.api.crateApiCopperEdit(
+  account: account,
+  conversation: conversation,
+  message: message,
+  text: text,
+);
+
 /// Put `emoji` on `message`.
 Future<void> react({
   required String account,
@@ -599,6 +613,12 @@ class Message {
   /// Set when this message is itself a reaction (on that message): not shown as one.
   final String reactTo;
 
+  /// Its author changed the text (libjami keeps the texts it replaced).
+  final bool edited;
+
+  /// Set when this message is itself an edit (of that message): not shown as one.
+  final String editOf;
+
   const Message({
     required this.id,
     required this.kind,
@@ -610,6 +630,8 @@ class Message {
     required this.status,
     required this.reactions,
     required this.reactTo,
+    required this.edited,
+    required this.editOf,
   });
 
   @override
@@ -623,7 +645,9 @@ class Message {
       replyTo.hashCode ^
       status.hashCode ^
       reactions.hashCode ^
-      reactTo.hashCode;
+      reactTo.hashCode ^
+      edited.hashCode ^
+      editOf.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -639,7 +663,9 @@ class Message {
           replyTo == other.replyTo &&
           status == other.status &&
           reactions == other.reactions &&
-          reactTo == other.reactTo;
+          reactTo == other.reactTo &&
+          edited == other.edited &&
+          editOf == other.editOf;
 }
 
 class PeerName {

@@ -689,6 +689,9 @@ and **Decline**; an accepted one becomes a chat.
   under the message with their count, yours framed in the accent; a tap on one adds the
   same, or takes yours back. They are Jami's own, so the desktop and Jami's apps show them
   (2026-12-14).
+- **Edit and delete** your own messages from the same long press: **Edit** puts the text in
+  the box (✕ keeps it as it was) and the bubble then says "edited"; **Delete** asks first and
+  removes it for everyone ("message deleted" stays in its place; a file is withdrawn).
 - **New chat** (**+** in Chats): type a username, a Jami ID or a GitHub name (`gh:alice`:
   the accounts listed in their public copper.json, with ✓ github.com/alice) and **Add**:
   the chat opens at once and they get a request; your messages reach them once they

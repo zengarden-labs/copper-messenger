@@ -35,6 +35,10 @@ pub struct Message {
     pub reactions: Vec<Reaction>,
     /// Set when this message is itself a reaction (on that message): not shown as one.
     pub react_to: String,
+    /// Its author changed the text (libjami keeps the texts it replaced).
+    pub edited: bool,
+    /// Set when this message is itself an edit (of that message): not shown as one.
+    pub edit_of: String,
 }
 
 /// An emoji someone put on a message; `id` is the reaction's own message (taking it back
@@ -86,6 +90,8 @@ impl Message {
             status: m.status.iter().map(|(k, v)| (bare(k).to_owned(), *v)).collect(),
             reactions: m.reactions.iter().filter_map(Reaction::of).collect(),
             react_to: m.body.get("react-to").cloned().unwrap_or_default(),
+            edited: !m.editions.is_empty(),
+            edit_of: m.body.get("edit").cloned().unwrap_or_default(),
         }
     }
 }
@@ -622,6 +628,12 @@ pub fn send(account: String, conversation: String, text: String, reply_to: Strin
         return Err(anyhow!("nothing to send"));
     }
     copper_jami::send_message(&account, &conversation, &text, &reply_to)
+}
+
+/// Change the text of our message `message`; an empty text deletes it (a file's message:
+/// the file is withdrawn).
+pub fn edit(account: String, conversation: String, message: String, text: String) -> Result<()> {
+    copper_jami::edit_message(&account, &conversation, &message, &text)
 }
 
 /// Put `emoji` on `message`.

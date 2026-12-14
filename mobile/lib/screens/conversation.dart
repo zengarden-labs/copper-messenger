@@ -29,13 +29,17 @@ class _ConversationScreenState extends State<ConversationScreen> {
   final focus = FocusNode();
   /// The message the next one answers (Reply in a message's menu).
   copper.Message? replying;
+  /// Our message whose text the box changes (Edit in its menu).
+  copper.Message? editing;
 
   /// The emojis a long press offers, as WhatsApp's row.
   static const quick = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 
-  /// A long press on a message: an emoji on it, Reply, Copy.
+  /// A long press on a message: an emoji on it, Reply, Copy; on yours also Edit and Delete.
   Future<void> _menu(copper.Message m) async {
     final model = widget.model, l = model.look;
+    if (deleted(m)) return;
+    final mine = m.author == model.account?.uri;
     final what = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: l.bar,
@@ -66,6 +70,20 @@ class _ConversationScreenState extends State<ConversationScreen> {
               title: const Text('Copy'),
               onTap: () => Navigator.pop(context, 'copy'),
             ),
+          if (mine && m.file == null)
+            ListTile(
+              tileColor: l.bar,
+              leading: Icon(Icons.edit_outlined, color: l.accent),
+              title: const Text('Edit'),
+              onTap: () => Navigator.pop(context, 'edit'),
+            ),
+          if (mine)
+            ListTile(
+              tileColor: l.bar,
+              leading: Icon(Icons.delete_outline, color: l.red),
+              title: Text('Delete', style: TextStyle(color: l.red)),
+              onTap: () => Navigator.pop(context, 'delete'),
+            ),
         ]),
       ),
     );
@@ -77,6 +95,44 @@ class _ConversationScreenState extends State<ConversationScreen> {
       focus.requestFocus();
     } else if (what == 'copy') {
       await Clipboard.setData(ClipboardData(text: m.text));
+    } else if (what == 'edit') {
+      setState(() {
+        replying = null;
+        editing = m;
+      });
+      text.text = m.text;
+      text.selection = TextSelection.collapsed(offset: m.text.length);
+      focus.requestFocus();
+    } else if (what == 'delete') {
+      _delete(m);
+    }
+  }
+
+  /// Delete our message for everyone, once confirmed.
+  Future<void> _delete(copper.Message m) async {
+    final l = widget.model.look;
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: l.bar,
+        title: const Text('Delete for everyone?'),
+        content: Text(m.file == null
+            ? 'The message goes from this chat on every device; "message deleted" stays in its place.'
+            : 'The file is withdrawn from this chat on every device.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text('Delete', style: TextStyle(color: l.red)),
+          ),
+        ],
+      ),
+    );
+    if (sure != true) return;
+    try {
+      await widget.model.edit(widget.chat, m, '');
+    } catch (e) {
+      _say('Not deleted: $e');
     }
   }
 
@@ -130,6 +186,17 @@ class _ConversationScreenState extends State<ConversationScreen> {
     final t = text.text;
     if (t.trim().isEmpty) return;
     text.clear();
+    final changing = editing;
+    if (changing != null) {
+      setState(() => editing = null);
+      if (t == changing.text) return;
+      try {
+        await widget.model.edit(widget.chat, changing, t);
+      } catch (e) {
+        _say('Not changed: $e');
+      }
+      return;
+    }
     final to = replying?.id ?? '';
     setState(() => replying = null);
     try {
@@ -288,7 +355,10 @@ class _ConversationScreenState extends State<ConversationScreen> {
                             alignment: Alignment.centerLeft,
                             widthFactor: 1,
                             child: f == null
-                                ? Text(m.text, style: TextStyle(color: l.bright, fontSize: 16))
+                                ? deleted(m)
+                                    ? Text('message deleted',
+                                        style: TextStyle(color: l.quiet, fontSize: 15, fontStyle: FontStyle.italic))
+                                    : Text(m.text, style: TextStyle(color: l.bright, fontSize: 16))
                                 : photo
                                     ? _Photo(model: model, chat: widget.chat, message: m)
                                     : sound
@@ -300,6 +370,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
                           Padding(
                             padding: photo ? const EdgeInsets.fromLTRB(0, 0, 6, 2) : EdgeInsets.zero,
                             child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              if (m.edited && !deleted(m))
+                                Text('edited · ', style: TextStyle(color: l.quiet, fontSize: 11)),
                               Text(when(m.timestamp), style: TextStyle(color: l.quiet, fontSize: 11)),
                               if (ticksOf(m, me) case final t?) ...[
                                 const SizedBox(width: 4),
@@ -315,6 +387,24 @@ class _ConversationScreenState extends State<ConversationScreen> {
                 },
               ),
             ),
+            if (editing != null)
+              Container(
+                color: l.bar,
+                padding: const EdgeInsets.fromLTRB(12, 8, 4, 0),
+                child: Row(children: [
+                  Icon(Icons.edit_outlined, color: l.accent, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text('Editing your message', style: TextStyle(color: l.accent, fontWeight: FontWeight.w700))),
+                  IconButton(
+                    onPressed: () {
+                      setState(() => editing = null);
+                      text.clear();
+                    },
+                    icon: Icon(Icons.close, color: l.quiet),
+                    tooltip: 'Keep it as it was',
+                  ),
+                ]),
+              ),
             if (replying case final r?)
               Container(
                 color: l.bar,
