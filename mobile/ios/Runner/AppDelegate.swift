@@ -708,6 +708,7 @@ final class Video: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unch
     }
     // libjami scales into frames of this size (the shim's sink).
     call("attachSink", [id, width, height])
+    NSLog("copper-video: sink %@ %dx%d texture %lld", id, width, height, s.texture)
     s.start()
     return s.texture
   }

@@ -70,12 +70,18 @@ extern "C" int copper_ios_camera_frame(const char *device, const uint8_t *bgra, 
         frame = libjami::getNewFrame(input);
     }
     if (!frame) return -1;
-    frame->reserve(AV_PIX_FMT_BGRA, width, height);
+    // The frame points at the camera's picture, as Jami's iOS app does (VideoUtils.mm
+    // configureFrame): libjami encodes it before publishFrame returns, while the app still
+    // holds the picture locked. (reserve() and a copy crashed once the hardware encoder
+    // was on: the reused frame's buffer was gone, 2026-12-14.)
     AVFrame *f = frame->pointer();
-    if (!f || !f->data[0]) return -2;
-    size_t row = (size_t) width * 4;
-    for (int y = 0; y < height; ++y)
-        std::memcpy(f->data[0] + (size_t) f->linesize[0] * y, bgra + stride * y, row);
+    if (!f) return -2;
+    av_frame_unref(f);
+    f->format = AV_PIX_FMT_BGRA;
+    f->width = width;
+    f->height = height;
+    f->data[0] = const_cast<uint8_t *>(bgra);
+    f->linesize[0] = (int) stride;
     libjami::publishFrame(input);
     return 0;
 }

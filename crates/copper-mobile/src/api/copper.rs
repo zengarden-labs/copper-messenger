@@ -292,8 +292,10 @@ pub fn events(sink: StreamSink<CopperEvent>) {
 /// VoiceProcessingIO on iOS, which also sets up the audio session), and video: the app's
 /// camera feeds libjami (Android: Video.kt and copper-jami's `android_video.cpp`; iOS:
 /// AppDelegate.swift and `ios_video.cpp`).
+/// For now also libjami's full log in the system log (logcat, the iPhone's log), while
+/// phone video calls are being made to work (2026-12-14); to go once they do.
 #[cfg(any(target_os = "android", target_os = "ios"))]
-const LOCAL_MEDIA: u16 = 0;
+const LOCAL_MEDIA: u16 = copper_jami::flags::SYSLOG | copper_jami::flags::DEBUG;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 const LOCAL_MEDIA: u16 = copper_jami::flags::NO_LOCAL_MEDIA;
 

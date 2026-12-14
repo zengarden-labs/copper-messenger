@@ -357,6 +357,7 @@ object Video {
         disconnect(s)
         s.producer.setSize(width, height)
         connect(s)
+        Log.i(TAG, "sink $id ${width}x$height: window ${s.window}")
         return if (s.window != 0L) s.producer.id() else null.also { unsink(id) }
     }
 

@@ -25,6 +25,8 @@ pub type Details = BTreeMap<String, String>;
 pub mod flags {
     pub const DEBUG: u16 = 1 << 0;
     pub const CONSOLE_LOG: u16 = 1 << 1;
+    /// The system log: logcat on Android, the unified log on iOS.
+    pub const SYSLOG: u16 = 1 << 3;
     pub const NO_LOCAL_AUDIO: u16 = 1 << 6;
     pub const NO_LOCAL_VIDEO: u16 = 1 << 7;
     pub const NO_LOCAL_MEDIA: u16 = NO_LOCAL_AUDIO | NO_LOCAL_VIDEO;
