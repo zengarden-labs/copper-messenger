@@ -17,7 +17,7 @@ class Line {
 }
 
 class Notifier {
-  Notifier({required this.onOpen, required this.onReply, required this.onWake}) {
+  Notifier({required this.onOpen, required this.onReply, required this.onWake, required this.onSeen}) {
     if (!supported) return;
     _ch.setMethodCallHandler((call) async {
       switch (call.method) {
@@ -33,7 +33,10 @@ class Notifier {
     });
     _lifecycle = AppLifecycleListener(onStateChange: (s) {
       foreground = s == AppLifecycleState.resumed;
-      if (foreground && open != null) clear(open!);
+      if (foreground && open != null) {
+        clear(open!);
+        onSeen(open!);
+      }
     });
   }
 
@@ -43,6 +46,8 @@ class Notifier {
   final void Function(String chat) onOpen;
   final Future<void> Function(String chat, String text) onReply;
   final void Function() onWake;
+  /// The app came back with [chat] on screen.
+  final void Function(String chat) onSeen;
   // ignore: unused_field
   AppLifecycleListener? _lifecycle;
 

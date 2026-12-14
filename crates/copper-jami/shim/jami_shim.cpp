@@ -470,6 +470,8 @@ dispatch(const std::string& m, const Json::Value& a)
         return sendMessage(str(a, 0), str(a, 1), str(a, 2), str(a, 3), (int32_t) num(a, 4)), Json::Value();
     if (m == "setMessageDisplayed")
         return setMessageDisplayed(str(a, 0), str(a, 1), str(a, 2), (int) num(a, 3));
+    if (m == "countInteractions")
+        return countInteractions(str(a, 0), str(a, 1), str(a, 2), str(a, 3), str(a, 4));
     if (m == "setIsComposing")
         return setIsComposing(str(a, 0), str(a, 1), flag(a, 2)), Json::Value();
     // Presence

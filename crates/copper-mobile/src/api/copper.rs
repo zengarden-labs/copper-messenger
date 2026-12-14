@@ -28,6 +28,9 @@ pub struct Message {
     pub file: Option<FileRef>,
     /// The message this one answers (the desktop's transcript answers its voice message).
     pub reply_to: String,
+    /// How far it got with each member (Jami id), libjami's states: 1 sending, 2 on their
+    /// device, 3 read, 4 failed; the author included.
+    pub status: std::collections::HashMap<String, i32>,
 }
 
 pub struct FileRef {
@@ -58,6 +61,7 @@ impl Message {
             timestamp: m.timestamp(),
             file,
             reply_to: m.body.get("reply-to").cloned().unwrap_or_default(),
+            status: m.status.iter().map(|(k, v)| (bare(k).to_owned(), *v)).collect(),
         }
     }
 }
@@ -97,6 +101,8 @@ pub enum CopperEvent {
     Message { account: String, conversation: String, message: Message },
     /// A message changed (edited, reacted to, its file withdrawn).
     Updated { account: String, conversation: String, message: Message },
+    /// Message `message` got as far as `state` with member `peer` (see [`Message::status`]).
+    Status { account: String, conversation: String, peer: String, message: String, state: i32 },
     /// A file moved on; `path` is where it is once `Done`.
     Transfer { account: String, conversation: String, interaction: String, file: String, state: TransferState, path: String },
     /// A name server's answer: `state` 0 found, 1 not valid, 2 not found, 3 no answer
@@ -146,6 +152,9 @@ fn event(e: Event) -> Option<CopperEvent> {
         Event::MessageUpdated { account, conversation, message } => {
             let message = Message::of(&account, &conversation, &message);
             CopperEvent::Updated { account, conversation, message }
+        }
+        Event::MessageStatus { account, conversation, peer, message, state } => {
+            CopperEvent::Status { account, conversation, peer: bare(&peer).into(), message, state: state as i32 }
         }
         Event::Transfer { account, conversation, interaction, file, code } => {
             let path = if code == 6 { saved_file(&account, &conversation, &file).unwrap_or_default() } else { String::new() };
@@ -442,6 +451,8 @@ pub struct Conversation {
     pub title: String,
     /// The members other than this account (Jami ids).
     pub peers: Vec<String>,
+    /// Messages from the others since the last one read on any of this account's devices.
+    pub unread: u32,
 }
 
 pub fn conversations(account: String) -> Result<Vec<Conversation>> {
@@ -451,13 +462,15 @@ pub fn conversations(account: String) -> Result<Vec<Conversation>> {
         .into_iter()
         .map(|id| {
             let infos = copper_jami::conversation_infos(&account, &id).unwrap_or_default();
-            let peers = copper_jami::conversation_members(&account, &id)
-                .unwrap_or_default()
-                .into_iter()
-                .filter_map(|m| m.get("uri").cloned())
-                .filter(|u| u != me)
-                .collect();
-            Ok(Conversation { title: infos.get("title").cloned().unwrap_or_default(), peers, id })
+            let members = copper_jami::conversation_members(&account, &id).unwrap_or_default();
+            let read = members
+                .iter()
+                .find(|m| m.get("uri").map(String::as_str) == Some(me))
+                .and_then(|m| m.get("lastDisplayed").cloned())
+                .unwrap_or_default();
+            let unread = copper_jami::count_interactions(&account, &id, &read, me).unwrap_or(0);
+            let peers = members.into_iter().filter_map(|m| m.get("uri").cloned()).filter(|u| u != me).collect();
+            Ok(Conversation { title: infos.get("title").cloned().unwrap_or_default(), peers, unread, id })
         })
         .collect()
 }
@@ -561,6 +574,12 @@ pub fn new_group(account: String, title: String, members: Vec<String>) -> Result
 /// Ask for the last `n` messages; they come as [`CopperEvent::Loaded`].
 pub fn load(account: String, conversation: String, n: u32) -> Result<u32> {
     copper_jami::load_conversation(&account, &conversation, "", n)
+}
+
+/// The conversation is read up to `message` (the others see ✓✓ in colour, the account's
+/// other devices take its count down).
+pub fn mark_read(account: String, conversation: String, message: String) -> Result<()> {
+    copper_jami::set_displayed(&account, &conversation, &message).map(drop)
 }
 
 pub fn send(account: String, conversation: String, text: String) -> Result<()> {

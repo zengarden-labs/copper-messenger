@@ -229,7 +229,13 @@ class _ConversationScreenState extends State<ConversationScreen> {
                           const SizedBox(height: 2),
                           Padding(
                             padding: photo ? const EdgeInsets.fromLTRB(0, 0, 6, 2) : EdgeInsets.zero,
-                            child: Text(when(m.timestamp), style: TextStyle(color: l.quiet, fontSize: 11)),
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              Text(when(m.timestamp), style: TextStyle(color: l.quiet, fontSize: 11)),
+                              if (ticksOf(m, me) case final t?) ...[
+                                const SizedBox(width: 4),
+                                _Ticks(t, l),
+                              ],
+                            ]),
                           ),
                         ],
                       ),
@@ -590,4 +596,21 @@ class _Bars extends CustomPainter {
 
   @override
   bool shouldRepaint(_Bars old) => old.at != at || old.bars != bars || old.played != played;
+}
+
+/// ✓ sent, ✓✓ on their devices, ✓✓ in the accent once read, ! in red when it failed.
+class _Ticks extends StatelessWidget {
+  const _Ticks(this.ticks, this.l);
+  final Ticks ticks;
+  final Look l;
+
+  @override
+  Widget build(BuildContext context) {
+    return switch (ticks) {
+      Ticks.failed => Icon(Icons.error_outline, size: 14, color: l.red),
+      Ticks.sent => Icon(Icons.done, size: 14, color: l.quiet),
+      Ticks.delivered => Icon(Icons.done_all, size: 14, color: l.quiet),
+      Ticks.read => Icon(Icons.done_all, size: 14, color: l.accent),
+    };
+  }
 }

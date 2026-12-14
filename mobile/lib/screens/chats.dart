@@ -68,7 +68,20 @@ class ChatsScreen extends StatelessWidget {
                           subtitle: last == null
                               ? null
                               : Text(preview(last), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15)),
-                          trailing: last == null ? null : Text(when(last.timestamp)),
+                          trailing: last == null
+                              ? null
+                              : Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Text(when(last.timestamp),
+                                        style: TextStyle(color: c.unread > 0 ? l.accent : null)),
+                                    if (c.unread > 0) ...[
+                                      const SizedBox(height: 4),
+                                      _Count(c.unread, l),
+                                    ],
+                                  ],
+                                ),
                           onTap: () => open(ConversationScreen(model: model, chat: c)),
                         );
                       }),
@@ -168,4 +181,23 @@ String when(int seconds) {
   if (t.year == now.year && t.month == now.month && t.day == now.day) return '${two(t.hour)}:${two(t.minute)}';
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   return '${t.day} ${months[t.month - 1]}';
+}
+
+/// A chat's unread messages: the count on the accent.
+class _Count extends StatelessWidget {
+  const _Count(this.n, this.l);
+  final int n;
+  final Look l;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: const BoxConstraints(minWidth: 22),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(color: l.accent, borderRadius: BorderRadius.circular(11)),
+      child: Text(n > 99 ? '99+' : '$n',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: l.background, fontSize: 12, fontWeight: FontWeight.w700)),
+    );
+  }
 }

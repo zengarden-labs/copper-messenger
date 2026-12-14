@@ -90,6 +90,18 @@ Future<int> load({
   n: n,
 );
 
+/// The conversation is read up to `message` (the others see ✓✓ in colour, the account's
+/// other devices take its count down).
+Future<void> markRead({
+  required String account,
+  required String conversation,
+  required String message,
+}) => RustLib.instance.api.crateApiCopperMarkRead(
+  account: account,
+  conversation: conversation,
+  message: message,
+);
+
 Future<void> send({
   required String account,
   required String conversation,
@@ -325,14 +337,19 @@ class Conversation {
   /// The members other than this account (Jami ids).
   final List<String> peers;
 
+  /// Messages from the others since the last one read on any of this account's devices.
+  final int unread;
+
   const Conversation({
     required this.id,
     required this.title,
     required this.peers,
+    required this.unread,
   });
 
   @override
-  int get hashCode => id.hashCode ^ title.hashCode ^ peers.hashCode;
+  int get hashCode =>
+      id.hashCode ^ title.hashCode ^ peers.hashCode ^ unread.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -341,7 +358,8 @@ class Conversation {
           runtimeType == other.runtimeType &&
           id == other.id &&
           title == other.title &&
-          peers == other.peers;
+          peers == other.peers &&
+          unread == other.unread;
 }
 
 @freezed
@@ -385,6 +403,15 @@ sealed class CopperEvent with _$CopperEvent {
     required String conversation,
     required Message message,
   }) = CopperEvent_Updated;
+
+  /// Message `message` got as far as `state` with member `peer` (see [`Message::status`]).
+  const factory CopperEvent.status({
+    required String account,
+    required String conversation,
+    required String peer,
+    required String message,
+    required int state,
+  }) = CopperEvent_Status;
 
   /// A file moved on; `path` is where it is once `Done`.
   const factory CopperEvent.transfer({
@@ -519,6 +546,10 @@ class Message {
   /// The message this one answers (the desktop's transcript answers its voice message).
   final String replyTo;
 
+  /// How far it got with each member (Jami id), libjami's states: 1 sending, 2 on their
+  /// device, 3 read, 4 failed; the author included.
+  final Map<String, int> status;
+
   const Message({
     required this.id,
     required this.kind,
@@ -527,6 +558,7 @@ class Message {
     required this.timestamp,
     this.file,
     required this.replyTo,
+    required this.status,
   });
 
   @override
@@ -537,7 +569,8 @@ class Message {
       text.hashCode ^
       timestamp.hashCode ^
       file.hashCode ^
-      replyTo.hashCode;
+      replyTo.hashCode ^
+      status.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -550,7 +583,8 @@ class Message {
           text == other.text &&
           timestamp == other.timestamp &&
           file == other.file &&
-          replyTo == other.replyTo;
+          replyTo == other.replyTo &&
+          status == other.status;
 }
 
 class PeerName {

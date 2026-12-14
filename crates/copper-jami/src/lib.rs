@@ -472,6 +472,13 @@ pub fn set_displayed(account: &str, conversation: &str, message: &str) -> Result
     typed("setMessageDisplayed", json!([account, format!("swarm:{conversation}"), message, 3]))
 }
 
+/// How many messages of a conversation come after `to` (the newest back to it, `to`
+/// left out; all of them when it is empty), not counting those of `author`: the unread
+/// ones, from our last read message, as Jami's apps count them.
+pub fn count_interactions(account: &str, conversation: &str, to: &str, author: &str) -> Result<u32> {
+    typed("countInteractions", json!([account, conversation, to, "", author]))
+}
+
 pub fn set_composing(account: &str, conversation: &str, composing: bool) -> Result<()> {
     call("setIsComposing", json!([account, format!("swarm:{conversation}"), composing])).map(drop)
 }

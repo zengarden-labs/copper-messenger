@@ -23,6 +23,8 @@ class Chat {
   List<String> peers;
   final List<copper.Message> messages = [];
   bool loaded = false;
+  /// Messages from the others not read yet (libjami's count at refresh, then ours).
+  int unread = 0;
 
   copper.Message? get last {
     for (final m in messages.reversed) {
@@ -54,6 +56,21 @@ class Chat {
 
 const transcriptMark = '📝 ';
 
+/// The ticks under a message of ours, as WhatsApp shows them (the desktop's model.rs): one
+/// once it left, two once on the others' devices, two in the accent once they read it; in
+/// a group the member who got least far decides.
+enum Ticks { sent, delivered, read, failed }
+
+/// The ticks under [m]; null when it is someone else's (or nobody else is in the chat).
+Ticks? ticksOf(copper.Message m, String? me) {
+  if (me == null || (m.author != me && m.author.isNotEmpty)) return null;
+  final others = [for (final e in m.status.entries) if (e.key != me) e.value];
+  if (others.isEmpty) return null;
+  if (others.contains(4)) return Ticks.failed;
+  final least = others.reduce((a, b) => a < b ? a : b);
+  return least >= 3 ? Ticks.read : least == 2 ? Ticks.delivered : Ticks.sent;
+}
+
 /// The messages the screens show: texts and files.
 bool shown(copper.Message m) => m.kind == 'text/plain' || m.file != null;
 
@@ -82,6 +99,9 @@ class CopperModel extends ChangeNotifier {
     recording.stopPlayback = voice.stop;
     notifier = Notifier(onOpen: _openChat, onReply: _reply, onWake: () {
       if (started) copper.wake().catchError((_) {});
+    }, onSeen: (id) {
+      final c = chats[id];
+      if (c != null) _read(c);
     });
     calls = CallBridge(_callAction);
     videos = VideoBridge((p) {
@@ -350,6 +370,7 @@ class CopperModel extends ChangeNotifier {
     final c = chats[id], a = account;
     if (c == null || a == null) return;
     await copper.send(account: a.id, conversation: c.id, text: text);
+    _read(c, force: true);
     await notifier.add(c.id, title(c), c.peers.length > 1, name(a.uri),
         Line(name(a.uri), text, DateTime.now().millisecondsSinceEpoch, mine: true));
   }
@@ -357,7 +378,20 @@ class CopperModel extends ChangeNotifier {
   /// The conversation on screen (none: null); its notification goes.
   void viewing(Chat? c) {
     notifier.open = c?.id;
-    if (c != null) notifier.clear(c.id);
+    if (c != null) {
+      notifier.clear(c.id);
+      _read(c);
+    }
+  }
+
+  /// [c] read up to its newest message: its count goes, and libjami tells the others
+  /// (their ✓✓ in colour) and this account's other devices.
+  void _read(Chat c, {bool force = false}) {
+    final a = account;
+    if (a == null || c.messages.isEmpty || (c.unread == 0 && !force)) return;
+    c.unread = 0;
+    copper.markRead(account: a.id, conversation: c.id, message: c.messages.last.id).catchError((_) {});
+    notifyListeners();
   }
 
   /// A message from someone else, not on screen and not older than three days (a long
@@ -515,7 +549,8 @@ class CopperModel extends ChangeNotifier {
         final chat = chats[c.id] ??= Chat(c.id, c.title, c.peers);
         chat
           ..title = c.title
-          ..peers = c.peers;
+          ..peers = c.peers
+          ..unread = notifier.seen(c.id) ? 0 : c.unread;
         if (!chat.loaded) {
           chat.loaded = true;
           await copper.load(account: a.id, conversation: c.id, n: 30);
@@ -663,6 +698,11 @@ class CopperModel extends ChangeNotifier {
         }
         if (!c.messages.any((m) => m.id == message.id)) {
           c.messages.add(message);
+          final a = account;
+          if (a != null && message.author != a.uri && shown(message) && !c.isTranscript(message)) {
+            c.unread++;
+            if (notifier.seen(c.id)) _read(c);
+          }
           _notify(c, message);
         }
       case copper.CopperEvent_Updated(:final conversation, :final message):
@@ -670,6 +710,16 @@ class CopperModel extends ChangeNotifier {
         final i = c?.messages.indexWhere((m) => m.id == message.id) ?? -1;
         if (i < 0) return;
         c!.messages[i] = message;
+      case copper.CopperEvent_Status(:final conversation, :final peer, :final message, :final state):
+        final c = chats[conversation];
+        final i = c?.messages.lastIndexWhere((m) => m.id == message) ?? -1;
+        if (i < 0) return;
+        final status = c!.messages[i].status;
+        final old = status[peer] ?? 0;
+        // It only goes forward; a failure does not undo a delivery.
+        final now = state == 4 && old >= 2 ? old : (state > old ? state : old);
+        if (now == old) return;
+        status[peer] = now;
       case copper.CopperEvent_Transfer(:final file, :final state, :final path):
         switch (state) {
           case copper.TransferState.done:

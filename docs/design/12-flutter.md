@@ -60,8 +60,15 @@ the ink shadow and paints the shadow as the offset copy minus the shape. `Shaped
 paints the shadow, the rim and the fill and clips its child to the inner shape. The edge is
 a `CustomPaint` over every screen (`MaterialApp.builder`) with a rotating `SweepGradient`;
 Flutter cannot read the screen's corner radius, so it uses 44 on iOS and 28 on Android.
-Not yet: the rim in verdigris for unread chats or red while someone calls (the app keeps
-no unread count), the light theme, your own picture.
+Not yet: the rim in verdigris for unread chats or red while someone calls, the light
+theme, your own picture.
+
+**Unread and ticks**: `conversations()` gives each chat libjami's count
+(`countInteractions` from our member entry's `lastDisplayed`, not counting our own, as
+Jami's apps count), then Dart adds incoming messages; opening a chat, coming back to it, or
+replying from its notification calls `mark_read` (`setMessageDisplayed` on the newest
+message). Messages carry libjami's per-member `status` and the `Status` event moves it
+forward; `ticksOf` is the desktop's `Model::ticks`.
 
 **Pictures**: `names()` and the `Profile` event read a peer's vCard `PHOTO` (base64,
 folded or not, as the desktop's `avatar::vcard_photo`) and keep it as
