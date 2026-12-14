@@ -705,6 +705,8 @@ final class Video: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unch
       s.texture = textures.register(s.picture)
       s.onFrame = { [weak textures] t in textures?.textureFrameAvailable(t) }
       sinks[id] = s
+      // The screen stays on while the other side's video shows.
+      UIApplication.shared.isIdleTimerDisabled = true
     }
     // libjami scales into frames of this size (the shim's sink).
     call("attachSink", [id, width, height])
@@ -718,6 +720,7 @@ final class Video: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unch
     s.stop()
     call("detachSink", [id])
     textures?.unregisterTexture(s.texture)
+    if sinks.isEmpty { UIApplication.shared.isIdleTimerDisabled = false }
   }
 }
 

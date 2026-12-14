@@ -338,15 +338,19 @@ class _CallScreenState extends State<CallScreen> {
   }
 }
 
-/// The peer's video, filling the screen.
+/// The peer's video: filling the screen when it is upright like the screen, whole
+/// otherwise (a laptop's landscape picture on a phone held upright was cut to its middle
+/// third and looked zoomed in, 2026-12-14).
 class _RemoteView extends StatelessWidget {
   const _RemoteView(this.r);
   final Remote r;
 
   @override
   Widget build(BuildContext context) {
+    final screen = MediaQuery.sizeOf(context);
+    final same = (r.width >= r.height) == (screen.width >= screen.height);
     return FittedBox(
-      fit: BoxFit.cover,
+      fit: same ? BoxFit.cover : BoxFit.contain,
       clipBehavior: Clip.hardEdge,
       child: SizedBox(width: r.width.toDouble(), height: r.height.toDouble(), child: Texture(textureId: r.texture)),
     );

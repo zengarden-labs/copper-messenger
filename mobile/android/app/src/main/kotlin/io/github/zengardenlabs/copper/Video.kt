@@ -342,9 +342,18 @@ object Video {
 
     // ---- decoders into textures (main thread) -----------------------------------------
 
+    /** The screen stays on while the other side's video shows (it locked during a video
+     *  call, and the camera stopped with it, 2026-12-14). */
+    private fun keepAwake() {
+        val w = Notify.activity?.window ?: return
+        if (sinks.isEmpty()) w.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else w.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
     private fun sink(id: String, width: Int, height: Int): Long? {
         val s = sinks[id] ?: Sink(id, textures.createSurfaceProducer()).also { s ->
             sinks[id] = s
+            keepAwake()
             s.producer.setCallback(object : TextureRegistry.SurfaceProducer.Callback {
                 // The app went to the background and came back: a new Surface.
                 override fun onSurfaceAvailable() { connect(s) }
@@ -377,5 +386,6 @@ object Video {
         val s = sinks.remove(id) ?: return
         disconnect(s)
         s.producer.release()
+        keepAwake()
     }
 }
