@@ -17,3 +17,4 @@ void copper_jami_free(char *s);
 // The latest BGRA picture of a sink (attachSink) when newer than *serial: 1 copied, 0 none
 // new, -1 `cap` too small (width and height say the size).
 int copper_jami_sink_frame(const char *id, uint64_t *serial, uint8_t *dst, size_t cap, int *width, int *height);
+int copper_jami_sink_frame_into(const char *id, uint64_t *serial, uint8_t *dst, size_t stride, int width, int height, int *fw, int *fh);

@@ -740,8 +740,9 @@ final class Picture: NSObject, FlutterTexture, @unchecked Sendable {
   }
 }
 
-/// The other side's video: the shim's sink copied into a pixel buffer on every screen
-/// refresh that brings a new picture.
+/// The other side's video: on every screen refresh that brings a new picture, the shim's
+/// sink is copied once, straight into a pixel buffer from a pool (a copy through an array
+/// and a new buffer for each picture made the video lag, 2026-12-14).
 final class Sink: NSObject {
   let id: String
   let picture = Picture()
@@ -749,14 +750,15 @@ final class Sink: NSObject {
   var onFrame: ((Int64) -> Void)?
   private var link: CADisplayLink?
   private var serial: UInt64 = 0
-  private var buf = [UInt8](repeating: 0, count: 4 * 1280 * 720)
+  private var pool: CVPixelBufferPool?
+  private var width: Int32 = 0, height: Int32 = 0
 
   init(_ id: String) { self.id = id }
 
   func start() {
     guard link == nil else { return }
     let l = CADisplayLink(target: self, selector: #selector(tick))
-    l.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
+    l.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
     l.add(to: .main, forMode: .common)
     link = l
   }
@@ -766,30 +768,45 @@ final class Sink: NSObject {
     link = nil
   }
 
+  private func makePool(_ w: Int32, _ h: Int32) {
+    let attrs: [String: Any] = [
+      kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+      kCVPixelBufferWidthKey as String: Int(w),
+      kCVPixelBufferHeightKey as String: Int(h),
+      kCVPixelBufferIOSurfacePropertiesKey as String: [String: Any](),
+    ]
+    var p: CVPixelBufferPool?
+    CVPixelBufferPoolCreate(nil, nil, attrs as CFDictionary, &p)
+    pool = p
+    width = w
+    height = h
+  }
+
   @objc private func tick() {
-    var w: Int32 = 0, h: Int32 = 0
-    var r = buf.withUnsafeMutableBytes { copper_jami_sink_frame(id, &serial, $0.baseAddress, $0.count, &w, &h) }
-    if r == -1 {
-      buf = [UInt8](repeating: 0, count: Int(w) * Int(h) * 4)
-      r = buf.withUnsafeMutableBytes { copper_jami_sink_frame(id, &serial, $0.baseAddress, $0.count, &w, &h) }
+    var fw: Int32 = 0, fh: Int32 = 0
+    if pool == nil {
+      // Only the size: nothing is copied into a missing picture.
+      guard copper_jami_sink_frame_into(id, &serial, nil, 0, 0, 0, &fw, &fh) == -1, fw > 0, fh > 0
+      else { return }
+      makePool(fw, fh)
     }
-    guard r == 1, w > 0, h > 0 else { return }
-    var out: CVPixelBuffer?
-    let attrs = [kCVPixelBufferIOSurfacePropertiesKey as String: [String: Any]()] as CFDictionary
-    guard CVPixelBufferCreate(nil, Int(w), Int(h), kCVPixelFormatType_32BGRA, attrs, &out) == kCVReturnSuccess,
-      let px = out
-    else { return }
-    CVPixelBufferLockBaseAddress(px, [])
-    if let dst = CVPixelBufferGetBaseAddress(px) {
-      let stride = CVPixelBufferGetBytesPerRow(px), row = Int(w) * 4
-      buf.withUnsafeBytes { src in
-        for y in 0..<Int(h) {
-          memcpy(dst + stride * y, src.baseAddress! + row * y, row)
-        }
+    for _ in 0..<2 {
+      guard let pool else { return }
+      var out: CVPixelBuffer?
+      guard CVPixelBufferPoolCreatePixelBuffer(nil, pool, &out) == kCVReturnSuccess, let px = out
+      else { return }
+      CVPixelBufferLockBaseAddress(px, [])
+      let r = copper_jami_sink_frame_into(
+        id, &serial, CVPixelBufferGetBaseAddress(px)?.assumingMemoryBound(to: UInt8.self),
+        CVPixelBufferGetBytesPerRow(px), width, height, &fw, &fh)
+      CVPixelBufferUnlockBaseAddress(px, [])
+      if r == 1 {
+        picture.set(px)
+        onFrame?(texture)
+        return
       }
+      guard r == -1, fw > 0, fh > 0 else { return }
+      makePool(fw, fh)
     }
-    CVPixelBufferUnlockBaseAddress(px, [])
-    picture.set(px)
-    onFrame?(texture)
   }
 }

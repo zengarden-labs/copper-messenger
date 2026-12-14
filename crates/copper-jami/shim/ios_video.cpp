@@ -55,7 +55,10 @@ extern "C" void copper_ios_add_camera(const char *name, int width, int height, i
     // x264 crashed encoding the camera's first pictures (cavlc_block_residual_internal,
     // 2026-12-14).
     libjami::setEncodingAccelerated(true);
-    libjami::setDecodingAccelerated(true);
+    // Decoding stays in software: the app's sink takes BGRA frames, so each VideoToolbox
+    // picture went back from the GPU and through swscale, and the other side's video
+    // lagged (2026-12-14).
+    libjami::setDecodingAccelerated(false);
 }
 
 // One BGRA picture of the camera (rows `stride` bytes apart); 0 when libjami took it.

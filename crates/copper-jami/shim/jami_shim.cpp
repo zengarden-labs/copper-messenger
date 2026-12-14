@@ -634,6 +634,31 @@ copper_jami_free(char* s)
     std::free(s);
 }
 
+// Copy the latest BGRA frame of a sink into a `width` x `height` picture with rows
+// `stride` bytes apart (a pixel buffer of the iPhone app), when it is newer than
+// `*serial`. Returns 1 when copied, 0 when there is nothing new, -1 when the picture
+// has another size (then `*fw`/`*fh` hold the frame's).
+int
+copper_jami_sink_frame_into(const char* id, uint64_t* serial, uint8_t* dst, size_t stride, int width, int height, int* fw, int* fh)
+{
+    auto sink = findSink(id);
+    if (!sink)
+        return 0;
+    std::lock_guard<std::mutex> l(sink->lock);
+    auto* f = sink->latest;
+    if (!f || sink->serial == *serial || f->format != AV_PIX_FMT_BGRA)
+        return 0;
+    *fw = f->width;
+    *fh = f->height;
+    if (f->width != width || f->height != height || !dst)
+        return -1;
+    size_t row = (size_t) f->width * 4;
+    for (int y = 0; y < f->height; ++y)
+        std::memcpy(dst + stride * y, f->data[0] + (size_t) f->linesize[0] * y, row);
+    *serial = sink->serial;
+    return 1;
+}
+
 // Copy the latest BGRA frame of a sink into `dst` when it is newer than `*serial`.
 // Returns 1 when copied, 0 when there is nothing new, -1 when `dst` is too small (then
 // `*width`/`*height` hold the size needed).
