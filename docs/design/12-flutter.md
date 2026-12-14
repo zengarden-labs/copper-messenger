@@ -182,7 +182,9 @@ mode itself. Mute goes both ways (`CXSetMutedCallAction`). If CallKit refuses a 
 local notification with Answer and Decline outside it. While talking: the proximity
 sensor (off on the loudspeaker), no screen lock, and `UIBackgroundModes: audio` keeps the
 call going when the phone locks. Without push a call reaches the iPhone only while Copper
-runs (open, the half minute after leaving it, a background refresh): VoIP push (PushKit)
+runs (open, the half minute after leaving it, a background refresh), and just after
+opening it not always: libjami takes a moment to be found again, a message from the iPhone
+makes it reachable at once (kept so until push, user 2026-12-14). VoIP push (PushKit)
 needs a paid account. Not yet: the speaker chosen on CallKit's screen does not show in
 Copper's, Bluetooth, video.
 
