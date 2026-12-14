@@ -232,6 +232,8 @@ object Video {
             ?: run { cameraInfo(id); synchronized(params) { params[id] } }
             ?: return
         p.rotation = frameRotation(p)
+        // A new call: libjami's bitrate of the last one does not hold (it says the new one).
+        p.bitrate = 0
         main.post {
             capture?.let { stop(it) }
             val c = Capture(p)
