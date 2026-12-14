@@ -689,6 +689,8 @@ and **Decline**; an accepted one becomes a chat.
   under the message with their count, yours framed in the accent; a tap on one adds the
   same, or takes yours back. They are Jami's own, so the desktop and Jami's apps show them
   (2026-12-14).
+- **Typing**: "typing…" shows under the name in a chat and in its row in Chats while
+  someone writes; they see the same while you write (2026-12-15).
 - **Edit and delete** your own messages from the same long press: **Edit** puts the text in
   the box (✕ keeps it as it was) and the bubble then says "edited"; **Delete** asks first and
   removes it for everyone ("message deleted" stays in its place; a file is withdrawn).

@@ -129,6 +129,17 @@ Future<void> edit({
   text: text,
 );
 
+/// Tell the others we are writing in a conversation (`on`), or stopped.
+Future<void> composing({
+  required String account,
+  required String conversation,
+  required bool on_,
+}) => RustLib.instance.api.crateApiCopperComposing(
+  account: account,
+  conversation: conversation,
+  on_: on_,
+);
+
 /// Put `emoji` on `message`.
 Future<void> react({
   required String account,
@@ -444,6 +455,14 @@ sealed class CopperEvent with _$CopperEvent {
     required String conversation,
     required Message message,
   }) = CopperEvent_Updated;
+
+  /// Member `from` started or stopped writing in a conversation.
+  const factory CopperEvent.composing({
+    required String account,
+    required String conversation,
+    required String from,
+    required bool composing,
+  }) = CopperEvent_Composing;
 
   /// Someone put an emoji on `message`.
   const factory CopperEvent.reacted({

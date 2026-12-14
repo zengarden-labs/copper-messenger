@@ -131,6 +131,8 @@ pub enum CopperEvent {
     Message { account: String, conversation: String, message: Message },
     /// A message changed (edited, reacted to, its file withdrawn).
     Updated { account: String, conversation: String, message: Message },
+    /// Member `from` started or stopped writing in a conversation.
+    Composing { account: String, conversation: String, from: String, composing: bool },
     /// Someone put an emoji on `message`.
     Reacted { account: String, conversation: String, message: String, reaction: Reaction },
     /// Reaction `reaction` (its id) on `message` was taken back.
@@ -186,6 +188,9 @@ fn event(e: Event) -> Option<CopperEvent> {
         Event::MessageUpdated { account, conversation, message } => {
             let message = Message::of(&account, &conversation, &message);
             CopperEvent::Updated { account, conversation, message }
+        }
+        Event::Composing { account, conversation, from, composing } => {
+            CopperEvent::Composing { account, conversation, from: bare(&from).into(), composing }
         }
         Event::ReactionAdded { account, conversation, message, reaction } => {
             CopperEvent::Reacted { account, conversation, message, reaction: Reaction::of(&reaction)? }
@@ -634,6 +639,11 @@ pub fn send(account: String, conversation: String, text: String, reply_to: Strin
 /// the file is withdrawn).
 pub fn edit(account: String, conversation: String, message: String, text: String) -> Result<()> {
     copper_jami::edit_message(&account, &conversation, &message, &text)
+}
+
+/// Tell the others we are writing in a conversation (`on`), or stopped.
+pub fn composing(account: String, conversation: String, on: bool) -> Result<()> {
+    copper_jami::set_composing(&account, &conversation, on)
 }
 
 /// Put `emoji` on `message`.

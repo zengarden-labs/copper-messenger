@@ -65,9 +65,11 @@ class ChatsScreen extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: l.bright)),
-                          subtitle: last == null
-                              ? null
-                              : Text(preview(last), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15)),
+                          subtitle: c.composing
+                              ? Text('typing…', style: TextStyle(fontSize: 15, color: l.accent))
+                              : last == null
+                                  ? null
+                                  : Text(preview(last), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15)),
                           trailing: last == null
                               ? null
                               : Column(

@@ -25,6 +25,8 @@ class Chat {
   bool loaded = false;
   /// Messages from the others not read yet (libjami's count at refresh, then ours).
   int unread = 0;
+  /// Someone else is writing in it.
+  bool composing = false;
 
   copper.Message? get last {
     for (final m in messages.reversed) {
@@ -704,6 +706,7 @@ class CopperModel extends ChangeNotifier {
         if (!c.messages.any((m) => m.id == message.id)) {
           c.messages.add(message);
           final a = account;
+          if (a != null && message.author != a.uri) c.composing = false;
           if (a != null && message.author != a.uri && shown(message) && !c.isTranscript(message)) {
             c.unread++;
             if (notifier.seen(c.id)) _read(c);
@@ -715,6 +718,10 @@ class CopperModel extends ChangeNotifier {
         final i = c?.messages.indexWhere((m) => m.id == message.id) ?? -1;
         if (i < 0) return;
         c!.messages[i] = message;
+      case copper.CopperEvent_Composing(:final conversation, :final from, :final composing):
+        final c = chats[conversation];
+        if (c == null || from == account?.uri) return;
+        c.composing = composing;
       case copper.CopperEvent_Reacted(:final conversation, :final message, :final reaction):
         final c = chats[conversation];
         final i = c?.messages.lastIndexWhere((m) => m.id == message) ?? -1;
@@ -784,6 +791,24 @@ class CopperModel extends ChangeNotifier {
     if (a == null) return;
     await copper.send(account: a.id, conversation: c.id, text: text, replyTo: replyTo);
     if (text.trim().isNotEmpty) Edge.sent();
+  }
+
+  DateTime? _composingSent;
+
+  /// The box in [c] changed: the others see "typing…" (said again every 5 s at most;
+  /// libjami lets it go after a while without), or no longer when it is empty.
+  void typing(Chat c, bool empty) {
+    final a = account;
+    if (a == null) return;
+    final now = DateTime.now(), sent = _composingSent;
+    if (empty) {
+      if (sent == null) return;
+      _composingSent = null;
+      copper.composing(account: a.id, conversation: c.id, on_: false).catchError((_) {});
+    } else if (sent == null || now.difference(sent) > const Duration(seconds: 5)) {
+      _composingSent = now;
+      copper.composing(account: a.id, conversation: c.id, on_: true).catchError((_) {});
+    }
   }
 
   /// Change the text of our message [m]; an empty [text] deletes it.

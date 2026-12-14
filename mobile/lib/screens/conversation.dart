@@ -148,8 +148,14 @@ class _ConversationScreenState extends State<ConversationScreen> {
   void initState() {
     super.initState();
     widget.model.viewing(widget.chat);
-    // The microphone shows while the box is empty.
-    text.addListener(() => setState(() {}));
+    // The microphone shows while the box is empty; the others see "typing…".
+    var last = '';
+    text.addListener(() {
+      setState(() {});
+      if (text.text == last) return;
+      last = text.text;
+      if (editing == null) widget.model.typing(widget.chat, text.text.isEmpty);
+    });
   }
 
   @override
@@ -157,6 +163,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
     final m = widget.model;
     if (m.notifier.open == widget.chat.id) m.viewing(null);
     if (m.recording.on) m.recording.cancel();
+    m.typing(widget.chat, true);
     text.dispose();
     focus.dispose();
     super.dispose();
@@ -281,7 +288,13 @@ class _ConversationScreenState extends State<ConversationScreen> {
                     size: 40,
                     seedKey: widget.chat.peers.length == 1 ? widget.chat.peers.first : widget.chat.id),
                 const SizedBox(width: 10),
-                Expanded(child: Text(model.title(widget.chat), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Text(model.title(widget.chat), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    if (widget.chat.composing)
+                      Text('typing…', style: TextStyle(color: l.accent, fontSize: 13, fontWeight: FontWeight.w400)),
+                  ]),
+                ),
               ]),
               actions: [
             if (CallBridge.supported && widget.chat.peers.isNotEmpty)
