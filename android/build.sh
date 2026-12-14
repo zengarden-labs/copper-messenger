@@ -67,6 +67,13 @@ fetch() {
     [ "$have" = "$JAMI_ANDROID_REV" ] || { echo "client at $have, jami.env pins $JAMI_ANDROID_REV: remove $SRC" >&2; exit 1; }
     have="$(git -C "$SRC/daemon" rev-parse HEAD)"
     [ "$have" = "$JAMI_DAEMON_REV" ] || { echo "daemon at $have, jami.env pins $JAMI_DAEMON_REV: remove $SRC/daemon" >&2; exit 1; }
+    # libjami's patches for both phones (mobile/libjami-patches), on a clean tree each
+    # time so a changed patch takes effect.
+    git -C "$SRC/daemon" checkout -q -- .
+    for p in "$REPO"/mobile/libjami-patches/*.patch; do
+        [ -e "$p" ] || continue
+        patch -s -p1 --forward --no-backup-if-mismatch -d "$SRC/daemon" < "$p"
+    done
 }
 
 prepare() {

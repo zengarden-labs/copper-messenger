@@ -1,0 +1,13 @@
+--- a/src/media/media_decoder.cpp
++++ b/src/media/media_decoder.cpp
+@@ -634,6 +634,10 @@
+              inputDecoder_->name,
+              av_get_media_type_string(avStream_->codecpar->codec_type));
+     decoderCtx_->thread_count = std::max(1, std::min(8, static_cast<int>(std::thread::hardware_concurrency()) / 2));
++    // Copper: video shows each picture as soon as it is decoded. Frame threading held
++    // thread_count - 1 pictures back (about 100 ms on a phone); slice threads do not.
++    if (avStream_->codecpar->codec_type == AVMEDIA_TYPE_VIDEO)
++        decoderCtx_->flags |= AV_CODEC_FLAG_LOW_DELAY;
+     if (emulateRate_)
+         JAMI_LOG("Using framerate emulation");
+     startTime_ = av_gettime(); // Used to set pts after decoding, and for rate emulation

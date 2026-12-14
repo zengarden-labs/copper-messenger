@@ -131,6 +131,11 @@ picture sideways to the screen whole (a laptop's landscape picture on an upright
 filling the screen otherwise. Not yet: the camera while Copper is in the background (Android refuses
 it), group video.
 
+**libjami patches for both phones** (`mobile/libjami-patches/`, applied by `android/build.sh`
+and `ios/build.sh` on a clean daemon tree): `0001-decoder-low-delay` decodes video without
+frame threading, which held about 3 pictures back (the laptop's camera arrived behind on
+the phones, 2026-12-14).
+
 **Video calls (iOS)**: as the paused SwiftUI app did it. libjami knows one camera,
 `camera` (BGRA, 720×1280 portrait, 30 fps), added by Rust once libjami runs
 (`copper-jami/shim/ios_video.cpp`); front or back is the app's choice (Flip), so libjami

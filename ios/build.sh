@@ -83,7 +83,8 @@ fetch() {
     [ "$have" = "$JAMI_DAEMON_REV" ] || { echo "daemon at $have, jami.env pins $JAMI_DAEMON_REV: remove $DAEMON" >&2; exit 1; }
     # Patches go on a clean tree each time, so changing one takes effect.
     git -C "$DAEMON" checkout -q -- .
-    for p in "$HERE"/patches/*.patch; do
+    # Its own patches, then libjami's for both phones (mobile/libjami-patches).
+    for p in "$HERE"/patches/*.patch "$REPO"/mobile/libjami-patches/*.patch; do
         [ -e "$p" ] || continue
         patch -s -p1 --forward --no-backup-if-mismatch -d "$DAEMON" < "$p"
     done
