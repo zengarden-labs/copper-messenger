@@ -67,7 +67,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 338359706;
+  int get rustContentHash => 89556912;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -211,6 +211,12 @@ abstract class RustLibApi extends BaseApi {
     required String account,
     required String conversation,
     required String path,
+  });
+
+  Future<void> crateApiCopperSetProfile({
+    required String account,
+    required String name,
+    required String photo,
   });
 
   Future<void> crateApiCopperStart({required AppPaths paths});
@@ -1139,6 +1145,42 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Future<void> crateApiCopperSetProfile({
+    required String account,
+    required String name,
+    required String photo,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(account, serializer);
+          sse_encode_String(name, serializer);
+          sse_encode_String(photo, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 27,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiCopperSetProfileConstMeta,
+        argValues: [account, name, photo],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiCopperSetProfileConstMeta => const TaskConstMeta(
+    debugName: "set_profile",
+    argNames: ["account", "name", "photo"],
+  );
+
+  @override
   Future<void> crateApiCopperStart({required AppPaths paths}) {
     return handler.executeNormal(
       NormalTask(
@@ -1148,7 +1190,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 27,
+            funcId: 28,
             port: port_,
           );
         },
@@ -1182,7 +1224,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 28,
+            funcId: 29,
             port: port_,
           );
         },
@@ -1218,7 +1260,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 29,
+            funcId: 30,
             port: port_,
           );
         },
@@ -1254,7 +1296,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 30,
+            funcId: 31,
             port: port_,
           );
         },
@@ -1288,7 +1330,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 31,
+            funcId: 32,
             port: port_,
           );
         },
@@ -1315,7 +1357,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 32,
+            funcId: 33,
             port: port_,
           );
         },
@@ -1374,8 +1416,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Account dco_decode_account(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 7)
-      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    if (arr.length != 8)
+      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
     return Account(
       id: dco_decode_String(arr[0]),
       uri: dco_decode_String(arr[1]),
@@ -1384,6 +1426,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       state: dco_decode_String(arr[4]),
       deviceId: dco_decode_String(arr[5]),
       devices: dco_decode_list_device(arr[6]),
+      photo: dco_decode_String(arr[7]),
     );
   }
 
@@ -1892,6 +1935,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_state = sse_decode_String(deserializer);
     var var_deviceId = sse_decode_String(deserializer);
     var var_devices = sse_decode_list_device(deserializer);
+    var var_photo = sse_decode_String(deserializer);
     return Account(
       id: var_id,
       uri: var_uri,
@@ -1900,6 +1944,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       state: var_state,
       deviceId: var_deviceId,
       devices: var_devices,
+      photo: var_photo,
     );
   }
 
@@ -2549,6 +2594,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.state, serializer);
     sse_encode_String(self.deviceId, serializer);
     sse_encode_list_device(self.devices, serializer);
+    sse_encode_String(self.photo, serializer);
   }
 
   @protected

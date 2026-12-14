@@ -554,6 +554,13 @@ class CopperModel extends ChangeNotifier {
   Future<void> refresh() async {
     accounts = await copper.accounts();
     final a = account;
+    if (a != null) {
+      if (a.photo.isNotEmpty) {
+        photos[a.uri] = a.photo;
+      } else {
+        photos.remove(a.uri);
+      }
+    }
     if (a != null && a.registeredName.isEmpty) _askName(a.id, a.uri);
     if (a != null && !_notifying) {
       _notifying = true;
@@ -848,6 +855,15 @@ class CopperModel extends ChangeNotifier {
       c.loadingOlder = false;
       return 0;
     });
+  }
+
+  /// Our name and picture as contacts see them ([photo]: a picture file, '-' to take it
+  /// away, '' to keep it).
+  Future<void> setProfile(String name, String photo) async {
+    final a = account;
+    if (a == null) return;
+    await copper.setProfile(account: a.id, name: name, photo: photo);
+    await refresh();
   }
 
   /// The cards of all channels, newest first; a story once, its newest version.

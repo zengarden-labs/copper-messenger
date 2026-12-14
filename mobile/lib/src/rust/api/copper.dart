@@ -22,6 +22,18 @@ Future<void> start({required AppPaths paths}) =>
 Future<List<Account>> accounts() =>
     RustLib.instance.api.crateApiCopperAccounts();
 
+/// Our profile, as contacts receive it: the name, and the picture (`photo`: a picture
+/// file, made a 256 px square PNG; `-` takes it away; empty keeps it).
+Future<void> setProfile({
+  required String account,
+  required String name,
+  required String photo,
+}) => RustLib.instance.api.crateApiCopperSetProfile(
+  account: account,
+  name: name,
+  photo: photo,
+);
+
 Future<BackupInfo> backupInfo({required List<int> data}) =>
     RustLib.instance.api.crateApiCopperBackupInfo(data: data);
 
@@ -301,6 +313,9 @@ class Account {
   /// The account's devices (getKnownRingDevices), this one included.
   final List<Device> devices;
 
+  /// The picture in our own profile (a file here), empty when there is none.
+  final String photo;
+
   const Account({
     required this.id,
     required this.uri,
@@ -309,6 +324,7 @@ class Account {
     required this.state,
     required this.deviceId,
     required this.devices,
+    required this.photo,
   });
 
   @override
@@ -319,7 +335,8 @@ class Account {
       registeredName.hashCode ^
       state.hashCode ^
       deviceId.hashCode ^
-      devices.hashCode;
+      devices.hashCode ^
+      photo.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -332,7 +349,8 @@ class Account {
           registeredName == other.registeredName &&
           state == other.state &&
           deviceId == other.deviceId &&
-          devices == other.devices;
+          devices == other.devices &&
+          photo == other.photo;
 }
 
 /// Where libjami keeps its files on the phone, and the name other devices see.

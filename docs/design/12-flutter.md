@@ -61,7 +61,8 @@ paints the shadow, the rim and the fill and clips its child to the inner shape. 
 a `CustomPaint` over every screen (`MaterialApp.builder`) with a rotating `SweepGradient`;
 Flutter cannot read the screen's corner radius, so it uses 44 on iOS and 28 on Android.
 Not yet: the rim in verdigris for unread chats or red while someone calls, the light
-theme, your own picture.
+theme. Your own picture: `accounts()` reads it from the account's `profile.vcf`,
+`set_profile` sends the name and a 256 px square PNG through `updateProfile` (2026-12-15).
 
 **Unread and ticks**: `conversations()` gives each chat libjami's count
 (`countInteractions` from our member entry's `lastDisplayed`, not counting our own, as

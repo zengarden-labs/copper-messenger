@@ -424,6 +424,8 @@ pub struct Account {
     pub device_id: String,
     /// The account's devices (getKnownRingDevices), this one included.
     pub devices: Vec<Device>,
+    /// The picture in our own profile (a file here), empty when there is none.
+    pub photo: String,
 }
 
 pub struct Device {
@@ -439,8 +441,16 @@ pub fn accounts() -> Result<Vec<Account>> {
             let d = copper_jami::account_details(&id)?;
             let v = copper_jami::volatile_details(&id).unwrap_or_default();
             let get = |m: &copper_jami::Details, k: &str| m.get(k).cloned().unwrap_or_default();
+            let uri = get(&d, "Account.username").trim_start_matches("ring:").to_owned();
+            let photo = FILES
+                .get()
+                .and_then(|f| std::fs::read_to_string(std::path::Path::new(f).join(&id).join("profile.vcf")).ok())
+                .and_then(|v| vcard_photo(&v))
+                .and_then(|b| keep_photo(&uri, &b))
+                .unwrap_or_default();
             Ok(Account {
-                uri: get(&d, "Account.username").trim_start_matches("ring:").to_owned(),
+                photo,
+                uri,
                 display_name: get(&d, "Account.displayName"),
                 registered_name: get(&v, "Account.registeredName"),
                 state: get(&v, "Account.registrationStatus"),
@@ -456,6 +466,31 @@ pub fn accounts() -> Result<Vec<Account>> {
             })
         })
         .collect()
+}
+
+/// Our profile, as contacts receive it: the name, and the picture (`photo`: a picture
+/// file, made a 256 px square PNG; `-` takes it away; empty keeps it).
+pub fn set_profile(account: String, name: String, photo: String) -> Result<()> {
+    match photo.as_str() {
+        "" => copper_jami::update_profile(&account, &name),
+        "-" => copper_jami::set_avatar(&account, &name, None),
+        src => {
+            use image::ImageDecoder;
+            let mut decoder = image::ImageReader::open(src)?.with_guessed_format()?.into_decoder()?;
+            let orientation = decoder.orientation()?;
+            let mut img = image::DynamicImage::from_decoder(decoder)?;
+            img.apply_orientation(orientation);
+            let img = img.resize_to_fill(256, 256, image::imageops::FilterType::Lanczos3);
+            let dir = std::path::Path::new(FILES.get().ok_or_else(|| anyhow!("not started"))?)
+                .parent()
+                .ok_or_else(|| anyhow!("no folder"))?
+                .join("avatars");
+            std::fs::create_dir_all(&dir)?;
+            let png = dir.join(format!("me-{account}.png"));
+            img.save_with_format(&png, image::ImageFormat::Png)?;
+            copper_jami::set_avatar(&account, &name, Some(&png.to_string_lossy()))
+        }
+    }
 }
 
 /// What a backup file (`<jami id>.copperbk`) says about itself, before its password.

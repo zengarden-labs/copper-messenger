@@ -2,10 +2,12 @@
 // theme (Copper's, your desktop's, or one of Omarchy's) and the shape (slanted or round).
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../model.dart';
 import '../theme/palette.dart';
 import '../theme/palettes.g.dart';
+import 'chats.dart' show Initial;
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key, required this.model});
@@ -20,6 +22,63 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _themes = false;
 
   CopperModel get model => widget.model;
+
+  /// The name and picture contacts see.
+  Future<void> _profile(String name, bool hasPhoto) async {
+    final l = model.look;
+    final text = TextEditingController(text: name);
+    var photo = '';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, set) => AlertDialog(
+          backgroundColor: l.bar,
+          title: const Text('Your profile'),
+          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            TextField(controller: text, autofocus: true, decoration: const InputDecoration(labelText: 'Name')),
+            const SizedBox(height: 12),
+            Text(
+                photo == '-'
+                    ? 'The picture goes.'
+                    : photo.isNotEmpty
+                        ? 'New picture chosen.'
+                        : hasPhoto
+                            ? 'Your picture stays.'
+                            : 'No picture.',
+                style: TextStyle(color: l.quiet)),
+            Wrap(spacing: 8, children: [
+              TextButton.icon(
+                icon: const Icon(Icons.photo_outlined),
+                label: const Text('Choose picture'),
+                onPressed: () async {
+                  final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 2048, maxHeight: 2048);
+                  if (x != null) set(() => photo = x.path);
+                },
+              ),
+              if (hasPhoto || photo.isNotEmpty)
+                TextButton.icon(
+                  icon: Icon(Icons.delete_outline, color: l.red),
+                  label: Text('Remove', style: TextStyle(color: l.red)),
+                  onPressed: () => set(() => photo = '-'),
+                ),
+            ]),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+            TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Save')),
+          ],
+        ),
+      ),
+    );
+    final newName = text.text.trim();
+    text.dispose();
+    if (ok != true) return;
+    try {
+      await model.setProfile(newName, photo);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Not saved: $e')));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -68,6 +127,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
           appBar: AppBar(title: const Text('Settings')),
           body: ListView(children: [
             if (a != null) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+                child: Row(children: [
+                  Initial(a.displayName.isEmpty ? model.name(a.uri) : a.displayName,
+                      model: model, size: 72, seedKey: a.uri),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Text(a.displayName.isEmpty ? 'No name yet' : a.displayName,
+                        style: TextStyle(color: l.bright, fontSize: 20, fontWeight: FontWeight.w700)),
+                  ),
+                  TextButton(onPressed: () => _profile(a.displayName, a.photo.isNotEmpty), child: const Text('Edit')),
+                ]),
+              ),
               head('Account'),
               pair('name', a.displayName.isEmpty ? 'none' : a.displayName),
               pair('username', model.username.isEmpty ? 'none' : model.username),
