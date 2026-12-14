@@ -1389,6 +1389,7 @@ impl Copper {
         self.refresh_identity();
         self.load_profiles();
         self.share_log = load_share_log(&self.model.account);
+        copper_jami::choose_encoding(false);
         if self.quick.video_quality != "auto" && !self.quick.video_quality.is_empty() {
             let q = self.quick.video_quality.clone();
             self.apply_video_quality(&q);
@@ -5459,6 +5460,7 @@ impl Copper {
         if let Err(e) = copper_jami::set_default_camera(device) {
             self.show_flash(format!("could not change the camera: {e}"), cx);
         }
+        copper_jami::choose_encoding(false);
         self.open_settings(cx);
     }
 
@@ -5482,6 +5484,7 @@ impl Copper {
         if let Err(e) = copper_jami::apply_camera_settings(&cam, &st) {
             self.show_flash(format!("could not change the camera: {e}"), cx);
         }
+        copper_jami::choose_encoding(false);
         self.open_settings(cx);
     }
 
@@ -7268,6 +7271,7 @@ impl Copper {
         if video {
             media.push(copper_jami::media(copper_jami::VIDEO, "video_0", &camera, camera.is_empty()));
         }
+        copper_jami::choose_encoding(false);
         match copper_jami::place_call(&self.model.account, &to, &media) {
             Ok(id) if !id.is_empty() => {
                 let mut call = Call::new(&id, &peer, Some(conv.id.clone()), CallState::Connecting, video);
@@ -7294,6 +7298,7 @@ impl Copper {
         if let Some(c) = self.model.calls.get_mut(&call.id) {
             c.muted_video = !video || camera.is_empty();
         }
+        copper_jami::choose_encoding(false);
         if let Err(e) = copper_jami::accept_call(&self.model.account, &call.id, &media) {
             self.show_flash(format!("could not answer: {e}"), cx);
         }

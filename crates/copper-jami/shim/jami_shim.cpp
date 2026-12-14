@@ -556,6 +556,10 @@ dispatch(const std::string& m, const Json::Value& a)
         return toJson(getDeviceList());
     if (m == "getDefaultDevice")
         return getDefaultDevice();
+    if (m == "getEncodingAccelerated")
+        return getEncodingAccelerated();
+    if (m == "setEncodingAccelerated")
+        return setEncodingAccelerated(flag(a, 0)), Json::Value();
     if (m == "openVideoInput")
         return openVideoInput(str(a, 0));
     if (m == "closeVideoInput")

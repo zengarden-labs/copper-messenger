@@ -734,9 +734,10 @@ and **Decline**; an accepted one becomes a chat.
   **Camera** turns yours off and on, and turns a voice call into a video call. Video calls
   start on the loudspeaker, and the screen stays on while the other side's video shows. A
   laptop's wide picture shows whole on an upright phone. Both phones send 1280×720 at 30
-  pictures a second with their own hardware encoder (2026-12-14). Known limit: a desktop
-  that encodes with its GPU (Jami's `encodingAccelerated`) sends a picture the phones do
-  not show yet.
+  pictures a second with their own hardware encoder (2026-12-14). On the desktop, Copper
+  encodes video with the GPU when the camera's size suits it (1280×720, 1920×1080: sizes
+  in steps of 8) and in software otherwise (960×540, a screen shared through the portal):
+  libjami's GPU path sent no video at all for other sizes (2026-12-14).
 - **Calls on the iPhone** (audio): the iPhone's own call screens (CallKit). A call rings
   like a phone call, full screen over the lock screen or a banner on an unlocked phone,
   with **Answer** and **Decline**; while talking, the green indicator, and **Mute** and

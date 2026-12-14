@@ -291,6 +291,7 @@ impl Desk {
             }
             None => media.push(copper_jami::media(copper_jami::VIDEO, "video_0", &portal.resource, false)),
         }
+        copper_jami::choose_encoding(true);
         if let Err(e) = copper_jami::request_media_change(account, call, &media) {
             s.note = Some(format!("could not share: {e}"));
         }
@@ -316,6 +317,7 @@ impl Desk {
                     v.insert("SOURCE".into(), camera.into());
                     v.insert("MUTED".into(), camera_muted.to_string());
                 }
+                copper_jami::choose_encoding(false);
                 let _ = copper_jami::request_media_change(account, call, &media);
                 if !input.is_empty() {
                     let _ = copper_jami::close_video_input(&input);

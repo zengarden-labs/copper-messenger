@@ -716,6 +716,46 @@ pub fn set_default_camera(device: &str) -> Result<()> {
     call("setDefaultDevice", json!([device])).map(drop)
 }
 
+/// libjami encodes video with the GPU (VA-API on Linux). Saved in `dring.yml`
+/// (`encodingAccelerated`), shared with the Jami app.
+pub fn encoding_accelerated() -> Result<bool> {
+    typed("getEncodingAccelerated", json!([]))
+}
+
+pub fn set_encoding_accelerated(on: bool) -> Result<()> {
+    call("setEncodingAccelerated", json!([on])).map(drop)
+}
+
+/// Whether libjami can GPU-encode pictures of `size` ("960x540"). Arch's libjami
+/// (20260917) sets the encoder to the size rounded down to a multiple of 8 but hands the
+/// GPU the camera's own pictures, which it refuses: a 960x540 camera sent no video at
+/// all (2026-12-14). Fixed upstream on 2026-11-16 (239f3eafb, 25fadf1a1); until a
+/// libjami with that ships, only sizes that are multiples of 8 go to the GPU.
+pub fn gpu_size(size: &str) -> bool {
+    let Some((w, h)) = size.split_once('x') else { return false };
+    match (w.trim().parse::<u32>(), h.trim().parse::<u32>()) {
+        (Ok(w), Ok(h)) => w > 0 && h > 0 && w % 8 == 0 && h % 8 == 0,
+        _ => false,
+    }
+}
+
+/// GPU encoding when the video sent is the default camera at a size the GPU takes
+/// ([`gpu_size`]), software (x264) otherwise: also for a screen shared through the
+/// desktop portal (`sharing`), whose size can be anything. Set before a call or a share
+/// starts, since libjami reads it when it makes the encoder. Returns the choice.
+pub fn choose_encoding(sharing: bool) -> bool {
+    let size = default_video_device()
+        .ok()
+        .filter(|d| !d.is_empty())
+        .and_then(|d| camera_settings(&d).ok())
+        .and_then(|s| s.get("size").cloned());
+    let on = !sharing && size.as_deref().is_some_and(gpu_size);
+    if encoding_accelerated().ok() != Some(on) {
+        let _ = set_encoding_accelerated(on);
+    }
+    on
+}
+
 /// The account's active codecs with their details (`CodecInfo.name`, `.type`,
 /// `.bitrate`, `.autoQualityEnabled`…), by codec id.
 pub fn codecs(account: &str) -> Result<Vec<(u32, Details)>> {
@@ -735,4 +775,20 @@ pub fn start_recorder(video_input: &str, path: &str) -> Result<String> {
 
 pub fn stop_recorder(path: &str) -> Result<()> {
     call("stopLocalRecorder", json!([path])).map(drop)
+}
+
+#[cfg(test)]
+mod gpu_tests {
+    use super::gpu_size;
+
+    #[test]
+    fn gpu_takes_sizes_in_steps_of_eight() {
+        assert!(gpu_size("1280x720"));
+        assert!(gpu_size("1920x1080"));
+        assert!(!gpu_size("960x540"));
+        assert!(!gpu_size("1366x768"));
+        assert!(!gpu_size("0x0"));
+        assert!(!gpu_size(""));
+        assert!(!gpu_size("axb"));
+    }
 }

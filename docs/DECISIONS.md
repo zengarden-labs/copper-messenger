@@ -104,6 +104,12 @@
 - D-31 One look on desktop and phone (discussion 2026-12-08-timeline, question 15): square
   corners on both, with a setting to try rounded ones (the phone follows the desktop's).
   (User, 2026-12-08.)
+- D-35 Desktop video is GPU-encoded (libjami's `encodingAccelerated`) when the camera's
+  size is a multiple of 8, in software otherwise and for a portal screen share; Copper sets
+  it before each call and share. Arch's libjami (20260917) sends nothing from the GPU for
+  other sizes; the check can go once a libjami with upstream's fix (2026-11-16) ships.
+  (Diego, 2026-12-14: "run hardware encoding if camera is supported and use software
+  encoding as fallback".)
 
 ## Decided
 
