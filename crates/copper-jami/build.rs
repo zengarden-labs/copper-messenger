@@ -76,6 +76,11 @@ fn static_jami(dir: &str, os: &str) {
         .filter_map(|n| Some(n.strip_prefix("lib")?.strip_suffix(".a")?.to_owned()))
         .collect();
     names.sort();
+    // A rebuilt libjami relinks the app: Cargo does not watch native libraries itself, and
+    // the phone kept the old libjami after android/build.sh libs (2026-12-14).
+    for n in &names {
+        println!("cargo:rerun-if-changed={lib}/lib{n}.a");
+    }
     // libjami-core first; LLD resolves archives in any order after that.
     names.retain(|n| n != "jami-core");
     println!("cargo:rustc-link-lib=static=jami-core");
