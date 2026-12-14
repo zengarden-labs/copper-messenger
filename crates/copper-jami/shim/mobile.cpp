@@ -15,6 +15,10 @@
 // android_video.cpp: the camera and decoded video, answered by the app's Video.kt.
 extern "C" void copper_android_video_handlers(
     std::map<std::string, std::shared_ptr<libjami::CallbackWrapperBase>> &h);
+#else
+// ios_video.cpp: the camera, run by the app's AppDelegate.swift.
+extern "C" void copper_ios_video_handlers(
+    std::map<std::string, std::shared_ptr<libjami::CallbackWrapperBase>> &h);
 #endif
 
 static std::string g_files, g_config, g_cache, g_device;
@@ -39,6 +43,8 @@ extern "C" void copper_mobile_paths(const char *files, const char *config, const
     }));
 #ifdef __ANDROID__
     copper_android_video_handlers(h);
+#else
+    copper_ios_video_handlers(h);
 #endif
     registerSignalHandlers(h);
 }

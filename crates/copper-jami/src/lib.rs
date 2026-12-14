@@ -90,6 +90,19 @@ pub fn set_app_paths(files: &str, config: &str, cache: &str, device: &str) -> Re
     Ok(())
 }
 
+/// iOS: the one camera libjami knows, `name`, fed by the app in portrait BGRA pictures of
+/// `width`×`height` (shim/ios_video.cpp); it becomes the default. After [`start`].
+#[cfg(target_os = "ios")]
+pub fn ios_add_camera(name: &str, width: i32, height: i32, rate: i32) -> Result<()> {
+    extern "C" {
+        fn copper_ios_add_camera(name: *const std::ffi::c_char, width: i32, height: i32, rate: i32);
+    }
+    let n = CString::new(name).map_err(|_| anyhow!("a camera's name holds a NUL byte"))?;
+    // SAFETY: a NUL-terminated string the shim copies before it returns.
+    unsafe { copper_ios_add_camera(n.as_ptr(), width, height, rate) };
+    Ok(())
+}
+
 /// Start the daemon in this process. Signals go to `sink`, on daemon threads. Call once.
 pub fn start(flags: u16, sink: impl Fn(Event) + Send + Sync + 'static) -> Result<()> {
     if SINK.set(Box::new(sink)).is_err() {

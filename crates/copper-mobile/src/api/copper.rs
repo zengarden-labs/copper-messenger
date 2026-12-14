@@ -289,13 +289,11 @@ pub fn events(sink: StreamSink<CopperEvent>) {
 }
 
 /// The phones: libjami's own audio for calls (AAudio on Android, its CoreAudio layer with
-/// VoiceProcessingIO on iOS, which also sets up the audio session). Android has video too:
-/// the app's camera feeds libjami (Video.kt, copper-jami's `android_video.cpp`); iOS's
-/// comes later.
-#[cfg(target_os = "android")]
+/// VoiceProcessingIO on iOS, which also sets up the audio session), and video: the app's
+/// camera feeds libjami (Android: Video.kt and copper-jami's `android_video.cpp`; iOS:
+/// AppDelegate.swift and `ios_video.cpp`).
+#[cfg(any(target_os = "android", target_os = "ios"))]
 const LOCAL_MEDIA: u16 = 0;
-#[cfg(target_os = "ios")]
-const LOCAL_MEDIA: u16 = copper_jami::flags::NO_LOCAL_VIDEO;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 const LOCAL_MEDIA: u16 = copper_jami::flags::NO_LOCAL_MEDIA;
 
@@ -335,6 +333,9 @@ pub fn start(paths: AppPaths) -> Result<()> {
     // overrides it (AppDelegate.swift).
     #[cfg(target_os = "ios")]
     let _ = copper_jami::set_audio_output_device(3);
+    // The iPhone's one camera for libjami, portrait (front or back is the app's choice).
+    #[cfg(target_os = "ios")]
+    copper_jami::ios_add_camera("camera", 720, 1280, 30)?;
     Ok(())
 }
 

@@ -94,7 +94,7 @@ ios_rust() {
     # -all_load (ios/build.sh drops them from libyrs.a for the same reason).
     local a="$OUT/ios/lib/libcopper_mobile.a" y="$OUT/ios/lib/libyrs.a" rt dup shim
     # (cc-rs names the shim's objects the same way: they stay.)
-    mapfile -t rt < <(llvm-ar t "$a" | grep -E '^[0-9a-f]{16}-' | grep -vE -- '-(jami_shim|mobile|audio)\.o$')
+    mapfile -t rt < <(llvm-ar t "$a" | grep -E '^[0-9a-f]{16}-' | grep -vE -- '-(jami_shim|mobile|audio|ios_video)\.o$')
     [ ${#rt[@]} -eq 0 ] || llvm-ar d "$a" "${rt[@]}"
     # libjami's libyrs.a (yffi) is a Rust static library too, with its own std: two
     # copies clash in one app. A copy next to ours (found first: the app's -L for this

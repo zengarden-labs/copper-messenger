@@ -173,8 +173,14 @@ class CopperModel extends ChangeNotifier {
     final a = account, c = call;
     if (a == null || c == null || !c.ringing) return;
     if (Platform.isIOS && !system) {
+      // CallKit answers; the camera as asked here.
+      _answerVideo = video;
       await calls.answer();
       return;
+    }
+    if (system) {
+      video = video || _answerVideo;
+      _answerVideo = false;
     }
     if (!await _microphone()) {
       await declineCall();
@@ -187,6 +193,9 @@ class CopperModel extends ChangeNotifier {
     notifyListeners();
     await copper.acceptCall(account: a.id, call: c.id, offered: c.video, video: video).catchError((_) {});
   }
+
+  /// The Video button on iOS, until CallKit answers.
+  bool _answerVideo = false;
 
   /// Our camera on or off; an audio call gains video.
   Future<void> toggleCamera() async {
@@ -207,6 +216,7 @@ class CopperModel extends ChangeNotifier {
   Future<void> switchCamera() async {
     final a = account, c = call, p = cameraPreview;
     if (a == null || c == null || p == null) return;
+    if (Platform.isIOS) return videos.flip();
     final other = (await videos.cameras()).where((x) => x.front != p.front).firstOrNull;
     if (other == null) return;
     await copper.switchCamera(account: a.id, call: c.id, device: other.id).catchError((_) {});
@@ -273,6 +283,7 @@ class CopperModel extends ChangeNotifier {
     if (c == null) return;
     c.state = 'ended';
     c.remote = null;
+    _answerVideo = false;
     call = null;
     calls.ended();
     videos.reset();

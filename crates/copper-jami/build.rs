@@ -3,6 +3,7 @@ fn main() {
     println!("cargo:rerun-if-changed=shim/mobile.cpp");
     println!("cargo:rerun-if-changed=shim/audio.cpp");
     println!("cargo:rerun-if-changed=shim/android_video.cpp");
+    println!("cargo:rerun-if-changed=shim/ios_video.cpp");
     println!("cargo:rerun-if-env-changed=COPPER_JAMI_STATIC");
     let os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
     let mobile = os == "android" || os == "ios";
@@ -57,6 +58,9 @@ fn static_jami(dir: &str, os: &str) {
         // libjami's archives were built against the NDK's libc++; linked statically, so
         // the app needs no libc++_shared.so of its own.
         b.cpp_link_stdlib("c++_static");
+    } else {
+        // The camera, run by the app (AppDelegate.swift).
+        b.file("shim/ios_video.cpp");
     }
     b.compile("copper_jami_shim");
     // On iOS the Rust library is a static archive the app's Swift package links together

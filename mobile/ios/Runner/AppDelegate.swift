@@ -5,11 +5,13 @@ import CallKit
 import Flutter
 import UIKit
 import UserNotifications
+import copper_native
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   let notify = Notify()
   let calls = Calls()
+  let video = Video()
 
   override func application(
     _ application: UIApplication,
@@ -17,6 +19,7 @@ import UserNotifications
   ) -> Bool {
     notify.calls = calls
     notify.launch()
+    video.launch()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
@@ -24,6 +27,9 @@ import UserNotifications
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     notify.attach(engineBridge.applicationRegistrar.messenger())
     calls.attach(engineBridge.applicationRegistrar.messenger())
+    if let r = engineBridge.pluginRegistry.registrar(forPlugin: "CopperVideo") {
+      video.attach(r.messenger(), r.textures())
+    }
   }
 }
 
@@ -511,5 +517,278 @@ final class Calls: NSObject, CXProviderDelegate {
       say(muted ? "mute" : "unmute", call)
     }
     action.fulfill()
+  }
+}
+
+/// Video in calls for lib/calls.dart, on the channel `copper/video` (Android's is
+/// Video.kt). libjami knows one camera, `camera`, in portrait BGRA pictures (Rust adds it
+/// when libjami starts); front or back is the app's choice. libjami starts and stops it
+/// (StartCapture, StopCapture, crates/copper-jami/shim/ios_video.cpp) and gets each
+/// picture; the same pictures are our own preview, a Flutter texture. The other side's
+/// video: the shim's sink, copied into a second texture on every screen refresh.
+///
+/// Dart to here: `init` (nothing to do: Rust adds the camera), `ask` (the camera
+/// permission), `flip` (the other camera), `sink` (`{id, width, height}`: returns the
+/// texture id), `unsink` (`{id}`), `reset`. Here to Dart: `preview` (`{texture, width,
+/// height, turns, mirror, front}` while the camera runs, nil once it stops).
+final class Video: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
+  static let width = 720, height = 1280
+
+  private var channel: FlutterMethodChannel?
+  private var textures: FlutterTextureRegistry?
+  private let session = AVCaptureSession()
+  private let output = AVCaptureVideoDataOutput()
+  private let queue = DispatchQueue(label: "copper.camera")
+  /// libjami's name for the camera it asked for; nil while stopped. On `queue`.
+  private var feeding: String?
+  private var front = true
+  private var preview: Picture?
+  private var previewId: Int64 = 0
+  private var sinks: [String: Sink] = [:]
+
+  /// The one the camera callback reaches (a C function pointer captures nothing).
+  static var shared: Video?
+
+  func launch() {
+    Video.shared = self
+    copper_ios_camera({ device, start, _ in
+      guard let device else { return }
+      Video.shared?.capture(String(cString: device), start)
+    }, nil)
+  }
+
+  func attach(_ messenger: FlutterBinaryMessenger, _ textures: FlutterTextureRegistry) {
+    self.textures = textures
+    let ch = FlutterMethodChannel(name: "copper/video", binaryMessenger: messenger)
+    ch.setMethodCallHandler { [weak self] c, result in
+      guard let self else { return result(nil) }
+      let a = c.arguments as? [String: Any] ?? [:]
+      switch c.method {
+      case "init":
+        result(nil)
+      case "ask":
+        AVCaptureDevice.requestAccess(for: .video) { ok in DispatchQueue.main.async { result(ok) } }
+      case "flip":
+        self.flip()
+        result(nil)
+      case "sink":
+        let w = (a["width"] as? NSNumber)?.intValue ?? 0, h = (a["height"] as? NSNumber)?.intValue ?? 0
+        result(self.sink(a["id"] as? String ?? "", w, h))
+      case "unsink":
+        self.unsink(a["id"] as? String ?? "")
+        result(nil)
+      case "reset":
+        for id in Array(self.sinks.keys) { self.unsink(id) }
+        result(nil)
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+    channel = ch
+  }
+
+  // ---- the camera ----------------------------------------------------------------
+
+  /// libjami asks (on its own threads).
+  func capture(_ device: String, _ start: Bool) {
+    queue.async {
+      if start { self.start(device) } else { self.stop() }
+    }
+  }
+
+  private func flip() {
+    queue.async {
+      self.front.toggle()
+      if self.session.isRunning { self.configure() }
+      DispatchQueue.main.async { self.sayPreview() }
+    }
+  }
+
+  private func start(_ device: String) {
+    feeding = device
+    if !session.isRunning {
+      configure()
+      session.startRunning()
+    }
+    DispatchQueue.main.async {
+      guard let textures = self.textures, self.preview == nil else { return }
+      let p = Picture()
+      self.preview = p
+      self.previewId = textures.register(p)
+      self.sayPreview()
+    }
+  }
+
+  private func stop() {
+    feeding = nil
+    if session.isRunning { session.stopRunning() }
+    DispatchQueue.main.async {
+      if self.preview != nil { self.textures?.unregisterTexture(self.previewId) }
+      self.preview = nil
+      self.channel?.invokeMethod("preview", arguments: nil)
+    }
+  }
+
+  /// Main thread.
+  private func sayPreview() {
+    guard preview != nil else { return }
+    // Portrait pictures; the front camera's shown as a mirror (the other side sees it
+    // as it is).
+    channel?.invokeMethod("preview", arguments: [
+      "texture": previewId, "width": Video.width, "height": Video.height,
+      "turns": 0, "mirror": front, "front": front,
+    ])
+  }
+
+  private func configure() {
+    session.beginConfiguration()
+    defer { session.commitConfiguration() }
+    session.sessionPreset = .hd1280x720
+    for i in session.inputs { session.removeInput(i) }
+    let position: AVCaptureDevice.Position = front ? .front : .back
+    guard let cam = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: position),
+      let input = try? AVCaptureDeviceInput(device: cam), session.canAddInput(input)
+    else { return }
+    session.addInput(input)
+    if session.outputs.isEmpty {
+      output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
+      output.alwaysDiscardsLateVideoFrames = true
+      output.setSampleBufferDelegate(self, queue: queue)
+      if session.canAddOutput(output) { session.addOutput(output) }
+    }
+    // Portrait pictures, as the phone is held, not mirrored.
+    if let c = output.connection(with: .video) {
+      if #available(iOS 17.0, *) {
+        if c.isVideoRotationAngleSupported(90) { c.videoRotationAngle = 90 }
+      } else if c.isVideoOrientationSupported {
+        c.videoOrientation = .portrait
+      }
+      if c.isVideoMirroringSupported {
+        c.automaticallyAdjustsVideoMirroring = false
+        c.isVideoMirrored = false
+      }
+    }
+  }
+
+  func captureOutput(_ output: AVCaptureOutput, didOutput sample: CMSampleBuffer, from connection: AVCaptureConnection) {
+    guard let device = feeding, let px = CMSampleBufferGetImageBuffer(sample) else { return }
+    CVPixelBufferLockBaseAddress(px, .readOnly)
+    if let base = CVPixelBufferGetBaseAddress(px) {
+      _ = copper_ios_camera_frame(
+        device, base.assumingMemoryBound(to: UInt8.self), CVPixelBufferGetBytesPerRow(px),
+        Int32(CVPixelBufferGetWidth(px)), Int32(CVPixelBufferGetHeight(px)))
+    }
+    CVPixelBufferUnlockBaseAddress(px, .readOnly)
+    if let p = preview {
+      p.set(px)
+      let id = previewId
+      DispatchQueue.main.async { self.textures?.textureFrameAvailable(id) }
+    }
+  }
+
+  // ---- the other side's video (main thread) --------------------------------------
+
+  private func call(_ method: String, _ args: [Any]) {
+    guard let req = try? JSONSerialization.data(withJSONObject: ["m": method, "a": args]),
+      let out = copper_jami_call(String(decoding: req, as: UTF8.self))
+    else { return }
+    copper_jami_free(out)
+  }
+
+  private func sink(_ id: String, _ width: Int, _ height: Int) -> Int64? {
+    guard let textures, width > 0, height > 0 else { return nil }
+    let s: Sink
+    if let old = sinks[id] {
+      s = old
+    } else {
+      s = Sink(id)
+      s.texture = textures.register(s.picture)
+      s.onFrame = { [weak textures] t in textures?.textureFrameAvailable(t) }
+      sinks[id] = s
+    }
+    // libjami scales into frames of this size (the shim's sink).
+    call("attachSink", [id, width, height])
+    s.start()
+    return s.texture
+  }
+
+  private func unsink(_ id: String) {
+    guard let s = sinks.removeValue(forKey: id) else { return }
+    s.stop()
+    call("detachSink", [id])
+    textures?.unregisterTexture(s.texture)
+  }
+}
+
+/// A texture showing the newest picture given.
+final class Picture: NSObject, FlutterTexture, @unchecked Sendable {
+  private let lock = NSLock()
+  private var latest: CVPixelBuffer?
+
+  func set(_ px: CVPixelBuffer) {
+    lock.lock()
+    latest = px
+    lock.unlock()
+  }
+
+  func copyPixelBuffer() -> Unmanaged<CVPixelBuffer>? {
+    lock.lock()
+    defer { lock.unlock() }
+    guard let px = latest else { return nil }
+    return Unmanaged.passRetained(px)
+  }
+}
+
+/// The other side's video: the shim's sink copied into a pixel buffer on every screen
+/// refresh that brings a new picture.
+final class Sink: NSObject {
+  let id: String
+  let picture = Picture()
+  var texture: Int64 = 0
+  var onFrame: ((Int64) -> Void)?
+  private var link: CADisplayLink?
+  private var serial: UInt64 = 0
+  private var buf = [UInt8](repeating: 0, count: 4 * 1280 * 720)
+
+  init(_ id: String) { self.id = id }
+
+  func start() {
+    guard link == nil else { return }
+    let l = CADisplayLink(target: self, selector: #selector(tick))
+    l.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
+    l.add(to: .main, forMode: .common)
+    link = l
+  }
+
+  func stop() {
+    link?.invalidate()
+    link = nil
+  }
+
+  @objc private func tick() {
+    var w: Int32 = 0, h: Int32 = 0
+    var r = buf.withUnsafeMutableBytes { copper_jami_sink_frame(id, &serial, $0.baseAddress, $0.count, &w, &h) }
+    if r == -1 {
+      buf = [UInt8](repeating: 0, count: Int(w) * Int(h) * 4)
+      r = buf.withUnsafeMutableBytes { copper_jami_sink_frame(id, &serial, $0.baseAddress, $0.count, &w, &h) }
+    }
+    guard r == 1, w > 0, h > 0 else { return }
+    var out: CVPixelBuffer?
+    let attrs = [kCVPixelBufferIOSurfacePropertiesKey as String: [String: Any]()] as CFDictionary
+    guard CVPixelBufferCreate(nil, Int(w), Int(h), kCVPixelFormatType_32BGRA, attrs, &out) == kCVReturnSuccess,
+      let px = out
+    else { return }
+    CVPixelBufferLockBaseAddress(px, [])
+    if let dst = CVPixelBufferGetBaseAddress(px) {
+      let stride = CVPixelBufferGetBytesPerRow(px), row = Int(w) * 4
+      buf.withUnsafeBytes { src in
+        for y in 0..<Int(h) {
+          memcpy(dst + stride * y, src.baseAddress! + row * y, row)
+        }
+      }
+    }
+    CVPixelBufferUnlockBaseAddress(px, [])
+    picture.set(px)
+    onFrame?(texture)
   }
 }

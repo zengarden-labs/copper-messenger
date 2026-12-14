@@ -1,7 +1,7 @@
 // Calls: libjami plays and records the call; the phone's side (Android's Calls.kt, iOS's
 // AppDelegate.swift, channel `copper/call`) rings, shows the call (over the lock screen on
-// Android) and routes the sound. Video on Android: Video.kt (channel `copper/video`) runs
-// the camera for libjami and draws the peer's video into a texture. One call at a time; a
+// Android) and routes the sound. Video: Android's Video.kt and iOS's AppDelegate.swift
+// (channel `copper/video`) run the camera for libjami and show the peer's video in a texture. One call at a time; a
 // second caller hears busy.
 import 'dart:async';
 import 'dart:io';
@@ -65,7 +65,7 @@ class Preview {
   final bool mirror, front;
 }
 
-/// Android's camera and video textures (Video.kt).
+/// The camera and video textures: Android's Video.kt, iOS's `Video` in AppDelegate.swift.
 class VideoBridge {
   VideoBridge(void Function(Preview?) onPreview) {
     if (!supported) return;
@@ -76,8 +76,7 @@ class VideoBridge {
 
   static const _ch = MethodChannel('copper/video');
 
-  /// Video calls: Android for now.
-  static bool get supported => Platform.isAndroid;
+  static bool get supported => Platform.isAndroid || Platform.isIOS;
 
   Future<T?> _ask<T>(String method, [Map<String, Object>? args]) async {
     if (!supported) return null;
@@ -85,8 +84,13 @@ class VideoBridge {
       return await _ch.invokeMethod<T>(method, args);
     } on PlatformException catch (_) {
       return null;
+    } on MissingPluginException catch (_) {
+      return null;
     }
   }
+
+  /// The other camera (iOS: libjami knows one camera, the app picks front or back).
+  Future<void> flip() => _ask<void>('flip');
 
   /// The cameras to libjami (once libjami runs).
   Future<void> init() => _ask<void>('init');

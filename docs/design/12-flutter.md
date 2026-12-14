@@ -121,8 +121,21 @@ becomes `CopperEvent::Video`, Dart asks for a texture (`sink`), and libjami scal
 frame straight into the producer's Surface (an `ANativeWindow`, RGBX; libjami turns the
 frames upright itself). A peer adding video is answered in Rust with our camera as it is;
 Flip asks a media change to the other camera's `camera://` source. A video call goes to
-the loudspeaker. Not yet: video on iOS, the camera while Copper is in the background
-(Android refuses it), group video.
+the loudspeaker. Not yet: the camera while Copper is in the background (Android refuses
+it), group video.
+
+**Video calls (iOS)**: as the paused SwiftUI app did it. libjami knows one camera,
+`camera` (BGRA, 720×1280 portrait, 30 fps), added by Rust once libjami runs
+(`copper-jami/shim/ios_video.cpp`); front or back is the app's choice (Flip), so libjami
+never switches. `StartCapture`/`StopCapture` reach `Video` in `AppDelegate.swift` through
+a C callback set at launch; each AVCapture picture (portrait, not mirrored) goes in with
+`getNewFrame`/`publishFrame` and is also our preview, a `FlutterTexture` (Dart mirrors the
+front camera). The peer's video: the shim's BGRA sink (`attachSink`), copied into a
+pixel buffer for a second texture on every screen refresh (CADisplayLink). Swift reaches
+these C functions through the copper_native plugin's header (the Linux build route does
+not use the Runner's bridging header); `ios-rust` keeps `ios_video.o` when it trims the
+archive. CallKit still shows an audio call; the Video button's choice waits for CallKit's
+answer.
 
 **Calls (iOS, audio)**: the same Dart, with `Calls` in `AppDelegate.swift` on the same
 channel. libjami's CoreAudio layer (`coreaudio/ios/corelayer.mm`, VoiceProcessingIO) plays
