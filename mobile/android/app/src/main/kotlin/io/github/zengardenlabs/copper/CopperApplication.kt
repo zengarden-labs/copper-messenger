@@ -14,9 +14,13 @@ import io.flutter.embedding.engine.dart.DartExecutor
 class CopperApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        // The Rust library (Dart opens it too): its JNI_OnLoad registers Video's natives
+        // and gives libjami the camera's callbacks, before libjami starts.
+        System.loadLibrary("copper_mobile")
         val engine = FlutterEngine(this)
         Notify.attach(this, engine)
         Calls.attach(this, engine)
+        Video.attach(this, engine)
         engine.dartExecutor.executeDartEntrypoint(DartExecutor.DartEntrypoint.createDefault())
         FlutterEngineCache.getInstance().put(ENGINE, engine)
     }

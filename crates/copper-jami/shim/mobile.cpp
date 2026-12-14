@@ -11,6 +11,12 @@
 #include <string>
 #include <vector>
 
+#ifdef __ANDROID__
+// android_video.cpp: the camera and decoded video, answered by the app's Video.kt.
+extern "C" void copper_android_video_handlers(
+    std::map<std::string, std::shared_ptr<libjami::CallbackWrapperBase>> &h);
+#endif
+
 static std::string g_files, g_config, g_cache, g_device;
 
 extern "C" void copper_mobile_paths(const char *files, const char *config, const char *cache,
@@ -31,5 +37,8 @@ extern "C" void copper_mobile_paths(const char *files, const char *config, const
     h.insert(exportable_callback<ConfigurationSignal::GetDeviceName>([](std::vector<std::string> *ret) {
         if (ret) ret->push_back(g_device);
     }));
+#ifdef __ANDROID__
+    copper_android_video_handlers(h);
+#endif
     registerSignalHandlers(h);
 }

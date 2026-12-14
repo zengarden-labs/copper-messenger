@@ -1,6 +1,8 @@
-// Calls (audio for now): libjami plays and records the call; the phone's side (Android's
-// Calls.kt, iOS's AppDelegate.swift, channel `copper/call`) rings, shows the call (over the
-// lock screen on Android) and routes the sound. One call at a time; a second caller hears busy.
+// Calls: libjami plays and records the call; the phone's side (Android's Calls.kt, iOS's
+// AppDelegate.swift, channel `copper/call`) rings, shows the call (over the lock screen on
+// Android) and routes the sound. Video on Android: Video.kt (channel `copper/video`) runs
+// the camera for libjami and draws the peer's video into a texture. One call at a time; a
+// second caller hears busy.
 import 'dart:async';
 import 'dart:io';
 
@@ -11,7 +13,8 @@ import 'model.dart';
 import 'screens/chats.dart' show Initial;
 
 class Call {
-  Call(this.id, this.peer, {required this.incoming, required this.state});
+  Call(this.id, this.peer, {required this.incoming, required this.state, this.video = false})
+      : camera = !incoming && video;
   final String id;
 
   /// The other side's Jami id.
@@ -23,11 +26,87 @@ class Call {
   bool muted = false;
   bool speaker = false;
 
+  /// Video: offered by the caller, or ours placed with the camera.
+  bool video;
+
+  /// Our camera is on.
+  bool camera;
+
+  /// The peer's video, while it comes.
+  Remote? remote;
+
   /// When talking started.
   DateTime? since;
 
   bool get ringing => incoming && state == 'INCOMING';
   bool get over => state == 'ended';
+}
+
+/// The peer's video: libjami's sink `id`, drawn into Flutter texture `texture`.
+class Remote {
+  Remote(this.id, this.texture, this.width, this.height);
+  final String id;
+  final int texture;
+  final int width, height;
+}
+
+/// Our own picture straight from the camera, while it runs. Its buffers are turned
+/// `turns` quarter turns from upright (and mirrored, the front camera) unless the texture
+/// does that itself (Video.kt says which).
+class Preview {
+  Preview(Map<Object?, Object?> m)
+      : texture = m['texture'] as int,
+        width = m['width'] as int,
+        height = m['height'] as int,
+        turns = m['turns'] as int,
+        mirror = m['mirror'] as bool,
+        front = m['front'] as bool;
+  final int texture, width, height, turns;
+  final bool mirror, front;
+}
+
+/// Android's camera and video textures (Video.kt).
+class VideoBridge {
+  VideoBridge(void Function(Preview?) onPreview) {
+    if (!supported) return;
+    _ch.setMethodCallHandler((c) async {
+      if (c.method == 'preview') onPreview(c.arguments == null ? null : Preview(c.arguments as Map<Object?, Object?>));
+    });
+  }
+
+  static const _ch = MethodChannel('copper/video');
+
+  /// Video calls: Android for now.
+  static bool get supported => Platform.isAndroid;
+
+  Future<T?> _ask<T>(String method, [Map<String, Object>? args]) async {
+    if (!supported) return null;
+    try {
+      return await _ch.invokeMethod<T>(method, args);
+    } on PlatformException catch (_) {
+      return null;
+    }
+  }
+
+  /// The cameras to libjami (once libjami runs).
+  Future<void> init() => _ask<void>('init');
+
+  /// May Copper use the camera (asks the first time)?
+  Future<bool> ask() async => await _ask<bool>('ask') ?? false;
+
+  /// The cameras, front first: `{id, front}`.
+  Future<List<({String id, bool front})>> cameras() async {
+    final l = await _ask<List<Object?>>('cameras') ?? const [];
+    return [
+      for (final c in l.cast<Map<Object?, Object?>>()) (id: c['id'] as String, front: c['front'] as bool),
+    ];
+  }
+
+  /// Draw sink `id` into a texture; its id, or null.
+  Future<int?> sink(String id, int width, int height) =>
+      _ask<int>('sink', {'id': id, 'width': width, 'height': height});
+  Future<void> unsink(String id) => _ask<void>('unsink', {'id': id});
+  Future<void> reset() => _ask<void>('reset');
 }
 
 /// libjami's states after which a call is gone.
@@ -71,8 +150,10 @@ class CallBridge {
   }
 }
 
-/// The call: who, its state or time, and the buttons (Answer and Decline while it rings;
-/// microphone, loudspeaker and hang up while it goes on). Closes itself when it ends.
+/// The call: who, its state or time, and the buttons (Answer and Decline while it rings,
+/// and Video when it offers video; microphone, camera, loudspeaker, hang up and the other
+/// camera while it goes on). The peer's video fills the screen and ours sits in the
+/// corner (a tap turns to the other camera). Closes itself when it ends.
 class CallScreen extends StatefulWidget {
   const CallScreen({super.key, required this.model});
   final CopperModel model;
@@ -139,84 +220,174 @@ class _CallScreenState extends State<CallScreen> {
       builder: (context, _) {
         final c = m.call ?? m.lastCall;
         final name = c == null ? '' : m.name(c.peer);
+        final remote = c == null || c.over ? null : c.remote;
+        final preview = c == null || c.over || !c.camera ? null : m.cameraPreview;
+        final status = Text(c == null ? '' : _status(c),
+            style: TextStyle(color: remote != null ? Colors.white70 : l.quiet, fontSize: 15));
         return PopScope(
           // Back leaves the call going (its notification brings it back).
           child: Scaffold(
-            backgroundColor: l.bar,
-            body: SafeArea(
-              // The whole width, and the buttons' room kept once the call is over, so
-              // "call ended" shows where the call was (no jump to the left or down).
-              child: SizedBox(
-                width: double.infinity,
-                child: Column(
-                  children: [
-                    const Spacer(flex: 2),
-                    Initial(name, model: m, size: 112, seedKey: c?.peer),
-                    const SizedBox(height: 24),
-                    Text(
-                      name,
-                      style: TextStyle(color: l.bright, fontSize: 24),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(c == null ? '' : _status(c), style: TextStyle(color: l.quiet, fontSize: 15)),
-                    const Spacer(flex: 3),
-                    if (c != null)
-                      Visibility(
-                        visible: !c.over,
-                        maintainSize: true,
-                        maintainAnimation: true,
-                        maintainState: true,
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 48),
-                          child: c.ringing
-                              ? Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                                  children: [
-                                    _Round(icon: Icons.call_end, label: 'Decline', color: l.red, onTap: m.declineCall),
-                                    _Round(icon: Icons.call, label: 'Answer', color: l.accent, onTap: m.answerCall),
-                                  ],
-                                )
-                              : Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                                  children: [
-                                    _Round(
-                                      icon: c.muted ? Icons.mic_off : Icons.mic,
-                                      label: c.muted ? 'Unmute' : 'Mute',
-                                      color: c.muted ? l.foreground : l.raised,
-                                      iconColor: c.muted ? l.bar : l.foreground,
-                                      onTap: m.toggleMute,
-                                    ),
-                                    _Round(icon: Icons.call_end, label: 'Hang up', color: l.red, onTap: m.hangUp),
-                                    _Round(
-                                      icon: Icons.volume_up,
-                                      label: 'Speaker',
-                                      color: c.speaker ? l.foreground : l.raised,
-                                      iconColor: c.speaker ? l.bar : l.foreground,
-                                      onTap: m.toggleSpeaker,
-                                    ),
-                                  ],
-                                ),
+            backgroundColor: remote != null ? Colors.black : l.bar,
+            body: Stack(children: [
+              if (remote != null) Positioned.fill(child: _RemoteView(remote)),
+              SafeArea(
+                // The whole width, and the buttons' room kept once the call is over, so
+                // "call ended" shows where the call was (no jump to the left or down).
+                child: SizedBox(
+                  width: double.infinity,
+                  child: Column(
+                    children: [
+                      if (remote != null)
+                        // The peer's video fills the screen: their name at the top.
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 16, 140, 0),
+                          child: Row(children: [
+                            Flexible(
+                              child: Text(name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(color: Colors.white, fontSize: 20, shadows: [
+                                    Shadow(blurRadius: 6, color: Colors.black54),
+                                  ])),
+                            ),
+                            const SizedBox(width: 10),
+                            status,
+                          ]),
+                        )
+                      else ...[
+                        const Spacer(flex: 2),
+                        Initial(name, model: m, size: 112, seedKey: c?.peer),
+                        const SizedBox(height: 24),
+                        Text(
+                          name,
+                          style: TextStyle(color: l.bright, fontSize: 24),
+                          textAlign: TextAlign.center,
                         ),
-                      ),
-                  ],
+                        const SizedBox(height: 8),
+                        status,
+                      ],
+                      const Spacer(flex: 3),
+                      if (c != null)
+                        Visibility(
+                          visible: !c.over,
+                          maintainSize: true,
+                          maintainAnimation: true,
+                          maintainState: true,
+                          child: Padding(
+                            padding: const EdgeInsets.only(bottom: 48),
+                            child: c.ringing ? _ringing(c) : _talking(c),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
-            ),
+              if (preview != null)
+                Positioned(
+                  top: MediaQuery.paddingOf(context).top + 12,
+                  right: 12,
+                  child: GestureDetector(onTap: m.switchCamera, child: _PreviewView(preview)),
+                ),
+            ]),
           ),
         );
       },
     );
   }
+
+  Widget _ringing(Call c) {
+    final m = widget.model, l = m.look;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      children: [
+        _Round(icon: Icons.call_end, label: 'Decline', color: l.red, onTap: m.declineCall),
+        _Round(icon: Icons.call, label: c.video ? 'Voice' : 'Answer', color: l.accent, onTap: m.answerCall),
+        if (c.video && VideoBridge.supported)
+          _Round(icon: Icons.videocam, label: 'Video', color: l.accent, onTap: () => m.answerCall(video: true)),
+      ],
+    );
+  }
+
+  Widget _talking(Call c) {
+    final m = widget.model, l = m.look;
+    final video = VideoBridge.supported;
+    final size = video ? 58.0 : 68.0;
+    Widget toggle(IconData icon, String label, bool on, VoidCallback onTap) => _Round(
+          icon: icon,
+          label: label,
+          size: size,
+          color: on ? l.foreground : l.raised,
+          iconColor: on ? l.bar : l.foreground,
+          onTap: onTap,
+        );
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      children: [
+        toggle(c.muted ? Icons.mic_off : Icons.mic, c.muted ? 'Unmute' : 'Mute', c.muted, m.toggleMute),
+        if (video)
+          toggle(c.camera ? Icons.videocam : Icons.videocam_off, 'Camera', c.camera, m.toggleCamera),
+        _Round(icon: Icons.call_end, label: 'Hang up', size: size, color: l.red, onTap: m.hangUp),
+        toggle(Icons.volume_up, 'Speaker', c.speaker, m.toggleSpeaker),
+        if (video && c.camera) toggle(Icons.cameraswitch, 'Flip', false, m.switchCamera),
+      ],
+    );
+  }
+}
+
+/// The peer's video, filling the screen.
+class _RemoteView extends StatelessWidget {
+  const _RemoteView(this.r);
+  final Remote r;
+
+  @override
+  Widget build(BuildContext context) {
+    return FittedBox(
+      fit: BoxFit.cover,
+      clipBehavior: Clip.hardEdge,
+      child: SizedBox(width: r.width.toDouble(), height: r.height.toDouble(), child: Texture(textureId: r.texture)),
+    );
+  }
+}
+
+/// Our own picture, small, upright and mirrored like a mirror (the front camera).
+class _PreviewView extends StatelessWidget {
+  const _PreviewView(this.p);
+  final Preview p;
+
+  @override
+  Widget build(BuildContext context) {
+    final sideways = p.turns.isOdd;
+    final w = (sideways ? p.height : p.width).toDouble(), h = (sideways ? p.width : p.height).toDouble();
+    const width = 110.0;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: SizedBox(
+        width: width,
+        height: width * h / w,
+        child: FittedBox(
+          fit: BoxFit.cover,
+          child: Transform.flip(
+            flipX: p.mirror,
+            child: RotatedBox(
+              quarterTurns: p.turns,
+              child: SizedBox(width: p.width.toDouble(), height: p.height.toDouble(), child: Texture(textureId: p.texture)),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _Round extends StatelessWidget {
-  const _Round({required this.icon, required this.label, required this.color, required this.onTap, this.iconColor});
+  const _Round(
+      {required this.icon, required this.label, required this.color, required this.onTap, this.iconColor, this.size = 68});
   final IconData icon;
   final String label;
   final Color color;
   final Color? iconColor;
   final VoidCallback onTap;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
@@ -229,7 +400,7 @@ class _Round extends StatelessWidget {
           child: InkWell(
             customBorder: const CircleBorder(),
             onTap: onTap,
-            child: SizedBox(width: 68, height: 68, child: Icon(icon, size: 30, color: iconColor ?? Colors.white)),
+            child: SizedBox(width: size, height: size, child: Icon(icon, size: size * 0.44, color: iconColor ?? Colors.white)),
           ),
         ),
         const SizedBox(height: 8),

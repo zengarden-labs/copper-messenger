@@ -9,7 +9,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'copper.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `audio`, `bare`, `decode`, `download_path`, `event`, `keep_photo`, `of`, `of`, `of`, `phone_details`, `phone_settings`, `saved_file`, `sound`, `vcard_name`, `vcard_photo`
+// These functions are ignored because they are not marked as `pub`: `answer_media_change`, `bare`, `call_media`, `camera_source`, `cameras`, `decode`, `download_path`, `event`, `is_video`, `keep_photo`, `of`, `of`, `of`, `phone_details`, `phone_settings`, `saved_file`, `sound`, `vcard_name`, `vcard_photo`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `eq`, `fmt`
 
 /// libjami's signals, from [`start`] on; replaces an earlier listener. Call before [`start`].
@@ -144,14 +144,53 @@ Future<String> download({
   fileId: fileId,
 );
 
-/// Call `to` (a Jami id, or `swarm:<conversation>` for a group). Returns the call id;
-/// its progress comes as [`CopperEvent::CallState`].
-Future<String> placeCall({required String account, required String to}) =>
-    RustLib.instance.api.crateApiCopperPlaceCall(account: account, to: to);
+/// Call `to` (a Jami id, or `swarm:<conversation>` for a group), with the camera when
+/// `video`. Returns the call id; its progress comes as [`CopperEvent::CallState`].
+Future<String> placeCall({
+  required String account,
+  required String to,
+  required bool video,
+}) => RustLib.instance.api.crateApiCopperPlaceCall(
+  account: account,
+  to: to,
+  video: video,
+);
 
-/// Answer with the microphone (an offered video stays off).
-Future<void> acceptCall({required String account, required String call}) =>
-    RustLib.instance.api.crateApiCopperAcceptCall(account: account, call: call);
+/// Answer with the microphone, and the camera when `video`. An offered video (`offered`)
+/// is taken either way: the peer's video shows, ours only when `video`.
+Future<void> acceptCall({
+  required String account,
+  required String call,
+  required bool offered,
+  required bool video,
+}) => RustLib.instance.api.crateApiCopperAcceptCall(
+  account: account,
+  call: call,
+  offered: offered,
+  video: video,
+);
+
+/// Our camera on or off in a call; an audio call gains a video stream.
+Future<void> camera({
+  required String account,
+  required String call,
+  required bool on_,
+}) => RustLib.instance.api.crateApiCopperCamera(
+  account: account,
+  call: call,
+  on_: on_,
+);
+
+/// Send camera `device` (Video.kt's id, "0", "1", …) in the call instead.
+Future<void> switchCamera({
+  required String account,
+  required String call,
+  required String device,
+}) => RustLib.instance.api.crateApiCopperSwitchCamera(
+  account: account,
+  call: call,
+  device: device,
+);
 
 Future<void> refuseCall({required String account, required String call}) =>
     RustLib.instance.api.crateApiCopperRefuseCall(account: account, call: call);
@@ -398,6 +437,18 @@ sealed class CopperEvent with _$CopperEvent {
     required String call,
     required String state,
   }) = CopperEvent_CallState;
+
+  /// Decoded video to show: sink `id` (the peer's video, or `camera://…`), its size
+  /// upright; again when the size changes. Android draws it into a texture (Video.kt).
+  const factory CopperEvent.video({
+    required String id,
+    required PlatformInt64 width,
+    required PlatformInt64 height,
+  }) = CopperEvent_Video;
+
+  /// Sink `id` stopped.
+  const factory CopperEvent.videoStopped({required String id}) =
+      CopperEvent_VideoStopped;
 }
 
 class Device {

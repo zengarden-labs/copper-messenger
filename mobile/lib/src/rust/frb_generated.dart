@@ -67,7 +67,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 146721054;
+  int get rustContentHash => -1276773860;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -87,6 +87,8 @@ abstract class RustLibApi extends BaseApi {
   Future<void> crateApiCopperAcceptCall({
     required String account,
     required String call,
+    required bool offered,
+    required bool video,
   });
 
   Future<List<Account>> crateApiCopperAccounts();
@@ -97,6 +99,12 @@ abstract class RustLibApi extends BaseApi {
   });
 
   Future<BackupInfo> crateApiCopperBackupInfo({required List<int> data});
+
+  Future<void> crateApiCopperCamera({
+    required String account,
+    required String call,
+    required bool on_,
+  });
 
   Future<List<Conversation>> crateApiCopperConversations({
     required String account,
@@ -149,6 +157,7 @@ abstract class RustLibApi extends BaseApi {
   Future<String> crateApiCopperPlaceCall({
     required String account,
     required String to,
+    required bool video,
   });
 
   Future<void> crateApiCopperRefuseCall({
@@ -177,6 +186,12 @@ abstract class RustLibApi extends BaseApi {
   });
 
   Future<void> crateApiCopperStart({required AppPaths paths});
+
+  Future<void> crateApiCopperSwitchCamera({
+    required String account,
+    required String call,
+    required String device,
+  });
 
   Future<void> crateApiCopperUprightPhoto({
     required String src,
@@ -238,6 +253,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Future<void> crateApiCopperAcceptCall({
     required String account,
     required String call,
+    required bool offered,
+    required bool video,
   }) {
     return handler.executeNormal(
       NormalTask(
@@ -245,6 +262,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(account, serializer);
           sse_encode_String(call, serializer);
+          sse_encode_bool(offered, serializer);
+          sse_encode_bool(video, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
@@ -257,7 +276,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: sse_decode_AnyhowException,
         ),
         constMeta: kCrateApiCopperAcceptCallConstMeta,
-        argValues: [account, call],
+        argValues: [account, call, offered, video],
         apiImpl: this,
       ),
     );
@@ -265,7 +284,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   TaskConstMeta get kCrateApiCopperAcceptCallConstMeta => const TaskConstMeta(
     debugName: "accept_call",
-    argNames: ["account", "call"],
+    argNames: ["account", "call", "offered", "video"],
   );
 
   @override
@@ -358,6 +377,42 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "backup_info", argNames: ["data"]);
 
   @override
+  Future<void> crateApiCopperCamera({
+    required String account,
+    required String call,
+    required bool on_,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(account, serializer);
+          sse_encode_String(call, serializer);
+          sse_encode_bool(on_, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 6,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiCopperCameraConstMeta,
+        argValues: [account, call, on_],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiCopperCameraConstMeta => const TaskConstMeta(
+    debugName: "camera",
+    argNames: ["account", "call", "on_"],
+  );
+
+  @override
   Future<List<Conversation>> crateApiCopperConversations({
     required String account,
   }) {
@@ -369,7 +424,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 6,
+            funcId: 7,
             port: port_,
           );
         },
@@ -401,7 +456,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 7,
+            funcId: 8,
             port: port_,
           );
         },
@@ -439,7 +494,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 8,
+            funcId: 9,
             port: port_,
           );
         },
@@ -471,7 +526,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 9,
+              funcId: 10,
               port: port_,
             );
           },
@@ -505,7 +560,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 10,
+            funcId: 11,
             port: port_,
           );
         },
@@ -539,7 +594,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 11,
+            funcId: 12,
             port: port_,
           );
         },
@@ -573,7 +628,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 12,
+            funcId: 13,
             port: port_,
           );
         },
@@ -607,7 +662,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 13,
+            funcId: 14,
             port: port_,
           );
         },
@@ -637,7 +692,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 14,
+            funcId: 15,
             port: port_,
           );
         },
@@ -671,7 +726,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 15,
+            funcId: 16,
             port: port_,
           );
         },
@@ -695,6 +750,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Future<String> crateApiCopperPlaceCall({
     required String account,
     required String to,
+    required bool video,
   }) {
     return handler.executeNormal(
       NormalTask(
@@ -702,10 +758,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(account, serializer);
           sse_encode_String(to, serializer);
+          sse_encode_bool(video, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 16,
+            funcId: 17,
             port: port_,
           );
         },
@@ -714,14 +771,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: sse_decode_AnyhowException,
         ),
         constMeta: kCrateApiCopperPlaceCallConstMeta,
-        argValues: [account, to],
+        argValues: [account, to, video],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiCopperPlaceCallConstMeta =>
-      const TaskConstMeta(debugName: "place_call", argNames: ["account", "to"]);
+  TaskConstMeta get kCrateApiCopperPlaceCallConstMeta => const TaskConstMeta(
+    debugName: "place_call",
+    argNames: ["account", "to", "video"],
+  );
 
   @override
   Future<void> crateApiCopperRefuseCall({
@@ -737,7 +796,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 17,
+            funcId: 18,
             port: port_,
           );
         },
@@ -767,7 +826,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 18,
+            funcId: 19,
             port: port_,
           );
         },
@@ -801,7 +860,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 19,
+            funcId: 20,
             port: port_,
           );
         },
@@ -837,7 +896,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 20,
+            funcId: 21,
             port: port_,
           );
         },
@@ -873,7 +932,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 21,
+            funcId: 22,
             port: port_,
           );
         },
@@ -903,7 +962,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 22,
+            funcId: 23,
             port: port_,
           );
         },
@@ -922,6 +981,42 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "start", argNames: ["paths"]);
 
   @override
+  Future<void> crateApiCopperSwitchCamera({
+    required String account,
+    required String call,
+    required String device,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(account, serializer);
+          sse_encode_String(call, serializer);
+          sse_encode_String(device, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 24,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiCopperSwitchCameraConstMeta,
+        argValues: [account, call, device],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiCopperSwitchCameraConstMeta => const TaskConstMeta(
+    debugName: "switch_camera",
+    argNames: ["account", "call", "device"],
+  );
+
+  @override
   Future<void> crateApiCopperUprightPhoto({
     required String src,
     required String dst,
@@ -937,7 +1032,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 23,
+            funcId: 25,
             port: port_,
           );
         },
@@ -971,7 +1066,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 24,
+            funcId: 26,
             port: port_,
           );
         },
@@ -998,7 +1093,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 25,
+            funcId: 27,
             port: port_,
           );
         },
@@ -1213,6 +1308,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           call: dco_decode_String(raw[2]),
           state: dco_decode_String(raw[3]),
         );
+      case 14:
+        return CopperEvent_Video(
+          id: dco_decode_String(raw[1]),
+          width: dco_decode_i_64(raw[2]),
+          height: dco_decode_i_64(raw[3]),
+        );
+      case 15:
+        return CopperEvent_VideoStopped(id: dco_decode_String(raw[1]));
       default:
         throw Exception("unreachable");
     }
@@ -1670,6 +1773,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           call: var_call,
           state: var_state,
         );
+      case 14:
+        var var_id = sse_decode_String(deserializer);
+        var var_width = sse_decode_i_64(deserializer);
+        var var_height = sse_decode_i_64(deserializer);
+        return CopperEvent_Video(
+          id: var_id,
+          width: var_width,
+          height: var_height,
+        );
+      case 15:
+        var var_id = sse_decode_String(deserializer);
+        return CopperEvent_VideoStopped(id: var_id);
       default:
         throw UnimplementedError('');
     }
@@ -2174,6 +2289,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_String(account, serializer);
         sse_encode_String(call, serializer);
         sse_encode_String(state, serializer);
+      case CopperEvent_Video(
+        id: final id,
+        width: final width,
+        height: final height,
+      ):
+        sse_encode_i_32(14, serializer);
+        sse_encode_String(id, serializer);
+        sse_encode_i_64(width, serializer);
+        sse_encode_i_64(height, serializer);
+      case CopperEvent_VideoStopped(id: final id):
+        sse_encode_i_32(15, serializer);
+        sse_encode_String(id, serializer);
     }
   }
 

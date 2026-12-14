@@ -84,11 +84,19 @@ class CopperModel extends ChangeNotifier {
       if (started) copper.wake().catchError((_) {});
     });
     calls = CallBridge(_callAction);
+    videos = VideoBridge((p) {
+      cameraPreview = p;
+      notifyListeners();
+    });
   }
 
   // ---- Calls ----------------------------------------------------------------
 
   late final CallBridge calls;
+  late final VideoBridge videos;
+
+  /// Our camera's picture while it runs (Android).
+  Preview? cameraPreview;
 
   /// The call going on or ringing (one at a time), and the last one (its screen says
   /// "call ended" for a moment).
@@ -132,16 +140,18 @@ class CopperModel extends ChangeNotifier {
     }
   }
 
-  /// Call a conversation: its one peer, or the group through its swarm.
-  Future<String?> placeCall(Chat c) async {
+  /// Call a conversation: its one peer, or the group through its swarm; with the camera
+  /// when [video].
+  Future<String?> placeCall(Chat c, {bool video = false}) async {
     final a = account;
     if (a == null || call != null || c.peers.isEmpty) return null;
     if (!await _microphone()) return 'Copper may not use the microphone: allow it in the phone\'s settings';
+    if (video && !await videos.ask()) return 'Copper may not use the camera: allow it in the phone\'s settings';
     voice.stop();
     final to = c.peers.length == 1 ? c.peers.first : 'swarm:${c.id}';
     try {
-      final id = await copper.placeCall(account: a.id, to: to);
-      call = Call(id, c.peers.first, incoming: false, state: 'CONNECTING');
+      final id = await copper.placeCall(account: a.id, to: to, video: video);
+      call = Call(id, c.peers.first, incoming: false, state: 'CONNECTING', video: video);
       calls.outgoing(id, title(c));
       Edge.call(true);
       // States that came before placeCall returned.
@@ -157,9 +167,9 @@ class CopperModel extends ChangeNotifier {
     }
   }
 
-  /// Answer the ringing call. On iOS the app's button asks CallKit, which answers
-  /// through the phone ([system], once the audio session is active).
-  Future<void> answerCall({bool system = false}) async {
+  /// Answer the ringing call, with the camera when [video]. On iOS the app's button asks
+  /// CallKit, which answers through the phone ([system], once the audio session is active).
+  Future<void> answerCall({bool system = false, bool video = false}) async {
     final a = account, c = call;
     if (a == null || c == null || !c.ringing) return;
     if (Platform.isIOS && !system) {
@@ -170,10 +180,55 @@ class CopperModel extends ChangeNotifier {
       await declineCall();
       return;
     }
+    if (video && !await videos.ask()) video = false;
     voice.stop();
     c.state = 'CONNECTING';
+    c.camera = video;
     notifyListeners();
-    await copper.acceptCall(account: a.id, call: c.id).catchError((_) {});
+    await copper.acceptCall(account: a.id, call: c.id, offered: c.video, video: video).catchError((_) {});
+  }
+
+  /// Our camera on or off; an audio call gains video.
+  Future<void> toggleCamera() async {
+    final a = account, c = call;
+    if (a == null || c == null || c.ringing) return;
+    final on = !c.camera;
+    if (on && !await videos.ask()) return;
+    c.camera = on;
+    if (on && !c.video) {
+      c.video = true;
+      if (!c.speaker) toggleSpeaker();
+    }
+    notifyListeners();
+    await copper.camera(account: a.id, call: c.id, on_: on).catchError((_) {});
+  }
+
+  /// The other camera (front or back).
+  Future<void> switchCamera() async {
+    final a = account, c = call, p = cameraPreview;
+    if (a == null || c == null || p == null) return;
+    final other = (await videos.cameras()).where((x) => x.front != p.front).firstOrNull;
+    if (other == null) return;
+    await copper.switchCamera(account: a.id, call: c.id, device: other.id).catchError((_) {});
+  }
+
+  /// libjami decodes video `id`: the peer's, into a texture.
+  Future<void> _video(String id, int width, int height) async {
+    final c = call;
+    if (c == null || id.startsWith('camera://')) return;
+    final texture = await videos.sink(id, width, height);
+    if (texture == null || call != c) return;
+    c.remote = Remote(id, texture, width, height);
+    c.video = true;
+    notifyListeners();
+  }
+
+  void _videoStopped(String id) {
+    final c = call;
+    if (c?.remote?.id != id) return;
+    c!.remote = null;
+    videos.unsink(id);
+    notifyListeners();
   }
 
   Future<void> declineCall() async {
@@ -217,13 +272,15 @@ class CopperModel extends ChangeNotifier {
     final c = call;
     if (c == null) return;
     c.state = 'ended';
+    c.remote = null;
     call = null;
     calls.ended();
+    videos.reset();
     Edge.call(false);
     notifyListeners();
   }
 
-  void _incomingCall(String id, String from) {
+  void _incomingCall(String id, String from, bool video) {
     final a = account;
     if (a == null) return;
     if (call != null) {
@@ -231,7 +288,7 @@ class CopperModel extends ChangeNotifier {
       copper.refuseCall(account: a.id, call: id).catchError((_) {});
       return;
     }
-    call = Call(id, from, incoming: true, state: 'INCOMING');
+    call = Call(id, from, incoming: true, state: 'INCOMING', video: video);
     lastCall = call;
     calls.incoming(id, name(from));
     Edge.call(true);
@@ -256,6 +313,11 @@ class CopperModel extends ChangeNotifier {
     if (state == 'CURRENT' && c.since == null) {
       c.since = DateTime.now();
       calls.active(c.id, name(c.peer));
+      // A video call on the loudspeaker (active() starts on the earpiece).
+      if (c.video) {
+        c.speaker = true;
+        calls.speaker(true);
+      }
     }
     // Answered here: INCOMING no longer.
     if (!(c.state == 'CONNECTING' && state == 'INCOMING')) c.state = state;
@@ -408,6 +470,8 @@ class CopperModel extends ChangeNotifier {
       return;
     }
     started = true;
+    // The cameras to libjami (Android; once per process, libjami outlives the screens).
+    videos.init();
     await refresh();
   }
 
@@ -611,8 +675,12 @@ class CopperModel extends ChangeNotifier {
       case copper.CopperEvent_Profile(:final uri, :final name, :final photo):
         if (name.isNotEmpty) names[uri] = name;
         if (photo.isNotEmpty) photos[uri] = photo;
-      case copper.CopperEvent_IncomingCall(:final call, :final from):
-        _incomingCall(call, from);
+      case copper.CopperEvent_IncomingCall(:final call, :final from, :final video):
+        _incomingCall(call, from, video);
+      case copper.CopperEvent_Video(:final id, :final width, :final height):
+        _video(id, width, height);
+      case copper.CopperEvent_VideoStopped(:final id):
+        _videoStopped(id);
       case copper.CopperEvent_CallState(:final call, :final state):
         _callState(call, state);
       case copper.CopperEvent_AccountMessage(:final from, :final payloads):

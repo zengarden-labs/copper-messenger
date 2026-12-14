@@ -96,15 +96,33 @@ changed (`connectivityChanged`) and it has about 25 s to fetch. Only a suspended
 its engine: one iOS ended is not woken into Dart.
 
 **Calls (Android, audio)**: libjami plays and records the call itself (AAudio, usage
-voice communication), so on Android it starts without `NO_LOCAL_AUDIO`; video stays off
-until the camera comes. `lib/calls.dart` holds the one call (a second caller is refused,
+voice communication), so on Android it starts without `NO_LOCAL_AUDIO` (and, for video,
+without `NO_LOCAL_VIDEO`). `lib/calls.dart` holds the one call (a second caller is refused,
 busy) and the call screen; `Calls.kt` (channel `copper/call`) rings with the phone's
 ringtone through an insistent notification on the "Incoming calls" channel (Android's
 silent and do-not-disturb modes apply), in Android's call style with Answer and Decline
 and a full-screen intent that shows the call over the lock screen; while talking it sets
 the communication mode, the earpiece with the proximity sensor or the loudspeaker, and an
-ongoing notification with Hang up. Not yet: Bluetooth headsets, video, Android's
+ongoing notification with Hang up. Not yet: Bluetooth headsets, Android's
 ConnectionService (D-29 question 3).
+
+**Video calls (Android)**: libjami leaves the camera to the app on Android. Its video
+signals (GetCameraInfo, SetParameters, StartCapture, StopCapture) are answered by
+`Video.kt` through JNI (`crates/copper-jami/shim/android_video.cpp`, adapted from Jami
+for Android's `videomanager.i`); the Rust library's `JNI_OnLoad` forwards there (a cdylib
+exports only Rust symbols), run when `CopperApplication` loads the library before Dart
+starts. `init` (after libjami starts) adds the cameras, front first and the default.
+Camera2 sends YUV_420_888 frames through an ImageReader to `captureFrame` (input
+`camera://<id>`, with the turn the peer needs, as Jami computes it); libjami encodes them
+in software (x264, VP8). Our own picture is the same camera session's second output, a
+Flutter `SurfaceProducer`: Dart turns and mirrors it unless the producer handles the
+camera's transform (`handlesCropAndRotation`). The peer's video: `DecodingStarted`
+becomes `CopperEvent::Video`, Dart asks for a texture (`sink`), and libjami scales each
+frame straight into the producer's Surface (an `ANativeWindow`, RGBX; libjami turns the
+frames upright itself). A peer adding video is answered in Rust with our camera as it is;
+Flip asks a media change to the other camera's `camera://` source. A video call goes to
+the loudspeaker. Not yet: video on iOS, the camera while Copper is in the background
+(Android refuses it), group video.
 
 **Calls (iOS, audio)**: the same Dart, with `Calls` in `AppDelegate.swift` on the same
 channel. libjami's CoreAudio layer (`coreaudio/ios/corelayer.mm`, VoiceProcessingIO) plays

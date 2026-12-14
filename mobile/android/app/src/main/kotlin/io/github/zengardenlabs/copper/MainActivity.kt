@@ -52,6 +52,7 @@ class MainActivity : FlutterActivity() {
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(code, permissions, results)
         if (code == Notify.ASK_NOTIFY) Notify.askBattery(this)
+        Video.answered(code, results)
     }
 
     companion object {

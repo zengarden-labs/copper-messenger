@@ -55,7 +55,7 @@ extension CopperEventPatterns on CopperEvent {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( CopperEvent_AccountsChanged value)?  accountsChanged,TResult Function( CopperEvent_Registration value)?  registration,TResult Function( CopperEvent_ConversationReady value)?  conversationReady,TResult Function( CopperEvent_ConversationRequest value)?  conversationRequest,TResult Function( CopperEvent_ConversationRemoved value)?  conversationRemoved,TResult Function( CopperEvent_Loaded value)?  loaded,TResult Function( CopperEvent_Message value)?  message,TResult Function( CopperEvent_Updated value)?  updated,TResult Function( CopperEvent_Transfer value)?  transfer,TResult Function( CopperEvent_NameFound value)?  nameFound,TResult Function( CopperEvent_Profile value)?  profile,TResult Function( CopperEvent_AccountMessage value)?  accountMessage,TResult Function( CopperEvent_IncomingCall value)?  incomingCall,TResult Function( CopperEvent_CallState value)?  callState,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( CopperEvent_AccountsChanged value)?  accountsChanged,TResult Function( CopperEvent_Registration value)?  registration,TResult Function( CopperEvent_ConversationReady value)?  conversationReady,TResult Function( CopperEvent_ConversationRequest value)?  conversationRequest,TResult Function( CopperEvent_ConversationRemoved value)?  conversationRemoved,TResult Function( CopperEvent_Loaded value)?  loaded,TResult Function( CopperEvent_Message value)?  message,TResult Function( CopperEvent_Updated value)?  updated,TResult Function( CopperEvent_Transfer value)?  transfer,TResult Function( CopperEvent_NameFound value)?  nameFound,TResult Function( CopperEvent_Profile value)?  profile,TResult Function( CopperEvent_AccountMessage value)?  accountMessage,TResult Function( CopperEvent_IncomingCall value)?  incomingCall,TResult Function( CopperEvent_CallState value)?  callState,TResult Function( CopperEvent_Video value)?  video,TResult Function( CopperEvent_VideoStopped value)?  videoStopped,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case CopperEvent_AccountsChanged() when accountsChanged != null:
@@ -72,7 +72,9 @@ return nameFound(_that);case CopperEvent_Profile() when profile != null:
 return profile(_that);case CopperEvent_AccountMessage() when accountMessage != null:
 return accountMessage(_that);case CopperEvent_IncomingCall() when incomingCall != null:
 return incomingCall(_that);case CopperEvent_CallState() when callState != null:
-return callState(_that);case _:
+return callState(_that);case CopperEvent_Video() when video != null:
+return video(_that);case CopperEvent_VideoStopped() when videoStopped != null:
+return videoStopped(_that);case _:
   return orElse();
 
 }
@@ -90,7 +92,7 @@ return callState(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( CopperEvent_AccountsChanged value)  accountsChanged,required TResult Function( CopperEvent_Registration value)  registration,required TResult Function( CopperEvent_ConversationReady value)  conversationReady,required TResult Function( CopperEvent_ConversationRequest value)  conversationRequest,required TResult Function( CopperEvent_ConversationRemoved value)  conversationRemoved,required TResult Function( CopperEvent_Loaded value)  loaded,required TResult Function( CopperEvent_Message value)  message,required TResult Function( CopperEvent_Updated value)  updated,required TResult Function( CopperEvent_Transfer value)  transfer,required TResult Function( CopperEvent_NameFound value)  nameFound,required TResult Function( CopperEvent_Profile value)  profile,required TResult Function( CopperEvent_AccountMessage value)  accountMessage,required TResult Function( CopperEvent_IncomingCall value)  incomingCall,required TResult Function( CopperEvent_CallState value)  callState,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( CopperEvent_AccountsChanged value)  accountsChanged,required TResult Function( CopperEvent_Registration value)  registration,required TResult Function( CopperEvent_ConversationReady value)  conversationReady,required TResult Function( CopperEvent_ConversationRequest value)  conversationRequest,required TResult Function( CopperEvent_ConversationRemoved value)  conversationRemoved,required TResult Function( CopperEvent_Loaded value)  loaded,required TResult Function( CopperEvent_Message value)  message,required TResult Function( CopperEvent_Updated value)  updated,required TResult Function( CopperEvent_Transfer value)  transfer,required TResult Function( CopperEvent_NameFound value)  nameFound,required TResult Function( CopperEvent_Profile value)  profile,required TResult Function( CopperEvent_AccountMessage value)  accountMessage,required TResult Function( CopperEvent_IncomingCall value)  incomingCall,required TResult Function( CopperEvent_CallState value)  callState,required TResult Function( CopperEvent_Video value)  video,required TResult Function( CopperEvent_VideoStopped value)  videoStopped,}){
 final _that = this;
 switch (_that) {
 case CopperEvent_AccountsChanged():
@@ -107,7 +109,9 @@ return nameFound(_that);case CopperEvent_Profile():
 return profile(_that);case CopperEvent_AccountMessage():
 return accountMessage(_that);case CopperEvent_IncomingCall():
 return incomingCall(_that);case CopperEvent_CallState():
-return callState(_that);}
+return callState(_that);case CopperEvent_Video():
+return video(_that);case CopperEvent_VideoStopped():
+return videoStopped(_that);}
 }
 /// A variant of `map` that fallback to returning `null`.
 ///
@@ -121,7 +125,7 @@ return callState(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( CopperEvent_AccountsChanged value)?  accountsChanged,TResult? Function( CopperEvent_Registration value)?  registration,TResult? Function( CopperEvent_ConversationReady value)?  conversationReady,TResult? Function( CopperEvent_ConversationRequest value)?  conversationRequest,TResult? Function( CopperEvent_ConversationRemoved value)?  conversationRemoved,TResult? Function( CopperEvent_Loaded value)?  loaded,TResult? Function( CopperEvent_Message value)?  message,TResult? Function( CopperEvent_Updated value)?  updated,TResult? Function( CopperEvent_Transfer value)?  transfer,TResult? Function( CopperEvent_NameFound value)?  nameFound,TResult? Function( CopperEvent_Profile value)?  profile,TResult? Function( CopperEvent_AccountMessage value)?  accountMessage,TResult? Function( CopperEvent_IncomingCall value)?  incomingCall,TResult? Function( CopperEvent_CallState value)?  callState,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( CopperEvent_AccountsChanged value)?  accountsChanged,TResult? Function( CopperEvent_Registration value)?  registration,TResult? Function( CopperEvent_ConversationReady value)?  conversationReady,TResult? Function( CopperEvent_ConversationRequest value)?  conversationRequest,TResult? Function( CopperEvent_ConversationRemoved value)?  conversationRemoved,TResult? Function( CopperEvent_Loaded value)?  loaded,TResult? Function( CopperEvent_Message value)?  message,TResult? Function( CopperEvent_Updated value)?  updated,TResult? Function( CopperEvent_Transfer value)?  transfer,TResult? Function( CopperEvent_NameFound value)?  nameFound,TResult? Function( CopperEvent_Profile value)?  profile,TResult? Function( CopperEvent_AccountMessage value)?  accountMessage,TResult? Function( CopperEvent_IncomingCall value)?  incomingCall,TResult? Function( CopperEvent_CallState value)?  callState,TResult? Function( CopperEvent_Video value)?  video,TResult? Function( CopperEvent_VideoStopped value)?  videoStopped,}){
 final _that = this;
 switch (_that) {
 case CopperEvent_AccountsChanged() when accountsChanged != null:
@@ -138,7 +142,9 @@ return nameFound(_that);case CopperEvent_Profile() when profile != null:
 return profile(_that);case CopperEvent_AccountMessage() when accountMessage != null:
 return accountMessage(_that);case CopperEvent_IncomingCall() when incomingCall != null:
 return incomingCall(_that);case CopperEvent_CallState() when callState != null:
-return callState(_that);case _:
+return callState(_that);case CopperEvent_Video() when video != null:
+return video(_that);case CopperEvent_VideoStopped() when videoStopped != null:
+return videoStopped(_that);case _:
   return null;
 
 }
@@ -155,7 +161,7 @@ return callState(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  accountsChanged,TResult Function( String account,  String state)?  registration,TResult Function( String account,  String conversation)?  conversationReady,TResult Function( String account,  String conversation,  String from)?  conversationRequest,TResult Function( String account,  String conversation)?  conversationRemoved,TResult Function( String account,  String conversation,  List<Message> messages)?  loaded,TResult Function( String account,  String conversation,  Message message)?  message,TResult Function( String account,  String conversation,  Message message)?  updated,TResult Function( String account,  String conversation,  String interaction,  String file,  TransferState state,  String path)?  transfer,TResult Function( String account,  String query,  int state,  String address,  String name)?  nameFound,TResult Function( String account,  String uri,  String name,  String photo)?  profile,TResult Function( String account,  String from,  Map<String, String> payloads)?  accountMessage,TResult Function( String account,  String call,  String from,  bool video)?  incomingCall,TResult Function( String account,  String call,  String state)?  callState,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  accountsChanged,TResult Function( String account,  String state)?  registration,TResult Function( String account,  String conversation)?  conversationReady,TResult Function( String account,  String conversation,  String from)?  conversationRequest,TResult Function( String account,  String conversation)?  conversationRemoved,TResult Function( String account,  String conversation,  List<Message> messages)?  loaded,TResult Function( String account,  String conversation,  Message message)?  message,TResult Function( String account,  String conversation,  Message message)?  updated,TResult Function( String account,  String conversation,  String interaction,  String file,  TransferState state,  String path)?  transfer,TResult Function( String account,  String query,  int state,  String address,  String name)?  nameFound,TResult Function( String account,  String uri,  String name,  String photo)?  profile,TResult Function( String account,  String from,  Map<String, String> payloads)?  accountMessage,TResult Function( String account,  String call,  String from,  bool video)?  incomingCall,TResult Function( String account,  String call,  String state)?  callState,TResult Function( String id,  PlatformInt64 width,  PlatformInt64 height)?  video,TResult Function( String id)?  videoStopped,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case CopperEvent_AccountsChanged() when accountsChanged != null:
 return accountsChanged();case CopperEvent_Registration() when registration != null:
@@ -171,7 +177,9 @@ return nameFound(_that.account,_that.query,_that.state,_that.address,_that.name)
 return profile(_that.account,_that.uri,_that.name,_that.photo);case CopperEvent_AccountMessage() when accountMessage != null:
 return accountMessage(_that.account,_that.from,_that.payloads);case CopperEvent_IncomingCall() when incomingCall != null:
 return incomingCall(_that.account,_that.call,_that.from,_that.video);case CopperEvent_CallState() when callState != null:
-return callState(_that.account,_that.call,_that.state);case _:
+return callState(_that.account,_that.call,_that.state);case CopperEvent_Video() when video != null:
+return video(_that.id,_that.width,_that.height);case CopperEvent_VideoStopped() when videoStopped != null:
+return videoStopped(_that.id);case _:
   return orElse();
 
 }
@@ -189,7 +197,7 @@ return callState(_that.account,_that.call,_that.state);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  accountsChanged,required TResult Function( String account,  String state)  registration,required TResult Function( String account,  String conversation)  conversationReady,required TResult Function( String account,  String conversation,  String from)  conversationRequest,required TResult Function( String account,  String conversation)  conversationRemoved,required TResult Function( String account,  String conversation,  List<Message> messages)  loaded,required TResult Function( String account,  String conversation,  Message message)  message,required TResult Function( String account,  String conversation,  Message message)  updated,required TResult Function( String account,  String conversation,  String interaction,  String file,  TransferState state,  String path)  transfer,required TResult Function( String account,  String query,  int state,  String address,  String name)  nameFound,required TResult Function( String account,  String uri,  String name,  String photo)  profile,required TResult Function( String account,  String from,  Map<String, String> payloads)  accountMessage,required TResult Function( String account,  String call,  String from,  bool video)  incomingCall,required TResult Function( String account,  String call,  String state)  callState,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  accountsChanged,required TResult Function( String account,  String state)  registration,required TResult Function( String account,  String conversation)  conversationReady,required TResult Function( String account,  String conversation,  String from)  conversationRequest,required TResult Function( String account,  String conversation)  conversationRemoved,required TResult Function( String account,  String conversation,  List<Message> messages)  loaded,required TResult Function( String account,  String conversation,  Message message)  message,required TResult Function( String account,  String conversation,  Message message)  updated,required TResult Function( String account,  String conversation,  String interaction,  String file,  TransferState state,  String path)  transfer,required TResult Function( String account,  String query,  int state,  String address,  String name)  nameFound,required TResult Function( String account,  String uri,  String name,  String photo)  profile,required TResult Function( String account,  String from,  Map<String, String> payloads)  accountMessage,required TResult Function( String account,  String call,  String from,  bool video)  incomingCall,required TResult Function( String account,  String call,  String state)  callState,required TResult Function( String id,  PlatformInt64 width,  PlatformInt64 height)  video,required TResult Function( String id)  videoStopped,}) {final _that = this;
 switch (_that) {
 case CopperEvent_AccountsChanged():
 return accountsChanged();case CopperEvent_Registration():
@@ -205,7 +213,9 @@ return nameFound(_that.account,_that.query,_that.state,_that.address,_that.name)
 return profile(_that.account,_that.uri,_that.name,_that.photo);case CopperEvent_AccountMessage():
 return accountMessage(_that.account,_that.from,_that.payloads);case CopperEvent_IncomingCall():
 return incomingCall(_that.account,_that.call,_that.from,_that.video);case CopperEvent_CallState():
-return callState(_that.account,_that.call,_that.state);}
+return callState(_that.account,_that.call,_that.state);case CopperEvent_Video():
+return video(_that.id,_that.width,_that.height);case CopperEvent_VideoStopped():
+return videoStopped(_that.id);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -219,7 +229,7 @@ return callState(_that.account,_that.call,_that.state);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  accountsChanged,TResult? Function( String account,  String state)?  registration,TResult? Function( String account,  String conversation)?  conversationReady,TResult? Function( String account,  String conversation,  String from)?  conversationRequest,TResult? Function( String account,  String conversation)?  conversationRemoved,TResult? Function( String account,  String conversation,  List<Message> messages)?  loaded,TResult? Function( String account,  String conversation,  Message message)?  message,TResult? Function( String account,  String conversation,  Message message)?  updated,TResult? Function( String account,  String conversation,  String interaction,  String file,  TransferState state,  String path)?  transfer,TResult? Function( String account,  String query,  int state,  String address,  String name)?  nameFound,TResult? Function( String account,  String uri,  String name,  String photo)?  profile,TResult? Function( String account,  String from,  Map<String, String> payloads)?  accountMessage,TResult? Function( String account,  String call,  String from,  bool video)?  incomingCall,TResult? Function( String account,  String call,  String state)?  callState,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  accountsChanged,TResult? Function( String account,  String state)?  registration,TResult? Function( String account,  String conversation)?  conversationReady,TResult? Function( String account,  String conversation,  String from)?  conversationRequest,TResult? Function( String account,  String conversation)?  conversationRemoved,TResult? Function( String account,  String conversation,  List<Message> messages)?  loaded,TResult? Function( String account,  String conversation,  Message message)?  message,TResult? Function( String account,  String conversation,  Message message)?  updated,TResult? Function( String account,  String conversation,  String interaction,  String file,  TransferState state,  String path)?  transfer,TResult? Function( String account,  String query,  int state,  String address,  String name)?  nameFound,TResult? Function( String account,  String uri,  String name,  String photo)?  profile,TResult? Function( String account,  String from,  Map<String, String> payloads)?  accountMessage,TResult? Function( String account,  String call,  String from,  bool video)?  incomingCall,TResult? Function( String account,  String call,  String state)?  callState,TResult? Function( String id,  PlatformInt64 width,  PlatformInt64 height)?  video,TResult? Function( String id)?  videoStopped,}) {final _that = this;
 switch (_that) {
 case CopperEvent_AccountsChanged() when accountsChanged != null:
 return accountsChanged();case CopperEvent_Registration() when registration != null:
@@ -235,7 +245,9 @@ return nameFound(_that.account,_that.query,_that.state,_that.address,_that.name)
 return profile(_that.account,_that.uri,_that.name,_that.photo);case CopperEvent_AccountMessage() when accountMessage != null:
 return accountMessage(_that.account,_that.from,_that.payloads);case CopperEvent_IncomingCall() when incomingCall != null:
 return incomingCall(_that.account,_that.call,_that.from,_that.video);case CopperEvent_CallState() when callState != null:
-return callState(_that.account,_that.call,_that.state);case _:
+return callState(_that.account,_that.call,_that.state);case CopperEvent_Video() when video != null:
+return video(_that.id,_that.width,_that.height);case CopperEvent_VideoStopped() when videoStopped != null:
+return videoStopped(_that.id);case _:
   return null;
 
 }
@@ -1198,6 +1210,142 @@ class _$CopperEvent_CallStateCopyWithImpl<$Res>
 account: null == account ? _self.account : account // ignore: cast_nullable_to_non_nullable
 as String,call: null == call ? _self.call : call // ignore: cast_nullable_to_non_nullable
 as String,state: null == state ? _self.state : state // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class CopperEvent_Video extends CopperEvent {
+  const CopperEvent_Video({required this.id, required this.width, required this.height}): super._();
+  
+
+ final  String id;
+ final  PlatformInt64 width;
+ final  PlatformInt64 height;
+
+/// Create a copy of CopperEvent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$CopperEvent_VideoCopyWith<CopperEvent_Video> get copyWith => _$CopperEvent_VideoCopyWithImpl<CopperEvent_Video>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CopperEvent_Video&&(identical(other.id, id) || other.id == id)&&(identical(other.width, width) || other.width == width)&&(identical(other.height, height) || other.height == height));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,id,width,height);
+
+@override
+String toString() {
+  return 'CopperEvent.video(id: $id, width: $width, height: $height)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $CopperEvent_VideoCopyWith<$Res> implements $CopperEventCopyWith<$Res> {
+  factory $CopperEvent_VideoCopyWith(CopperEvent_Video value, $Res Function(CopperEvent_Video) _then) = _$CopperEvent_VideoCopyWithImpl;
+@useResult
+$Res call({
+ String id, PlatformInt64 width, PlatformInt64 height
+});
+
+
+
+
+}
+/// @nodoc
+class _$CopperEvent_VideoCopyWithImpl<$Res>
+    implements $CopperEvent_VideoCopyWith<$Res> {
+  _$CopperEvent_VideoCopyWithImpl(this._self, this._then);
+
+  final CopperEvent_Video _self;
+  final $Res Function(CopperEvent_Video) _then;
+
+/// Create a copy of CopperEvent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? id = null,Object? width = null,Object? height = null,}) {
+  return _then(CopperEvent_Video(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,width: null == width ? _self.width : width // ignore: cast_nullable_to_non_nullable
+as PlatformInt64,height: null == height ? _self.height : height // ignore: cast_nullable_to_non_nullable
+as PlatformInt64,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class CopperEvent_VideoStopped extends CopperEvent {
+  const CopperEvent_VideoStopped({required this.id}): super._();
+  
+
+ final  String id;
+
+/// Create a copy of CopperEvent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$CopperEvent_VideoStoppedCopyWith<CopperEvent_VideoStopped> get copyWith => _$CopperEvent_VideoStoppedCopyWithImpl<CopperEvent_VideoStopped>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CopperEvent_VideoStopped&&(identical(other.id, id) || other.id == id));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,id);
+
+@override
+String toString() {
+  return 'CopperEvent.videoStopped(id: $id)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $CopperEvent_VideoStoppedCopyWith<$Res> implements $CopperEventCopyWith<$Res> {
+  factory $CopperEvent_VideoStoppedCopyWith(CopperEvent_VideoStopped value, $Res Function(CopperEvent_VideoStopped) _then) = _$CopperEvent_VideoStoppedCopyWithImpl;
+@useResult
+$Res call({
+ String id
+});
+
+
+
+
+}
+/// @nodoc
+class _$CopperEvent_VideoStoppedCopyWithImpl<$Res>
+    implements $CopperEvent_VideoStoppedCopyWith<$Res> {
+  _$CopperEvent_VideoStoppedCopyWithImpl(this._self, this._then);
+
+  final CopperEvent_VideoStopped _self;
+  final $Res Function(CopperEvent_VideoStopped) _then;
+
+/// Create a copy of CopperEvent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? id = null,}) {
+  return _then(CopperEvent_VideoStopped(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,
   ));
 }

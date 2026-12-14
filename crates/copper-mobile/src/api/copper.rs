@@ -112,6 +112,11 @@ pub enum CopperEvent {
     /// A call's state, libjami's words: INCOMING, CONNECTING, RINGING, CURRENT, HOLD,
     /// BUSY, FAILURE, HUNGUP, OVER, INACTIVE.
     CallState { account: String, call: String, state: String },
+    /// Decoded video to show: sink `id` (the peer's video, or `camera://…`), its size
+    /// upright; again when the size changes. Android draws it into a texture (Video.kt).
+    Video { id: String, width: i64, height: i64 },
+    /// Sink `id` stopped.
+    VideoStopped { id: String },
 }
 
 fn event(e: Event) -> Option<CopperEvent> {
@@ -157,6 +162,8 @@ fn event(e: Event) -> Option<CopperEvent> {
             CopperEvent::IncomingCall { account, call, from: bare(&from).into(), video }
         }
         Event::CallState { account, call, state, .. } => CopperEvent::CallState { account, call, state },
+        Event::DecodingStarted { id, width, height, .. } => CopperEvent::Video { id, width, height },
+        Event::DecodingStopped { id } => CopperEvent::VideoStopped { id },
         Event::ProfileReceived { account, from, vcard } => {
             let text = if !vcard.contains('\n') { std::fs::read_to_string(&vcard).unwrap_or_default() } else { vcard };
             let uri = bare(&from).to_owned();
@@ -282,9 +289,12 @@ pub fn events(sink: StreamSink<CopperEvent>) {
 }
 
 /// The phones: libjami's own audio for calls (AAudio on Android, its CoreAudio layer with
-/// VoiceProcessingIO on iOS, which also sets up the audio session); video comes with the
-/// camera later.
-#[cfg(any(target_os = "android", target_os = "ios"))]
+/// VoiceProcessingIO on iOS, which also sets up the audio session). Android has video too:
+/// the app's camera feeds libjami (Video.kt, copper-jami's `android_video.cpp`); iOS's
+/// comes later.
+#[cfg(target_os = "android")]
+const LOCAL_MEDIA: u16 = 0;
+#[cfg(target_os = "ios")]
 const LOCAL_MEDIA: u16 = copper_jami::flags::NO_LOCAL_VIDEO;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 const LOCAL_MEDIA: u16 = copper_jami::flags::NO_LOCAL_MEDIA;
@@ -302,6 +312,15 @@ pub fn start(paths: AppPaths) -> Result<()> {
     #[cfg(any(target_os = "android", target_os = "ios"))]
     copper_jami::set_app_paths(&paths.files, &paths.config, &paths.cache, &paths.device)?;
     copper_jami::start(LOCAL_MEDIA, |e| {
+        if let Event::MediaChangeRequested { account, call, media } = &e {
+            answer_media_change(account, call, media);
+            return;
+        }
+        if let Event::CallState { call, state, .. } = &e {
+            if matches!(state.as_str(), "HUNGUP" | "OVER" | "FAILURE" | "BUSY") {
+                cameras().remove(call);
+            }
+        }
         if let Some(e) = event(e) {
             if let Some(sink) = EVENTS.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
                 let _ = sink.add(e);
@@ -650,25 +669,101 @@ pub fn download(account: String, conversation: String, interaction: String, file
     Ok(p)
 }
 
-// ---- Calls (audio for now) -----------------------------------------------------
+// ---- Calls --------------------------------------------------------------------
 
-fn audio(muted: bool) -> Vec<copper_jami::Media> {
-    vec![copper_jami::media(copper_jami::AUDIO, "audio_0", "", muted)]
+/// The calls whose camera is on: a peer's request to add or change media is answered
+/// with the camera on or off as here.
+fn cameras() -> std::sync::MutexGuard<'static, std::collections::BTreeSet<String>> {
+    static CAMERAS: Mutex<std::collections::BTreeSet<String>> = Mutex::new(std::collections::BTreeSet::new());
+    CAMERAS.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// Call `to` (a Jami id, or `swarm:<conversation>` for a group). Returns the call id;
-/// its progress comes as [`CopperEvent::CallState`].
-pub fn place_call(account: String, to: String) -> Result<String> {
-    let id = copper_jami::place_call(&account, &to, &audio(false))?;
+/// The camera libjami uses (the front one, Video.kt sets it), as a media source.
+fn camera_source() -> String {
+    match copper_jami::default_video_device() {
+        Ok(d) if !d.is_empty() => format!("camera://{d}"),
+        _ => String::new(),
+    }
+}
+
+fn is_video(m: &copper_jami::Media) -> bool {
+    m.get("MEDIA_TYPE").map(String::as_str) == Some(copper_jami::VIDEO)
+}
+
+/// The microphone, and the camera when `video` (on unless `camera_off`).
+fn call_media(video: bool, camera_off: bool) -> Vec<copper_jami::Media> {
+    let mut media = vec![copper_jami::media(copper_jami::AUDIO, "audio_0", "", false)];
+    if video {
+        let source = camera_source();
+        media.push(copper_jami::media(copper_jami::VIDEO, "video_0", &source, camera_off || source.is_empty()));
+    }
+    media
+}
+
+/// The peer adds or changes media: take it, with our camera as it is.
+fn answer_media_change(account: &str, call: &str, media: &[copper_jami::Media]) {
+    let on = cameras().contains(call);
+    let source = camera_source();
+    let answer: Vec<_> = media
+        .iter()
+        .map(|m| {
+            let mut a = m.clone();
+            if is_video(m) {
+                a.insert("SOURCE".into(), source.clone());
+                a.insert("MUTED".into(), (!on || source.is_empty()).to_string());
+            }
+            a
+        })
+        .collect();
+    let _ = copper_jami::answer_media_change(account, call, &answer);
+}
+
+/// Call `to` (a Jami id, or `swarm:<conversation>` for a group), with the camera when
+/// `video`. Returns the call id; its progress comes as [`CopperEvent::CallState`].
+pub fn place_call(account: String, to: String, video: bool) -> Result<String> {
+    let id = copper_jami::place_call(&account, &to, &call_media(video, false))?;
     if id.is_empty() {
         bail!("the call could not start");
+    }
+    if video {
+        cameras().insert(id.clone());
     }
     Ok(id)
 }
 
-/// Answer with the microphone (an offered video stays off).
-pub fn accept_call(account: String, call: String) -> Result<()> {
-    copper_jami::accept_call(&account, &call, &audio(false)).map(drop)
+/// Answer with the microphone, and the camera when `video`. An offered video (`offered`)
+/// is taken either way: the peer's video shows, ours only when `video`.
+pub fn accept_call(account: String, call: String, offered: bool, video: bool) -> Result<()> {
+    if video {
+        cameras().insert(call.clone());
+    }
+    copper_jami::accept_call(&account, &call, &call_media(offered || video, !video)).map(drop)
+}
+
+/// Our camera on or off in a call; an audio call gains a video stream.
+pub fn camera(account: String, call: String, on: bool) -> Result<()> {
+    if on {
+        cameras().insert(call.clone());
+    } else {
+        cameras().remove(&call);
+    }
+    let media = copper_jami::current_media(&account, &call)?;
+    if on && !media.iter().any(is_video) {
+        let mut media = media;
+        media.push(copper_jami::media(copper_jami::VIDEO, "video_0", &camera_source(), false));
+        return copper_jami::request_media_change(&account, &call, &media).map(drop);
+    }
+    copper_jami::mute_local(&account, &call, copper_jami::VIDEO, !on).map(drop)
+}
+
+/// Send camera `device` (Video.kt's id, "0", "1", …) in the call instead.
+pub fn switch_camera(account: String, call: String, device: String) -> Result<()> {
+    let mut media = copper_jami::current_media(&account, &call)?;
+    let source = format!("camera://{device}");
+    for m in media.iter_mut().filter(|m| is_video(m)) {
+        m.insert("SOURCE".into(), source.clone());
+    }
+    copper_jami::request_media_change(&account, &call, &media).map(drop)
 }
 
 pub fn refuse_call(account: String, call: String) -> Result<()> {
@@ -768,6 +863,10 @@ mod tests {
         assert!(matches!(e, Some(CopperEvent::IncomingCall { video: true, .. })));
         let e = event(Event::CallState { account: "a".into(), call: "k".into(), state: "CURRENT".into(), code: 0 });
         assert!(matches!(e, Some(CopperEvent::CallState { call, state, .. }) if call == "k" && state == "CURRENT"));
+        let e = event(Event::DecodingStarted { id: "k|video_0".into(), width: 720, height: 1280, mixer: false });
+        assert!(matches!(e, Some(CopperEvent::Video { id, width: 720, height: 1280 }) if id == "k|video_0"));
+        let e = event(Event::DecodingStopped { id: "k|video_0".into() });
+        assert!(matches!(e, Some(CopperEvent::VideoStopped { id }) if id == "k|video_0"));
     }
 
     #[test]

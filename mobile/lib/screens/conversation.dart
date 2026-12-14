@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:share_plus/share_plus.dart';
 
-import '../calls.dart' show CallBridge;
+import '../calls.dart' show CallBridge, VideoBridge;
 import '../model.dart';
 import '../src/rust/api/copper.dart' as copper;
 import '../theme/palette.dart';
@@ -160,6 +160,17 @@ class _ConversationScreenState extends State<ConversationScreen> {
                     ? null
                     : () async {
                         final e = await model.placeCall(widget.chat);
+                        if (e != null) _say(e);
+                      },
+              ),
+            if (VideoBridge.supported && widget.chat.peers.isNotEmpty)
+              IconButton(
+                tooltip: 'Video call',
+                icon: const Icon(Icons.videocam),
+                onPressed: model.call != null
+                    ? null
+                    : () async {
+                        final e = await model.placeCall(widget.chat, video: true);
                         if (e != null) _say(e);
                       },
               ),

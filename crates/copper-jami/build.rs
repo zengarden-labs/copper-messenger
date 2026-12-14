@@ -2,6 +2,7 @@ fn main() {
     println!("cargo:rerun-if-changed=shim/jami_shim.cpp");
     println!("cargo:rerun-if-changed=shim/mobile.cpp");
     println!("cargo:rerun-if-changed=shim/audio.cpp");
+    println!("cargo:rerun-if-changed=shim/android_video.cpp");
     println!("cargo:rerun-if-env-changed=COPPER_JAMI_STATIC");
     let os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
     let mobile = os == "android" || os == "ios";
@@ -51,6 +52,8 @@ fn static_jami(dir: &str, os: &str) {
         .define("COPPER_JAMI_SHARED_SERVICES", None)
         .warnings(false);
     if os == "android" {
+        // The camera and decoded video through Video.kt (JNI).
+        b.file("shim/android_video.cpp");
         // libjami's archives were built against the NDK's libc++; linked statically, so
         // the app needs no libc++_shared.so of its own.
         b.cpp_link_stdlib("c++_static");

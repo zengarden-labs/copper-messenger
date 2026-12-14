@@ -727,7 +727,12 @@ and **Decline**; an accepted one becomes a chat.
   with your phone's ringtone and shows over the lock screen with **Answer** and
   **Decline**. While talking: **Mute**, **Hang up**, **Speaker** (the earpiece otherwise,
   the screen off against your ear); leaving the screen keeps the call, its notification
-  brings it back and hangs up. One call at a time. Video and Bluetooth headsets come later.
+  brings it back and hangs up. One call at a time. Bluetooth headsets come later.
+- **Video calls** (Android): the camera button in a conversation calls with video; a call
+  that offers video rings with **Voice** and **Video**. The other side's video fills the
+  screen, yours is small in the corner (tap it, or **Flip**, for the other camera);
+  **Camera** turns yours off and on, and turns a voice call into a video call. Video calls
+  start on the loudspeaker.
 - **Calls on the iPhone** (audio): the iPhone's own call screens (CallKit). A call rings
   like a phone call, full screen over the lock screen or a banner on an unlocked phone,
   with **Answer** and **Decline**; while talking, the green indicator, and **Mute** and
