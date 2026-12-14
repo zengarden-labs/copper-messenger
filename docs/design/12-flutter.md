@@ -82,8 +82,11 @@ left the phone without sync until a restart; set at start for older accounts): a
 lasted a day in standby (Wi-Fi, ~2.8 %/h). With the proxy, one night on LTE (roaming,
 Wi-Fi off; 2026-12-12/13, 10 h): ~1.7 %/h, no Wi-Fi wakeups, but Copper held the cellular
 radio active 6 h 25 min (next app ~20 min): ~17,600 packets, 1.7 MB, 1,183 wakeups,
-23 s of CPU, likely the proxy connection's keepalives. Still to measure: a night on Wi-Fi.
-Next, if that is not enough: fewer keepalives, or push through UnifiedPush.
+23 s of CPU, likely the proxy connection's keepalives. One night on Wi-Fi (2026-12-13/14,
+~10 h, screen off, deep idle): ~0.45 %/h (one percent every 1 h 55 min to 2 h 20 min,
+about 5 % over the night), Copper 6 s of CPU; the battery's daily steps, since Android
+reset the detailed stats when the phone was plugged in at 93 %. Good enough on Wi-Fi;
+on LTE, fewer keepalives or push through UnifiedPush if the 1.7 %/h matters.
 On iOS (no push without a paid developer account, user's choice 2026-12-10: "check now
 and then") `AppDelegate.swift` posts the same notifications locally, grouped by
 conversation, with Reply, while the app runs and in the half minute iOS gives after
