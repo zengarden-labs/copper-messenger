@@ -2,6 +2,7 @@ package io.github.zengardenlabs.copper
 
 import android.app.Activity
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
 
@@ -42,6 +43,13 @@ class MainActivity : FlutterActivity() {
         }
         overLock(this, Calls.showing)
         Notify.opened(intent)
+    }
+
+    // Turning the phone does not recreate the activity (configChanges): the camera's turn
+    // and our preview follow the screen here.
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        Video.screenTurned()
     }
 
     override fun onDestroy() {

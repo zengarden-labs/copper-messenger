@@ -105,17 +105,23 @@ object Video {
     @JvmStatic external fun setDefaultCamera(id: String)
 
     /** The screen turned (the phone held sideways): the frames' turn and our preview
-     *  follow it (they kept the turn the camera started with, 2026-12-14). */
+     *  follow it (they kept the turn the camera started with, 2026-12-14). Main thread:
+     *  MainActivity's configuration change, and the display listener for a turn the
+     *  activity does not see. */
+    fun screenTurned() {
+        val c = capture ?: return
+        if (c.stopped) return
+        val r = frameRotation(c.p)
+        if (r != c.p.rotation) c.p.rotation = r
+        Log.d(TAG, "screen ${displayDegrees()}°: frames turned $r°, preview handled ${c.preview?.handlesCropAndRotation()}")
+        sayPreview(c)
+    }
+
     private val screenWatch = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(id: Int) {}
         override fun onDisplayRemoved(id: Int) {}
         override fun onDisplayChanged(id: Int) {
-            if (id != Display.DEFAULT_DISPLAY) return
-            val c = capture ?: return
-            val r = frameRotation(c.p)
-            if (r == c.p.rotation) return
-            c.p.rotation = r
-            if (!c.stopped) sayPreview(c)
+            if (id == Display.DEFAULT_DISPLAY) screenTurned()
         }
     }
 
