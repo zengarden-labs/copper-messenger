@@ -1,0 +1,60 @@
+--- a/src/sip/sipcall.cpp
++++ b/src/sip/sipcall.cpp
+@@ -615,6 +615,33 @@ SIPCall::setBundleEnabled(bool enabled)
+     }
+ }
+ 
++// Copper: a peer that offers a single SDES crypto line is an older libjami (before
++// 2026-11-12), which answers any offer with its own first suite, AES_CM_128 tag 1,
++// but receives with the first offered suite it knows. Our re-invites to it must then
++// offer the legacy single line too, as the caller side already does after its
++// transport fallback: otherwise it decrypts our media with the AES_256 key while we
++// send with the AES_CM_128 one (no picture or sound once the phone answered a call
++// and then turned its camera on, 2026-12-14).
++static bool
++offersLegacySdes(const pjmedia_sdp_session* session)
++{
++    if (not session)
++        return false;
++    static const pj_str_t CRYPTO = pj_str((char*) "crypto");
++    for (unsigned i = 0; i < session->media_count; i++) {
++        const auto* media = session->media[i];
++        if (not media or media->desc.port == 0)
++            continue;
++        unsigned lines = 0;
++        for (unsigned j = 0; j < media->attr_count; j++)
++            if (pj_strcmp(&media->attr[j]->name, &CRYPTO) == 0)
++                lines++;
++        if (lines == 1)
++            return true;
++    }
++    return false;
++}
++
+ bool
+ SIPCall::remoteOfferSupportsRtcpMux(const pjmedia_sdp_session* session) const
+ {
+@@ -1640,6 +1667,7 @@ SIPCall::answer(const std::vector<libjami::MediaMap>& mediaList)
+ 
+     // Create the SDP answer
+     setRtcpMuxEnabled(account->isRtcpMuxEnabled() && remoteOfferSupportsRtcpMux());
++    legacySdesFallback_ = legacySdesFallback_ or offersLegacySdes(sdp_->getRemoteSdpSession());
+     setBundleEnabled(accountSupportsBundle(account) && remoteOfferSupportsBundle());
+     sdp_->processIncomingOffer(mediaAttrList);
+ 
+@@ -1934,6 +1962,7 @@ SIPCall::answerMediaChangeRequest(const std::vector<libjami::MediaMap>& mediaLis
+         return;
+ 
+     setRtcpMuxEnabled(account->isRtcpMuxEnabled() && remoteOfferSupportsRtcpMux());
++    legacySdesFallback_ = legacySdesFallback_ or offersLegacySdes(sdp_->getRemoteSdpSession());
+ 
+     if (not sdp_->processIncomingOffer(mediaAttrList)) {
+         JAMI_WARNING("[call:{}] Unable to process the new offer, ignoring", getCallId());
+@@ -4496,6 +4525,7 @@ SIPCall::onReceiveOfferIn200OK(const pjmedia_sdp_session* offer)
+     sdp_->setReceivedOffer(offer);
+ 
+     setRtcpMuxEnabled(acc->isRtcpMuxEnabled() && remoteOfferSupportsRtcpMux());
++    legacySdesFallback_ = legacySdesFallback_ or offersLegacySdes(offer);
+     setBundleEnabled(accountSupportsBundle(acc) && remoteOfferSupportsBundle());
+ 
+     // If we send an empty offer, video will be accepted only if locally
