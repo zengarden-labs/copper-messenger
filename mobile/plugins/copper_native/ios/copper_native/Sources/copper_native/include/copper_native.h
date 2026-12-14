@@ -10,7 +10,7 @@
 #include <stdint.h>
 typedef void (*copper_camera_cb)(const char *device, bool start, void *user);
 void copper_ios_camera(copper_camera_cb cb, void *user);
-int copper_ios_camera_frame(const char *device, const uint8_t *bgra, size_t stride, int width, int height);
+int copper_ios_camera_frame(const char *device, const uint8_t *bgra, size_t stride, int width, int height, int rotation);
 // One libjami method as JSON ({"m":…,"a":[…]}); the answer is freed with copper_jami_free.
 char *copper_jami_call(const char *request);
 void copper_jami_free(char *s);

@@ -9,6 +9,7 @@
 #include <videomanager_interface.h>
 
 extern "C" {
+#include <libavutil/display.h>
 #include <libavutil/frame.h>
 #include <libavutil/pixfmt.h>
 }
@@ -61,10 +62,13 @@ extern "C" void copper_ios_add_camera(const char *name, int width, int height, i
     libjami::setDecodingAccelerated(false);
 }
 
-// One BGRA picture of the camera (rows `stride` bytes apart); 0 when libjami took it.
+// One BGRA picture of the camera (rows `stride` bytes apart), upright for a phone held
+// upright, turned `rotation` degrees for whoever shows it (the phone held sideways); 0
+// when libjami took it. libjami passes the turn on to the other side.
 // `device` is StartCapture's name ("camera"); libjami keeps the input under its source,
 // "camera://camera" (the bare name found nothing: the iPhone sent no video, 2026-12-14).
-extern "C" int copper_ios_camera_frame(const char *device, const uint8_t *bgra, size_t stride, int width, int height) {
+extern "C" int copper_ios_camera_frame(const char *device, const uint8_t *bgra, size_t stride, int width, int height,
+                                       int rotation) {
     std::string input(device);
     if (input.rfind("camera://", 0) != 0) input = "camera://" + input;
     auto *frame = libjami::getNewFrame(input);
@@ -85,6 +89,10 @@ extern "C" int copper_ios_camera_frame(const char *device, const uint8_t *bgra, 
     f->height = height;
     f->data[0] = const_cast<uint8_t *>(bgra);
     f->linesize[0] = (int) stride;
+    if (rotation % 360 != 0) {
+        if (auto *side = av_frame_new_side_data(f, AV_FRAME_DATA_DISPLAYMATRIX, sizeof(int32_t) * 9))
+            av_display_rotation_set(reinterpret_cast<int32_t *>(side->data), rotation);
+    }
     libjami::publishFrame(input);
     return 0;
 }

@@ -542,6 +542,9 @@ final class Video: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unch
   /// libjami's name for the camera it asked for; nil while stopped. On `queue`.
   private var feeding: String?
   private var front = true
+  /// How far the screen is turned from upright, as Android counts it (90: turned to the
+  /// left, the top at the left). Set on the main thread, read on `queue`.
+  private var screen = 0
   private var preview: Picture?
   private var previewId: Int64 = 0
   private var sinks: [String: Sink] = [:]
@@ -551,6 +554,14 @@ final class Video: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unch
 
   func launch() {
     Video.shared = self
+    UIDevice.current.beginGeneratingDeviceOrientationNotifications()
+    NotificationCenter.default.addObserver(
+      forName: UIDevice.orientationDidChangeNotification, object: nil, queue: .main
+    ) { [weak self] _ in
+      // The screen turns a moment after the phone.
+      self?.readScreen()
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self?.readScreen() }
+    }
     copper_ios_camera({ device, start, _ in
       guard let device else { return }
       Video.shared?.capture(String(cString: device), start)
@@ -630,13 +641,34 @@ final class Video: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unch
   }
 
   /// Main thread.
+  /// The screen's turn now. Main thread.
+  private func readScreen() {
+    let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+    let degrees: Int
+    switch scene?.interfaceOrientation {
+    case .landscapeRight: degrees = 90  // the top at the left
+    case .portraitUpsideDown: degrees = 180
+    case .landscapeLeft: degrees = 270
+    default: degrees = 0
+    }
+    guard degrees != screen else { return }
+    screen = degrees
+    sayPreview()
+  }
+
+  /// The turn each picture is sent with, as Jami for Android computes it, for pictures
+  /// upright on a phone held upright (AVFoundation turns both cameras' pictures so): the
+  /// other side shows ours upright when the phone is held sideways.
+  private var sendTurn: Int { front ? (360 - screen) % 360 : screen }
+
   private func sayPreview() {
     guard preview != nil else { return }
-    // Portrait pictures; the front camera's shown as a mirror (the other side sees it
-    // as it is).
+    // Portrait pictures, turned on a sideways screen as Android turns its camera's; the
+    // front camera's shown as a mirror (the other side sees it as it is).
+    let turn = front ? screen : (360 - screen) % 360
     channel?.invokeMethod("preview", arguments: [
       "texture": previewId, "width": Video.width, "height": Video.height,
-      "turns": 0, "mirror": front, "front": front,
+      "turns": turn / 90, "mirror": front, "front": front,
     ])
   }
 
@@ -676,7 +708,7 @@ final class Video: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unch
     if let base = CVPixelBufferGetBaseAddress(px) {
       _ = copper_ios_camera_frame(
         device, base.assumingMemoryBound(to: UInt8.self), CVPixelBufferGetBytesPerRow(px),
-        Int32(CVPixelBufferGetWidth(px)), Int32(CVPixelBufferGetHeight(px)))
+        Int32(CVPixelBufferGetWidth(px)), Int32(CVPixelBufferGetHeight(px)), Int32(sendTurn))
     }
     CVPixelBufferUnlockBaseAddress(px, .readOnly)
     if let p = preview {

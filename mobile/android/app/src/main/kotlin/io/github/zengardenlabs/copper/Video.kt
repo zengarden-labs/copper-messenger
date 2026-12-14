@@ -62,7 +62,8 @@ object Video {
     /** What libjami asked of a camera. */
     private class Params(val id: String, val width: Int, val height: Int, val fps: Int,
                          val sensor: Int, val front: Boolean) {
-        var rotation = 0
+        /** The turn each frame carries (frameRotation); follows the screen. */
+        @Volatile var rotation = 0
         /** libjami's latest bitrate for it, kbit/s (0: not said yet). */
         @Volatile var bitrate = 0
     }
@@ -103,9 +104,25 @@ object Video {
     @JvmStatic external fun addCamera(id: String)
     @JvmStatic external fun setDefaultCamera(id: String)
 
+    /** The screen turned (the phone held sideways): the frames' turn and our preview
+     *  follow it (they kept the turn the camera started with, 2026-12-14). */
+    private val screenWatch = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(id: Int) {}
+        override fun onDisplayRemoved(id: Int) {}
+        override fun onDisplayChanged(id: Int) {
+            if (id != Display.DEFAULT_DISPLAY) return
+            val c = capture ?: return
+            val r = frameRotation(c.p)
+            if (r == c.p.rotation) return
+            c.p.rotation = r
+            if (!c.stopped) sayPreview(c)
+        }
+    }
+
     fun attach(context: Context, engine: FlutterEngine) {
         app = context.applicationContext
         textures = engine.renderer
+        app.getSystemService(DisplayManager::class.java).registerDisplayListener(screenWatch, main)
         channel = MethodChannel(engine.dartExecutor.binaryMessenger, "copper/video").apply {
             setMethodCallHandler { call, result ->
                 try {
