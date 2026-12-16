@@ -689,7 +689,8 @@ and **Decline**; an accepted one becomes a chat.
 - **Forward** (long press on a message): tick one or more chats; a text is sent again,
   a file once it is on the phone (2026-12-15).
 - **Your profile**: Settings starts with your picture and name; **Edit** changes the name
-  and picks a picture from the library (made a square) or removes it. Contacts get it, as
+  and picks a picture from the library, then **Move and zoom** frames it (drag, pinch; the
+  circle shows what contacts see; Use) or removes it. Contacts get it, as
   from the desktop (2026-12-15).
 - **Search** (the magnifier beside Chats' title): chats by name, a member's name or the
   start of a Jami ID. @copper's live chat stays on top of Chats, as on the desktop

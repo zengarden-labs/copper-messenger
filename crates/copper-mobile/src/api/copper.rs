@@ -469,8 +469,9 @@ pub fn accounts() -> Result<Vec<Account>> {
 }
 
 /// Our profile, as contacts receive it: the name, and the picture (`photo`: a picture
-/// file, made a 256 px square PNG; `-` takes it away; empty keeps it).
-pub fn set_profile(account: String, name: String, photo: String) -> Result<()> {
+/// file, made a 256 px square PNG; `-` takes it away; empty keeps it). `crop`: the square
+/// chosen, `[x, y, side]` in the upright picture's pixels; empty takes the centre.
+pub fn set_profile(account: String, name: String, photo: String, crop: Vec<u32>) -> Result<()> {
     match photo.as_str() {
         "" => copper_jami::update_profile(&account, &name),
         "-" => copper_jami::set_avatar(&account, &name, None),
@@ -480,7 +481,15 @@ pub fn set_profile(account: String, name: String, photo: String) -> Result<()> {
             let orientation = decoder.orientation()?;
             let mut img = image::DynamicImage::from_decoder(decoder)?;
             img.apply_orientation(orientation);
-            let img = img.resize_to_fill(256, 256, image::imageops::FilterType::Lanczos3);
+            let img = match crop[..] {
+                [x, y, side] if side > 0 => {
+                    let (w, h) = (img.width(), img.height());
+                    let side = side.min(w).min(h);
+                    let (x, y) = (x.min(w - side), y.min(h - side));
+                    img.crop_imm(x, y, side, side).resize_exact(256, 256, image::imageops::FilterType::Lanczos3)
+                }
+                _ => img.resize_to_fill(256, 256, image::imageops::FilterType::Lanczos3),
+            };
             let dir = std::path::Path::new(FILES.get().ok_or_else(|| anyhow!("not started"))?)
                 .parent()
                 .ok_or_else(|| anyhow!("no folder"))?

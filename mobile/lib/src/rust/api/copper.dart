@@ -23,15 +23,18 @@ Future<List<Account>> accounts() =>
     RustLib.instance.api.crateApiCopperAccounts();
 
 /// Our profile, as contacts receive it: the name, and the picture (`photo`: a picture
-/// file, made a 256 px square PNG; `-` takes it away; empty keeps it).
+/// file, made a 256 px square PNG; `-` takes it away; empty keeps it). `crop`: the square
+/// chosen, `[x, y, side]` in the upright picture's pixels; empty takes the centre.
 Future<void> setProfile({
   required String account,
   required String name,
   required String photo,
+  required List<int> crop,
 }) => RustLib.instance.api.crateApiCopperSetProfile(
   account: account,
   name: name,
   photo: photo,
+  crop: crop,
 );
 
 Future<BackupInfo> backupInfo({required List<int> data}) =>

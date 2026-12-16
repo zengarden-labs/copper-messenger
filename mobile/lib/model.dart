@@ -916,11 +916,20 @@ class CopperModel extends ChangeNotifier {
 
   /// Our name and picture as contacts see them ([photo]: a picture file, '-' to take it
   /// away, '' to keep it).
-  Future<void> setProfile(String name, String photo) async {
+  Future<void> setProfile(String name, String photo, {List<int> crop = const []}) async {
     final a = account;
     if (a == null) return;
-    await copper.setProfile(account: a.id, name: name, photo: photo);
+    await copper.setProfile(account: a.id, name: name, photo: photo, crop: crop);
     await refresh();
+  }
+
+  /// A picture turned upright and at most 2048 px, in the app's folder, for the crop screen.
+  Future<String> upright(String src) async {
+    final dir = Directory('${(_support ?? Directory.systemTemp).path}/crop');
+    await dir.create(recursive: true);
+    final dst = '${dir.path}/${DateTime.now().microsecondsSinceEpoch}.jpg';
+    await copper.uprightPhoto(src: src, dst: dst, maxSide: 2048);
+    return dst;
   }
 
   /// The cards of all channels, newest first; a story once, its newest version.

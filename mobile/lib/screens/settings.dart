@@ -8,6 +8,7 @@ import '../model.dart';
 import '../theme/palette.dart';
 import '../theme/palettes.g.dart';
 import 'chats.dart' show Initial;
+import 'crop.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key, required this.model});
@@ -28,6 +29,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final l = model.look;
     final text = TextEditingController(text: name);
     var photo = '';
+    List<int> crop = const [];
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
@@ -52,7 +54,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 label: const Text('Choose picture'),
                 onPressed: () async {
                   final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 2048, maxHeight: 2048);
-                  if (x != null) set(() => photo = x.path);
+                  if (x == null || !context.mounted) return;
+                  final up = await model.upright(x.path);
+                  if (!context.mounted) return;
+                  final square = await Navigator.of(context).push<List<int>>(
+                      MaterialPageRoute(builder: (_) => CropScreen(path: up, look: model.look)));
+                  if (square != null) {
+                    set(() {
+                      photo = up;
+                      crop = square;
+                    });
+                  }
                 },
               ),
               if (hasPhoto || photo.isNotEmpty)
@@ -74,7 +86,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     text.dispose();
     if (ok != true) return;
     try {
-      await model.setProfile(newName, photo);
+      await model.setProfile(newName, photo, crop: crop);
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Not saved: $e')));
     }
