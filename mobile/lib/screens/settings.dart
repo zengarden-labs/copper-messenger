@@ -9,6 +9,7 @@ import '../theme/palette.dart';
 import '../theme/palettes.g.dart';
 import 'chats.dart' show Initial;
 import 'crop.dart';
+import 'restore.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key, required this.model});
@@ -151,6 +152,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   TextButton(onPressed: () => _profile(a.displayName, a.photo.isNotEmpty), child: const Text('Edit')),
                 ]),
+              ),
+              head('Accounts'),
+              for (final x in model.accounts)
+                ListTile(
+                  leading: Initial(x.displayName.isEmpty ? x.uri : x.displayName, model: model, size: 36, seedKey: x.uri),
+                  title: Text(x.displayName.isNotEmpty
+                      ? x.displayName
+                      : x.registeredName.isNotEmpty
+                          ? x.registeredName
+                          : short(x.uri)),
+                  subtitle: Text(x.registeredName.isNotEmpty ? x.registeredName : short(x.uri),
+                      style: TextStyle(color: l.quiet, fontSize: 12)),
+                  trailing: x.id == a.id ? Icon(Icons.check, color: l.accent) : null,
+                  onTap: x.id == a.id
+                      ? null
+                      : () async {
+                          await model.useAccount(x.id);
+                          if (context.mounted) Navigator.of(context).popUntil((r) => r.isFirst);
+                        },
+                ),
+              ListTile(
+                leading: Icon(Icons.person_add_alt, color: l.accent),
+                title: const Text('Add account'),
+                subtitle: Text('From your backup on GitHub', style: TextStyle(color: l.quiet, fontSize: 12)),
+                onTap: () => Navigator.of(context)
+                    .push(MaterialPageRoute<void>(builder: (_) => RestoreScreen(model: model, adding: true))),
               ),
               head('Account'),
               pair('name', a.displayName.isEmpty ? 'none' : a.displayName),

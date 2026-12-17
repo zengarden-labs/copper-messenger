@@ -10,8 +10,11 @@ import '../model.dart';
 import '../src/rust/api/copper.dart' as copper;
 
 class RestoreScreen extends StatefulWidget {
-  const RestoreScreen({super.key, required this.model});
+  const RestoreScreen({super.key, required this.model, this.adding = false});
   final CopperModel model;
+
+  /// Opened from Settings to add one more account: it becomes the one in use, then back.
+  final bool adding;
 
   @override
   State<RestoreScreen> createState() => _RestoreScreenState();
@@ -52,7 +55,8 @@ class _RestoreScreenState extends State<RestoreScreen> {
           login = l;
           entries = list;
           code = null;
-          if (list.length == 1) picked = list.first;
+          final fresh = list.where((e) => !widget.model.accounts.any((a) => a.uri == e.jami)).toList();
+          if (fresh.length == 1) picked = fresh.first;
         });
       });
 
@@ -65,16 +69,20 @@ class _RestoreScreenState extends State<RestoreScreen> {
   Future<void> _restore() => _run(() async {
         final e = picked!;
         final data = await gh.backupFile(login!, e.file, token!);
-        await copper.restore(data: data, password: password.text, scratch: await widget.model.scratch());
+        final id = await copper.restore(data: data, password: password.text, scratch: await widget.model.scratch());
         password.clear();
         await widget.model.refresh();
+        if (widget.adding) {
+          await widget.model.useAccount(id);
+          if (mounted) Navigator.of(context).pop();
+        }
       });
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Restore from your backup')),
+      appBar: AppBar(title: Text(widget.adding ? 'Add an account' : 'Restore from your backup')),
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: [
@@ -101,12 +109,16 @@ class _RestoreScreenState extends State<RestoreScreen> {
               onChanged: (v) => busy ? null : setState(() => picked = v),
               child: Column(children: [
                 for (final e in entries!)
-                  RadioListTile<gh.BackupEntry>(
-                    value: e,
-                    enabled: !busy,
-                    title: Text(e.label.isEmpty ? e.jami.substring(0, 8) : e.label),
-                    subtitle: Text(e.jami, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  ),
+                  Builder(builder: (context) {
+                    // Already on this phone: not twice.
+                    final here = widget.model.accounts.any((a) => a.uri == e.jami);
+                    return RadioListTile<gh.BackupEntry>(
+                      value: e,
+                      enabled: !busy && !here,
+                      title: Text(e.label.isEmpty ? e.jami.substring(0, 8) : e.label),
+                      subtitle: Text(here ? 'on this phone' : e.jami, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    );
+                  }),
               ]),
             ),
             const SizedBox(height: 12),

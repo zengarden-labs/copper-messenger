@@ -469,7 +469,51 @@ class CopperModel extends ChangeNotifier {
   final Map<String, FileState> _transfers = {};
   Directory? _support;
 
-  copper.Account? get account => accounts.isEmpty ? null : accounts.first;
+  /// The account in use (Settings → Accounts picks it; kept with the settings): its
+  /// chats, calls and notifications. The others wait, as on the desktop.
+  copper.Account? get account =>
+      accounts.where((a) => a.id == chosen).firstOrNull ?? (accounts.isEmpty ? null : accounts.first);
+  String chosen = '';
+
+  /// Use account [id] from now on: its chats replace the others'.
+  Future<void> useAccount(String id) async {
+    if (id == account?.id && chosen == id) return;
+    for (final c in chats.values) {
+      notifier.clear(c.id);
+    }
+    chats.clear();
+    requests = [];
+    chosen = id;
+    _ownName = '';
+    final a = accounts.where((a) => a.id == id).firstOrNull;
+    if (a != null) _asked.remove(a.uri);
+    _saveSettings();
+    notifyListeners();
+    await refresh();
+  }
+
+  /// The account an event is about (null: not one account's, such as video frames).
+  static String? _accountOf(copper.CopperEvent e) => switch (e) {
+        copper.CopperEvent_Registration(:final account) ||
+        copper.CopperEvent_ConversationReady(:final account) ||
+        copper.CopperEvent_ConversationRequest(:final account) ||
+        copper.CopperEvent_ConversationRemoved(:final account) ||
+        copper.CopperEvent_Loaded(:final account) ||
+        copper.CopperEvent_Message(:final account) ||
+        copper.CopperEvent_Updated(:final account) ||
+        copper.CopperEvent_Composing(:final account) ||
+        copper.CopperEvent_Reacted(:final account) ||
+        copper.CopperEvent_Unreacted(:final account) ||
+        copper.CopperEvent_Status(:final account) ||
+        copper.CopperEvent_Transfer(:final account) ||
+        copper.CopperEvent_NameFound(:final account) ||
+        copper.CopperEvent_Profile(:final account) ||
+        copper.CopperEvent_AccountMessage(:final account) ||
+        copper.CopperEvent_IncomingCall(:final account) ||
+        copper.CopperEvent_CallState(:final account) =>
+          account,
+        _ => null,
+      };
 
   /// Our username from the name server, when libjami's registeredName stays empty (it does
   /// for an account restored on the phone, as it did on the desktop before 0.4.3).
@@ -516,12 +560,13 @@ class CopperModel extends ChangeNotifier {
       final mu = v['muted'];
       if (mu is List) muted = {for (final id in mu.cast<String>()) id: 0};
       if (mu is Map) muted = mu.map((k, x) => MapEntry(k, (x as num).toInt()));
+      chosen = v['account'] as String? ?? '';
     } catch (_) {}
   }
 
   void _saveSettings() {
     _settings?.writeAsString(
-        jsonEncode({'theme': themeChoice, 'desktopTheme': desktopTheme, 'corners': corners, 'shape': shape, 'muted': muted}));
+        jsonEncode({'theme': themeChoice, 'desktopTheme': desktopTheme, 'corners': corners, 'shape': shape, 'muted': muted, 'account': chosen}));
   }
 
   /// Chats whose messages make no notification (still counted as unread): until when
@@ -745,6 +790,9 @@ class CopperModel extends ChangeNotifier {
   }
 
   void _on(copper.CopperEvent e) {
+    // Another account's news waits until it is the one in use.
+    final of = _accountOf(e), a = account;
+    if (of != null && a != null && of != a.id) return;
     switch (e) {
       case copper.CopperEvent_AccountsChanged():
         refresh();
