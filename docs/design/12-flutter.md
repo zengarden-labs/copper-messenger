@@ -187,12 +187,22 @@ the bitrate is low, from landscape ladders only; a portrait source (an upright p
 a phone's call until the bitrate allowed the full size (about 15 s). The patch matches the
 long side and turns the result back to portrait (360×640 at the start bitrate; 2026-12-17).
 
+**Calls with the screen off (Android)**: from Android 14 an app in the background gets
+the microphone and camera only through a foreground service of those types, so
+CopperService (`specialUse` the rest of the time) adds `microphone` and `camera` while a
+call is on (`Calls.active` → `CopperService.call`), and drops them when it ends. Android
+allows the call types only from the foreground, so they are taken while the call screen is
+open.
+
 **Diagnostics on the phones**: libjami's log is `jami.log` in the cache folder (on
 Android also in logcat, which `adb logcat` reads from a release build); Copper's own
 video lines are tagged `copper-video`. The iPhone writes `Library/Caches/copper-thermal.log`
 (Thermal in AppDelegate.swift): every 30 s and at each change, iOS's thermal state (no
 temperature is given to apps), Copper's processor use (1.0 = one core), the battery and
-its drain since unplugged. Read it with `afcclient --container <team>.io.github.zengardenlabs.copper.flutter get /Library/Caches/copper-thermal.log`.
+its drain since unplugged, the five busiest threads (`top=`, unnamed ones as `t<id>`; the
+camera's queue and the main thread named by the code), and for a thread above half a core
+its stack (`hot=name@pc,lr,…`, addresses without the slide: `llvm-symbolizer
+--obj=<dSYM's DWARF/Runner>` on the build's `dSYMs/Runner.app.dSYM`). Read it with `afcclient --container <team>.io.github.zengardenlabs.copper.flutter get /Library/Caches/copper-thermal.log`.
 First reading (2026-12-17, a video call on Wi-Fi): 1.35 cores, thermal state fair after a
 minute and a half, serious after the call while charging.
 

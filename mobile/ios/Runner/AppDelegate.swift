@@ -2,6 +2,8 @@ import AVFoundation
 import AudioToolbox
 import BackgroundTasks
 import CallKit
+import Darwin.Mach
+import MachO
 import Flutter
 import UIKit
 import UserNotifications
@@ -706,6 +708,7 @@ final class Video: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unch
 
   func captureOutput(_ output: AVCaptureOutput, didOutput sample: CMSampleBuffer, from connection: AVCaptureConnection) {
     guard let device = feeding, let px = CMSampleBufferGetImageBuffer(sample) else { return }
+    Thermal.mark("camera+encode")
     CVPixelBufferLockBaseAddress(px, .readOnly)
     if let base = CVPixelBufferGetBaseAddress(px) {
       _ = copper_ios_camera_frame(
@@ -819,6 +822,7 @@ final class Sink: NSObject {
   }
 
   @objc private func tick() {
+    Thermal.mark("main")
     var fw: Int32 = 0, fh: Int32 = 0
     if pool == nil {
       // Only the size: nothing is copied into a missing picture.
@@ -879,6 +883,123 @@ final class Thermal {
     timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in self?.write("tick") }
   }
 
+  /// Names for threads that have none (GCD's, the main one), given by the code on them.
+  private static let lock = NSLock()
+  nonisolated(unsafe) private static var labels: [UInt64: String] = [:]
+  private var threadLast: [UInt64: Double] = [:]
+
+  /// Names the calling thread in the log (cheap after the first call on a thread).
+  static func mark(_ name: String) {
+    var id: UInt64 = 0
+    pthread_threadid_np(nil, &id)
+    lock.lock()
+    if labels[id] == nil { labels[id] = name }
+    lock.unlock()
+  }
+
+  /// Each thread's processor seconds since the line before, the busiest first:
+  /// "name:cores" for the five busiest, and the rest together.
+  private func busiest(_ wall: Double) -> String {
+    var list: thread_act_array_t?
+    var count: mach_msg_type_number_t = 0
+    guard task_threads(mach_task_self_, &list, &count) == KERN_SUCCESS, let list else { return "" }
+    defer {
+      for i in 0..<Int(count) { mach_port_deallocate(mach_task_self_, list[i]) }
+      vm_deallocate(mach_task_self_, vm_address_t(bitPattern: list), vm_size_t(Int(count) * MemoryLayout<thread_t>.stride))
+    }
+    Self.lock.lock()
+    let labels = Self.labels
+    Self.lock.unlock()
+    var now: [UInt64: Double] = [:]
+    var used: [(String, Double)] = []
+    var hot: [String] = []
+    for i in 0..<Int(count) {
+      let t = list[i]
+      var idInfo = thread_identifier_info_data_t()
+      var n = mach_msg_type_number_t(MemoryLayout<thread_identifier_info_data_t>.size / MemoryLayout<natural_t>.size)
+      let ok = withUnsafeMutablePointer(to: &idInfo) {
+        $0.withMemoryRebound(to: integer_t.self, capacity: Int(n)) { thread_info(t, thread_flavor_t(THREAD_IDENTIFIER_INFO), $0, &n) }
+      }
+      guard ok == KERN_SUCCESS else { continue }
+      var basic = thread_basic_info_data_t()
+      n = mach_msg_type_number_t(MemoryLayout<thread_basic_info_data_t>.size / MemoryLayout<natural_t>.size)
+      let ok2 = withUnsafeMutablePointer(to: &basic) {
+        $0.withMemoryRebound(to: integer_t.self, capacity: Int(n)) { thread_info(t, thread_flavor_t(THREAD_BASIC_INFO), $0, &n) }
+      }
+      guard ok2 == KERN_SUCCESS else { continue }
+      let secs = Double(basic.user_time.seconds + basic.system_time.seconds)
+        + Double(basic.user_time.microseconds + basic.system_time.microseconds) / 1e6
+      let id = idInfo.thread_id
+      now[id] = secs
+      let delta = secs - (threadLast[id] ?? 0)
+      var name = labels[id] ?? ""
+      if name.isEmpty, let p = pthread_from_mach_thread_np(t) {
+        var buf = [CChar](repeating: 0, count: 64)
+        pthread_getname_np(p, &buf, buf.count)
+        name = String(cString: buf)
+      }
+      if name.isEmpty { name = "t\(id % 100000)" }
+      name = name.replacingOccurrences(of: " ", with: "_")
+      if wall > 0.5, delta / wall > 0.5 { hot.append("\(name)@" + Self.stack(t)) }
+      used.append((name, delta))
+    }
+    threadLast = now
+    guard wall > 0.5 else { return "" }
+    used.sort { $0.1 > $1.1 }
+    var parts = used.prefix(5).map { String(format: "%@:%.2f", $0.0, $0.1 / wall) }
+    let rest = used.dropFirst(5).reduce(0) { $0 + $1.1 }
+    parts.append(String(format: "rest(%d):%.2f", max(0, used.count - 5), rest / wall))
+    return " top=" + parts.joined(separator: ",") + (hot.isEmpty ? "" : " hot=" + hot.joined(separator: ";"))
+  }
+
+  /// Where a busy thread is: its program counter and up to 15 return addresses, without
+  /// the app's slide (look them up in Runner.app.dSYM with llvm-symbolizer). The thread is
+  /// paused for the walk; memory is read with vm_read_overwrite, which fails instead of
+  /// crashing on a bad frame.
+  private static func stack(_ t: thread_t) -> String {
+    #if arch(arm64)
+    // The walk itself takes no lock and allocates nothing: the paused thread may hold
+    // malloc's lock. Never this thread itself.
+    let me = mach_thread_self()
+    mach_port_deallocate(mach_task_self_, me)
+    if t == me { return "self" }
+    let slide = UInt64(bitPattern: Int64(_dyld_get_image_vmaddr_slide(0)))
+    let pcs = UnsafeMutablePointer<UInt64>.allocate(capacity: 17)
+    defer { pcs.deallocate() }
+    var count = 0
+    var state = arm_thread_state64_t()
+    var n = mach_msg_type_number_t(MemoryLayout<arm_thread_state64_t>.size / MemoryLayout<UInt32>.size)
+    var frame = (UInt64(0), UInt64(0))
+    guard thread_suspend(t) == KERN_SUCCESS else { return "?" }
+    let ok = withUnsafeMutablePointer(to: &state) {
+      $0.withMemoryRebound(to: natural_t.self, capacity: Int(n)) {
+        thread_get_state(t, thread_state_flavor_t(ARM_THREAD_STATE64), $0, &n)
+      }
+    }
+    if ok == KERN_SUCCESS {
+      pcs[0] = state.__pc
+      pcs[1] = state.__lr
+      count = 2
+      var fp = state.__fp
+      while count < 17, fp != 0, fp % 8 == 0 {
+        var size = vm_size_t(16)
+        let r = withUnsafeMutablePointer(to: &frame) {
+          vm_read_overwrite(mach_task_self_, vm_address_t(fp), 16, vm_address_t(UInt(bitPattern: $0)), &size)
+        }
+        guard r == KERN_SUCCESS, frame.1 != 0, frame.0 > fp else { break }
+        pcs[count] = frame.1
+        count += 1
+        fp = frame.0
+      }
+    }
+    thread_resume(t)
+    guard count > 0 else { return "?" }
+    return (0..<count).map { String(format: "%llx", pcs[$0] &- slide) }.joined(separator: ",")
+    #else
+    return "?"
+    #endif
+  }
+
   private static func cpuSeconds() -> Double {
     var u = rusage()
     getrusage(RUSAGE_SELF, &u)
@@ -920,8 +1041,9 @@ final class Thermal {
     }
     let front = UIApplication.shared.applicationState == .active ? "front" : "back"
     let line = String(
-      format: "%@ %@ thermal=%@ cpu=%.2f battery=%.0f%% %@ %@ %@\n",
-      ISO8601DateFormatter().string(from: now), why, state, load, d.batteryLevel * 100, battery, drain, front)
+      format: "%@ %@ thermal=%@ cpu=%.2f battery=%.0f%% %@ %@ %@%@\n",
+      ISO8601DateFormatter().string(from: now), why, state, load, d.batteryLevel * 100, battery, drain, front,
+      busiest(wall))
     guard let f = file, let data = line.data(using: .utf8) else { return }
     if let h = try? FileHandle(forWritingTo: f) {
       h.seekToEndOfFile()

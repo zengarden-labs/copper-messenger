@@ -120,6 +120,7 @@ object Calls {
         val am = app.getSystemService(AudioManager::class.java)
         am.mode = AudioManager.MODE_IN_COMMUNICATION
         speaker(false)
+        CopperService.call(app, true)
         val person = Person.Builder().setName(name).build()
         val n = NotificationCompat.Builder(app, ONGOING)
             .setSmallIcon(R.drawable.ic_notify)
@@ -170,6 +171,7 @@ object Calls {
         showing = false
         NotificationManagerCompat.from(app).cancel(TAG, 0)
         nearEar(false)
+        CopperService.call(app, false)
         val am = app.getSystemService(AudioManager::class.java)
         if (Build.VERSION.SDK_INT >= 31) am.clearCommunicationDevice()
         am.mode = AudioManager.MODE_NORMAL
