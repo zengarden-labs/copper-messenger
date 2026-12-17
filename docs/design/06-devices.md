@@ -24,6 +24,14 @@ A Jami account lives on several devices (D-18). Copper uses Jami's linking and a
 - **Presence between your devices:** the presence wire carries `dev`; Copper sends it to
   its own URI (all our devices get account messages sent to it) every 4 minutes and on a
   change, whatever "invisible" says. Old Copper versions ignore the field.
+- **Our own profile between devices** (`copper-jami/src/own_profile.rs`, 0.6.0-dev.12):
+  libjami takes another device's copy when its file is newer on disk, and a received copy
+  is written with a fresh date, so an old picture travelled back as the newest. Copper's
+  edits (`updateProfile` through `update_profile`/`set_avatar`) add `X-COPPER-EDITED:<s>`
+  to the vCard as libjami's `ProfileReceived` arrives, before it sends the profile on;
+  each accepted copy is kept as `<account>/copper-profile.vcf`. A received copy of our
+  own profile (`profile.vcf` links to it) with an older time, or none, is replaced by the
+  kept one and sent again. Another Jami client's edit (no time) loses against Copper's.
 - **Delivery:** nothing of Copper's own. Jami announces a new commit to our other devices
   first; a contact syncs from any member device it reaches. Tested in the nest: sender
   offline, contact back later, the second device delivered within 10 s.

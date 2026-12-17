@@ -18,6 +18,7 @@ use serde_json::{json, Value};
 mod event;
 pub use event::Event;
 pub mod links;
+pub mod own_profile;
 
 pub type Details = BTreeMap<String, String>;
 
@@ -57,7 +58,13 @@ extern "C" fn on_signal(json: *const c_char, _user: *mut c_void) {
     let text = unsafe { CStr::from_ptr(json) }.to_string_lossy();
     let Some(sink) = SINK.get() else { return };
     match serde_json::from_str::<Value>(&text) {
-        Ok(v) => sink(Event::parse(&v)),
+        Ok(v) => {
+            let e = Event::parse(&v);
+            if let Event::ProfileReceived { account, vcard, .. } = &e {
+                own_profile::on_profile(account, vcard);
+            }
+            sink(e)
+        }
         Err(e) => tracing::warn!(error = %e, "unreadable daemon signal"),
     }
 }
@@ -355,16 +362,22 @@ pub fn set_device_name(account: &str, name: &str) -> Result<()> {
 /// Set the profile peers receive (the vCard's name; no avatar change). The daemon sends
 /// it to contacts.
 pub fn update_profile(account: &str, display_name: &str) -> Result<()> {
-    call("updateProfile", json!([account, display_name, "", "", "", 0])).map(drop)
+    own_profile::editing(account);
+    let r = call("updateProfile", json!([account, display_name, "", "", "", 0])).map(drop);
+    own_profile::edited(account);
+    r
 }
 
 /// Set (a PNG file) or remove (`None`) the picture in the profile peers receive; the
 /// name is kept as `display_name`.
 pub fn set_avatar(account: &str, display_name: &str, png: Option<&str>) -> Result<()> {
-    match png {
+    own_profile::editing(account);
+    let r = match png {
         Some(path) => call("updateProfile", json!([account, display_name, path, "PNG", "", 0])).map(drop),
         None => call("updateProfile", json!([account, display_name, "", "", "", 2])).map(drop),
-    }
+    };
+    own_profile::edited(account);
+    r
 }
 
 /// Register `name` on the name server for this account; the answer arrives as

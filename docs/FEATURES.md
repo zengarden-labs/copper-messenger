@@ -60,7 +60,9 @@ Your picture at the bottom of the rail opens your account: **change avatar** (or
 big picture there): choose a
 picture (cropped square) or **draw**. Contacts receive it with your profile and see it in their
 lists, headers and messages; `copper avatar <file>|--remove`. Pictures of contacts show wherever
-they appear.
+they appear. On an account with several devices (computers, phones), the picture and name
+you set last win on all of them; an older copy that comes back from another device is
+replaced (since 0.6.0-dev.12 on every device running Copper).
 
 **Draw:** a grid from 8×8 to 128×128 cells (the slider under it; the picture is scaled
 along), pen, eraser, fill, line, box and circle (press and drag; a circle from its middle),
@@ -802,6 +804,10 @@ and **Decline**; an accepted one becomes a chat.
   against your ear, and the call goes on when the phone locks.
 
 ## Log
+- 0.6.0.dev12 (2026-12-17): your newest picture and name stay on every device of an
+  account. Jami took the copy written last on disk, and a device that had just received
+  an old picture sent it back as the newest (a phone's new picture came back old after a
+  restart). Copper writes each edit's time in the profile and puts the newest edit back.
 - 0.6.0.dev11 (2026-12-13): an invitation to a group whose only other member is someone
   you already chat with (a group made on the phone with you) shows in Chats; it was taken
   for a duplicate of your chat with them and hidden, before and after accepting.
