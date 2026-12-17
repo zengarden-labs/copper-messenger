@@ -810,6 +810,9 @@ and **Decline**; an accepted one becomes a chat.
   account. Jami took the copy written last on disk, and a device that had just received
   an old picture sent it back as the newest (a phone's new picture came back old after a
   restart). Copper writes each edit's time in the profile and puts the newest edit back.
+  Phones, same day: a video call from an iPhone shows at full size on the other side from
+  the start; it began as a small picture in the middle for about 15 s (libjami sent an
+  upright camera as a landscape 640×480 while the bitrate was low).
 - 0.6.0.dev11 (2026-12-13): an invitation to a group whose only other member is someone
   you already chat with (a group made on the phone with you) shows in Chats; it was taken
   for a duplicate of your chat with them and hidden, before and after accepting.

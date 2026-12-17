@@ -1,0 +1,40 @@
+--- a/src/media/media_encoder.cpp
++++ b/src/media/media_encoder.cpp
+@@ -1252,13 +1252,23 @@
+     if (maxPixels >= sourcePixels)
+         return {sourceVideoWidth_, sourceVideoHeight_};
+ 
+-    const auto sourceAspect = static_cast<double>(sourceVideoWidth_) / static_cast<double>(sourceVideoHeight_);
++    // Copper: the ladders are landscape. A portrait source (a phone held upright sends
++    // 720x1280) is matched on its long side and the result turned back to portrait;
++    // upstream picked the 4:3 ladder for it and sent a letterboxed 640x480, the small
++    // picture of a phone's call until the bitrate allowed the full size (2026-12-17).
++    const bool portrait = sourceVideoHeight_ > sourceVideoWidth_;
++    const auto longSide = portrait ? sourceVideoHeight_ : sourceVideoWidth_;
++    const auto shortSide = portrait ? sourceVideoWidth_ : sourceVideoHeight_;
++    const auto oriented = [portrait](int width, int height) {
++        return portrait ? std::pair<int, int> {height, width} : std::pair<int, int> {width, height};
++    };
++    const auto sourceAspect = static_cast<double>(longSide) / static_cast<double>(shortSide);
+     const auto useWideLadder = std::abs(sourceAspect - (16.0 / 9.0)) <= std::abs(sourceAspect - (4.0 / 3.0));
+     const auto selectResolution = [&](const auto& ladder) -> std::optional<std::pair<int, int>> {
+         for (const auto& [width, height] : ladder) {
+-            if (width <= sourceVideoWidth_ && height <= sourceVideoHeight_
++            if (width <= longSide && height <= shortSide
+                 && static_cast<double>(width) * static_cast<double>(height) <= maxPixels)
+-                return std::pair<int, int> {width, height};
++                return oriented(width, height);
+         }
+         return std::nullopt;
+     };
+@@ -1267,9 +1277,7 @@
+                                         : selectResolution(VIDEO_RESOLUTION_LADDER_4_3))
+         return *resolution;
+ 
+-    const auto minWidth = std::min(sourceVideoWidth_, VIDEO_MIN_WIDTH);
+-    const auto minHeight = std::min(sourceVideoHeight_, VIDEO_MIN_HEIGHT);
+-    return {minWidth, minHeight};
++    return oriented(std::min(longSide, VIDEO_MIN_WIDTH), std::min(shortSide, VIDEO_MIN_HEIGHT));
+ }
+ 
+ bool

@@ -180,10 +180,12 @@ libjami's bitrate adaptation, about once a second while the bitrate climbed; eac
 starts a new stream, and the peer showed black, then a small picture (iPhone to the Jami
 app on Android, 2026-12-17). It now restarts for a change of a quarter or more, at most
 every 5 s (every 2 s for a drop of a third or more). Upstream restarts at every step. `0006-keyframe-until-first-picture`: until a first picture decodes, the
-receiver asks the sender for a keyframe once a second. libjami asked only when hardware
-decoding fell back, so a lost first keyframe left the Android app with nothing to show for
-19 s of an iPhone's call (and a box of the call's default 640×480, the "small picture",
-until the first picture gave the real size; 2026-12-17).
+receiver asks the sender for a keyframe once a second (libjami asked only when hardware
+decoding fell back). `0007-portrait-resolution-ladder`: libjami lowers the sent size when
+the bitrate is low, from landscape ladders only; a portrait source (an upright phone sends
+720×1280) got the 4:3 ladder and a letterboxed 640×480, the small picture at the start of
+a phone's call until the bitrate allowed the full size (about 15 s). The patch matches the
+long side and turns the result back to portrait (360×640 at the start bitrate; 2026-12-17).
 
 **Diagnostics on the phones**: libjami's log is `jami.log` in the cache folder (on
 Android also in logcat, which `adb logcat` reads from a release build); Copper's own
