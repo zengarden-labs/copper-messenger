@@ -1,0 +1,26 @@
+--- a/src/jamidht/conversation_module.cpp
++++ b/src/jamidht/conversation_module.cpp
+@@ -3644,10 +3644,14 @@
+             return itReq->second.metadatas;
+     }
+     if (auto conv = pimpl_->getConversation(conversationId)) {
++        // Copper: the requests lock before the conversation one, as onSyncData takes them
++        // (upstream does the same since 2026-12): the other way round, a sync from another
++        // device while a client asks for the infos deadlocked the conversation module
++        // (seen on the iPhone, 2026-12-17: no message sent or received until restart).
++        std::unique_lock lkRequests(pimpl_->conversationsRequestsMtx_);
+         std::lock_guard lk(conv->mtx);
+         std::map<std::string, std::string> md;
+         {
+-            std::lock_guard lk(pimpl_->conversationsRequestsMtx_);
+             auto syncingMetadatasIt = pimpl_->syncingMetadatas_.find(conversationId);
+             if (syncingMetadatasIt != pimpl_->syncingMetadatas_.end()) {
+                 if (conv->conversation) {
+@@ -3658,6 +3662,7 @@
+                 }
+             }
+         }
++        lkRequests.unlock();
+         if (conv->conversation) {
+             auto infos = conv->conversation->infos();
+             // Expose the locally-tracked conversation timestamps so that clients can

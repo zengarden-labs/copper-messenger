@@ -169,7 +169,11 @@ offers an older peer (one that offered a single SDES crypto line) a single AES_C
 in our re-invites too: it receives with the first suite offered (AES_256) but always
 answers AES_CM_128, so after a phone that answered a call turned its camera on, the
 desktop could decrypt neither its picture nor its sound. Upstream does this only for the
-caller, after its transport fallback.
+caller, after its transport fallback. `0004-conversation-infos-lock-order`: `conversationInfos`
+held a conversation's lock while taking the requests lock, `onSyncData` takes them the
+other way round; a sync from another device during the app's refresh deadlocked the
+conversation module (the iPhone sent and received nothing until restarted, 2026-12-17;
+found with `watch_calls`' crash report). Upstream fixed the order in December 2026.
 
 **Video calls (iOS)**: as the paused SwiftUI app did it. libjami knows one camera,
 `camera` (BGRA, 720×1280 portrait, 30 fps), added by Rust once libjami runs
