@@ -296,3 +296,10 @@ send, no account import, while its network went on): one call blocked inside it,
 others queued behind it until Flutter's workers were all waiting. `copper_jami::watch_calls`
 writes a call stuck 15 s to `copper-stuck.log` (cache folder) and stops the app after 60 s,
 so iOS keeps a crash report with every thread (`idevicecrashreport -k -e -f Runner <dir>`).
+
+**Several accounts** (2026-12-17): `CopperModel.all` keeps every account's chats (each
+`Chat` knows its account); `chats` is the one in use's. A chat is asked for its latest
+messages once: libjami hands each message to a client once (`loadedHistory_`), so asking
+again returns the next older ones (switching accounts went further back each time).
+Another account's calls, requests and notifications wait until it is in use.
+

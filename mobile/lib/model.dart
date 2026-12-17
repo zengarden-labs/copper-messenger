@@ -18,8 +18,12 @@ import 'theme/palette.dart';
 import 'voice.dart';
 
 class Chat {
-  Chat(this.id, this.title, this.peers);
+  Chat(this.id, this.title, this.peers, this.account);
   final String id;
+
+  /// The account it belongs to (every account's chats are kept; the screens show the
+  /// one in use).
+  final String account;
   String title;
   List<String> peers;
   final List<copper.Message> messages = [];
@@ -143,7 +147,7 @@ class CopperModel extends ChangeNotifier {
     notifier = Notifier(onOpen: _openChat, onReply: _reply, onWake: () {
       if (started) copper.wake().catchError((_) {});
     }, onSeen: (id) {
-      final c = chats[id];
+      final c = all[id];
       if (c != null) _read(c);
     });
     calls = CallBridge(_callAction);
@@ -404,13 +408,13 @@ class CopperModel extends ChangeNotifier {
   void Function(Chat chat)? showChat;
 
   void _openChat(String id) {
-    final c = chats[id];
+    final c = all[id];
     if (c != null) showChat?.call(c);
   }
 
   /// Text typed under a notification.
   Future<void> _reply(String id, String text) async {
-    final c = chats[id], a = account;
+    final c = all[id], a = account;
     if (c == null || a == null) return;
     await copper.send(account: a.id, conversation: c.id, text: text, replyTo: '');
     _read(c, force: true);
@@ -451,7 +455,14 @@ class CopperModel extends ChangeNotifier {
   }
 
   List<copper.Account> accounts = [];
-  final Map<String, Chat> chats = {};
+  /// Every account's chats, by conversation id.
+  final Map<String, Chat> all = {};
+
+  /// The chats of the account in use.
+  Map<String, Chat> get chats {
+    final a = account?.id;
+    return {for (final e in all.entries) if (e.value.account == a) e.key: e.value};
+  }
   final Map<String, String> names = {};
 
   /// Peers' pictures from their vCards, as files (Jami id → path).
@@ -475,13 +486,14 @@ class CopperModel extends ChangeNotifier {
       accounts.where((a) => a.id == chosen).firstOrNull ?? (accounts.isEmpty ? null : accounts.first);
   String chosen = '';
 
-  /// Use account [id] from now on: its chats replace the others'.
+  /// Use account [id] from now on: the screens show its chats. Every account's chats stay
+  /// loaded and up to date: libjami gives each message once, so a chat asked again for
+  /// its "latest" messages would get older ones (each switch went further back).
   Future<void> useAccount(String id) async {
     if (id == account?.id && chosen == id) return;
     for (final c in chats.values) {
       notifier.clear(c.id);
     }
-    chats.clear();
     requests = [];
     chosen = id;
     _ownName = '';
@@ -675,8 +687,17 @@ class CopperModel extends ChangeNotifier {
         if (!r.group && r.title.isNotEmpty) names.putIfAbsent(r.from, () => r.title);
         _askName(a.id, r.from);
       }
-      for (final c in await copper.conversations(account: a.id)) {
-        final chat = chats[c.id] ??= Chat(c.id, c.title, c.peers);
+    }
+    // Every account's chats (loaded once; the others' are kept up to date too).
+    for (final x in accounts) {
+      final List<copper.Conversation> list;
+      try {
+        list = await copper.conversations(account: x.id);
+      } catch (_) {
+        continue;
+      }
+      for (final c in list) {
+        final chat = all[c.id] ??= Chat(c.id, c.title, c.peers, x.id);
         chat
           ..title = c.title
           ..peers = c.peers
@@ -684,10 +705,10 @@ class CopperModel extends ChangeNotifier {
           ..unread = notifier.seen(c.id) ? 0 : c.unread;
         if (!chat.loaded) {
           chat.loaded = true;
-          await copper.load(account: a.id, conversation: c.id, from: '', n: 30);
+          await copper.load(account: x.id, conversation: c.id, from: '', n: 30);
         }
         for (final p in c.peers) {
-          _askName(a.id, p);
+          _askName(x.id, p);
         }
       }
     }
@@ -790,20 +811,30 @@ class CopperModel extends ChangeNotifier {
   }
 
   void _on(copper.CopperEvent e) {
-    // Another account's news waits until it is the one in use.
+    // Another account's calls and requests wait until it is the one in use; its messages
+    // are kept (shown when it is).
     final of = _accountOf(e), a = account;
-    if (of != null && a != null && of != a.id) return;
+    if (of != null &&
+        a != null &&
+        of != a.id &&
+        (e is copper.CopperEvent_IncomingCall ||
+            e is copper.CopperEvent_CallState ||
+            e is copper.CopperEvent_ConversationRequest ||
+            e is copper.CopperEvent_AccountMessage ||
+            e is copper.CopperEvent_NameFound)) {
+      return;
+    }
     switch (e) {
       case copper.CopperEvent_AccountsChanged():
         refresh();
         return;
       case copper.CopperEvent_ConversationReady(:final conversation):
         // Its history arrived (a restored account clones it from the other devices).
-        chats[conversation]?.loaded = false;
+        all[conversation]?.loaded = false;
         refresh();
         return;
       case copper.CopperEvent_ConversationRemoved(:final conversation):
-        chats.remove(conversation);
+        all.remove(conversation);
         refresh();
         return;
       case copper.CopperEvent_Registration():
@@ -819,56 +850,71 @@ class CopperModel extends ChangeNotifier {
         });
         return;
       case copper.CopperEvent_Loaded(:final conversation, :final messages):
-        final c = chats[conversation];
+        final c = all[conversation];
         if (c == null) return;
         final known = c.messages.map((m) => m.id).toSet();
         // libjami gives the newest first.
         final fresh = messages.reversed.where((m) => !known.contains(m.id)).toList();
-        c.messages.insertAll(0, fresh);
+        if (fresh.isNotEmpty && c.messages.isNotEmpty && fresh.last.timestamp > c.messages.first.timestamp) {
+          // Not all older than what is here: put everything in time order (ties keep
+          // their order).
+          final merged = [...fresh, ...c.messages];
+          final at = {for (final (i, m) in merged.indexed) m.id: i};
+          merged.sort((x, y) {
+            final t = x.timestamp.compareTo(y.timestamp);
+            return t != 0 ? t : at[x.id]!.compareTo(at[y.id]!);
+          });
+          c.messages
+            ..clear()
+            ..addAll(merged);
+        } else {
+          c.messages.insertAll(0, fresh);
+        }
         if (c.loadingOlder) {
           c.loadingOlder = false;
           if (fresh.isEmpty) c.complete = true;
           if (c.wantAll && !c.complete) older(c);
         }
       case copper.CopperEvent_Message(:final conversation, :final message):
-        final c = chats[conversation];
+        final c = all[conversation];
         if (c == null) {
           refresh();
           return;
         }
         if (!c.messages.any((m) => m.id == message.id)) {
           c.messages.add(message);
-          final a = account;
-          if (a != null && message.author != a.uri) c.composing = false;
-          if (a != null && message.author != a.uri && shown(message) && !c.isTranscript(message)) {
+          // Its own account (another one's chats are kept up to date too).
+          final me = accounts.where((x) => x.id == c.account).firstOrNull?.uri;
+          if (me != null && message.author != me) c.composing = false;
+          if (me != null && message.author != me && shown(message) && !c.isTranscript(message)) {
             c.unread++;
-            if (notifier.seen(c.id)) _read(c);
+            if (c.account == account?.id && notifier.seen(c.id)) _read(c);
           }
-          _notify(c, message);
+          if (c.account == account?.id) _notify(c, message);
         }
       case copper.CopperEvent_Updated(:final conversation, :final message):
-        final c = chats[conversation];
+        final c = all[conversation];
         final i = c?.messages.indexWhere((m) => m.id == message.id) ?? -1;
         if (i < 0) return;
         c!.messages[i] = message;
       case copper.CopperEvent_Composing(:final conversation, :final from, :final composing):
-        final c = chats[conversation];
+        final c = all[conversation];
         if (c == null || from == account?.uri) return;
         c.composing = composing;
       case copper.CopperEvent_Reacted(:final conversation, :final message, :final reaction):
-        final c = chats[conversation];
+        final c = all[conversation];
         final i = c?.messages.lastIndexWhere((m) => m.id == message) ?? -1;
         if (i < 0) return;
         final rs = c!.messages[i].reactions;
         if (rs.any((r) => r.id == reaction.id)) return;
         rs.add(reaction);
       case copper.CopperEvent_Unreacted(:final conversation, :final message, :final reaction):
-        final c = chats[conversation];
+        final c = all[conversation];
         final i = c?.messages.lastIndexWhere((m) => m.id == message) ?? -1;
         if (i < 0) return;
         c!.messages[i].reactions.removeWhere((r) => r.id == reaction);
       case copper.CopperEvent_Status(:final conversation, :final peer, :final message, :final state):
-        final c = chats[conversation];
+        final c = all[conversation];
         final i = c?.messages.lastIndexWhere((m) => m.id == message) ?? -1;
         if (i < 0) return;
         final status = c!.messages[i].status;
@@ -966,7 +1012,7 @@ class CopperModel extends ChangeNotifier {
     final a = account;
     if (a == null || c.peers.length != 1) return;
     await copper.removeContact(account: a.id, uri: c.peers.first, block: block);
-    chats.remove(c.id);
+    all.remove(c.id);
     await refresh();
   }
 
@@ -975,7 +1021,7 @@ class CopperModel extends ChangeNotifier {
     final a = account;
     if (a == null) return;
     await copper.leave(account: a.id, conversation: c.id);
-    chats.remove(c.id);
+    all.remove(c.id);
     await refresh();
   }
 

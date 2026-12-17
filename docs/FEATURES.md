@@ -694,7 +694,8 @@ and **Decline**; an accepted one becomes a chat.
 - **Accounts** (Settings): the accounts on the phone, a tap switches to one (its chats,
   calls and notifications; the others wait until you switch back, their unread
   messages are there then). **Add account** restores another one from your backup on
-  GitHub; accounts already on the phone are marked. The choice is kept (2026-12-17).
+  GitHub; accounts already on the phone are marked. The choice is kept. Every account's
+  chats stay loaded and up to date, so switching shows them as they are (2026-12-17).
 - **Your profile**: Settings starts with your picture and name; **Edit** changes the name
   and picks a picture from the library, then **Move and zoom** frames it (drag, pinch; the
   circle shows what contacts see; Use) or removes it. Contacts get it, as
