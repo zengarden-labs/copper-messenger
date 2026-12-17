@@ -290,4 +290,4 @@ list never takes it for a one-to-one chat), then `addConversationMember` for eac
 **libjami's log** (2026-12-17): the app writes it to `jami.log` in its cache folder
 (`Library/Caches/jami` on iOS), started again past 5 MB. On an iPhone it can be read over
 USB with `afcclient --container <signed bundle id>` (`get /Library/Caches/jami/jami.log`);
-on Android with `adb shell run-as`.
+on Android only from a debug build (`adb shell run-as`; a release build keeps it private).
