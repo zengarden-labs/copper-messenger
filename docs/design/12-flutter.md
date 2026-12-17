@@ -120,7 +120,8 @@ its engine: one iOS ended is not woken into Dart.
 **Calls (Android, audio)**: libjami plays and records the call itself (AAudio, usage
 voice communication), so on Android it starts without `NO_LOCAL_AUDIO` (and, for video,
 without `NO_LOCAL_VIDEO`). `lib/calls.dart` holds the one call (a second caller is refused,
-busy) and the call screen; `Calls.kt` (channel `copper/call`) rings with the phone's
+busy; the same person calling again ends ours and rings, `jamiId` compares them: on
+2026-12-17 a call went to another device of theirs and four calls back heard busy) and the call screen; `Calls.kt` (channel `copper/call`) rings with the phone's
 ringtone through an insistent notification on the "Incoming calls" channel (Android's
 silent and do-not-disturb modes apply), in Android's call style with Answer and Decline
 and a full-screen intent that shows the call over the lock screen; while talking it sets
@@ -173,7 +174,12 @@ caller, after its transport fallback. `0004-conversation-infos-lock-order`: `con
 held a conversation's lock while taking the requests lock, `onSyncData` takes them the
 other way round; a sync from another device during the app's refresh deadlocked the
 conversation module (the iPhone sent and received nothing until restarted, 2026-12-17;
-found with `watch_calls`' crash report). Upstream fixed the order in December 2026.
+found with `watch_calls`' crash report). Upstream fixed the order in December 2026. `0005-hardware-encoder-restarts`: an
+encoder that cannot change its bitrate live (VideoToolbox) was restarted at every step of
+libjami's bitrate adaptation, about once a second while the bitrate climbed; each restart
+starts a new stream, and the peer showed black, then a small picture (iPhone to the Jami
+app on Android, 2026-12-17). It now restarts for a change of a quarter or more, at most
+every 5 s (every 2 s for a drop of a third or more). Upstream restarts at every step.
 
 **Video calls (iOS)**: as the paused SwiftUI app did it. libjami knows one camera,
 `camera` (BGRA, 720×1280 portrait, 30 fps), added by Rust once libjami runs

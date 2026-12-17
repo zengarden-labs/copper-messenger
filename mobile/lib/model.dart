@@ -361,7 +361,14 @@ class CopperModel extends ChangeNotifier {
   void _incomingCall(String id, String from, bool video) {
     final a = account;
     if (a == null) return;
-    if (call != null) {
+    final now = call;
+    if (now != null && jamiId(now.peer) == jamiId(from)) {
+      // The person we are in a call with calls again: the call is over on their side (it
+      // went to another of their devices, or dropped). Ours ends and theirs rings; before,
+      // they heard busy until we hung up (2026-12-17).
+      copper.hangUp(account: a.id, call: now.id).catchError((_) {});
+      _callOver();
+    } else if (now != null) {
       // Busy: one call at a time.
       copper.refuseCall(account: a.id, call: id).catchError((_) {});
       return;

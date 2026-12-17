@@ -12,6 +12,16 @@ import 'package:flutter/services.dart';
 import 'model.dart';
 import 'screens/chats.dart' show Initial;
 
+/// The bare Jami id of a URI (`ring:<id>`, `jami:<id>`, `<id>@<device>`).
+String jamiId(String uri) {
+  var s = uri;
+  final colon = s.indexOf(':');
+  if (colon >= 0) s = s.substring(colon + 1);
+  final at = s.indexOf('@');
+  if (at >= 0) s = s.substring(0, at);
+  return s.toLowerCase();
+}
+
 class Call {
   Call(this.id, this.peer, {required this.incoming, required this.state, this.video = false})
       : camera = !incoming && video;

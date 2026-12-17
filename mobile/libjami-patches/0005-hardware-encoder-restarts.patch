@@ -1,0 +1,61 @@
+--- a/src/media/video/video_rtp_session.cpp
++++ b/src/media/video/video_rtp_session.cpp
+@@ -361,6 +361,8 @@
+         if (not videoMixer_)
+             seedVideoBitrate(localVideoParams_.height * localVideoParams_.width);
+         send_.bitrate = videoBitrateInfo_.videoBitrateCurrent;
++        senderBitrate_ = send_.bitrate;
++        senderStarted_ = clock::now();
+         socketPair_->setRtpPacingBitrate(uint64_t(send_.bitrate * PACING_RATE_MULTIPLIER) * BITS_PER_KILOBIT);
+         // NOTE:
+         // Current implementation does not handle resolution change
+@@ -397,6 +399,8 @@
+                 const auto pixels = static_cast<unsigned>(ms.width) * static_cast<unsigned>(ms.height);
+                 seedVideoBitrate(pixels);
+                 send_.bitrate = videoBitrateInfo_.videoBitrateCurrent;
++                senderBitrate_ = send_.bitrate;
++                senderStarted_ = clock::now();
+                 ms.bitrate = static_cast<int>(send_.bitrate);
+             }
+             sender_.reset(
+@@ -1226,11 +1230,25 @@
+             if (ret == -1)
+                 JAMI_ERROR("Fail to access the encoder");
+             else if (ret == 0)
+-                restartSender();
++                senderFixedBitrate_ = true;
+         } else {
+             JAMI_ERROR("Fail to access the sender");
+         }
+     }
++
++    // Copper: a hardware encoder that cannot change its bitrate live (VideoToolbox on the
++    // iPhone) was restarted at every step of the adaptation, about once a second while
++    // the bitrate climbed: each restart is a new stream, and the peer showed black, then
++    // a small picture (2026-12-17). Restart it only for a change of a quarter or more, at
++    // most every 5 s (every 2 s to go down by a third or more), checked at each adaptation
++    // so a step skipped now is applied later.
++    if (sender_ && senderFixedBitrate_ && senderBitrate_ && newBR != senderBitrate_) {
++        const auto since = clock::now() - senderStarted_;
++        const bool urgent = newBR * 3 <= senderBitrate_ * 2;
++        const bool big = newBR * 4 >= senderBitrate_ * 5 || newBR * 4 <= senderBitrate_ * 3;
++        if ((urgent && since >= std::chrono::seconds(2)) || (big && since >= std::chrono::seconds(5)))
++            restartSender();
++    }
+ }
+ 
+ void
+--- a/src/media/video/video_rtp_session.h
++++ b/src/media/video/video_rtp_session.h
+@@ -201,6 +201,11 @@
+     static constexpr float NO_INFO_CALCULATED {-1.0};
+     // bitrate and quality info struct
+     VideoBitrateInfo videoBitrateInfo_;
++    // Copper: the bitrate the running encoder started with, when, and whether the encoder
++    // refused a live change (see setNewBitrate).
++    unsigned senderBitrate_ {0};
++    time_point senderStarted_ {time_point::min()};
++    bool senderFixedBitrate_ {false};
+     std::list<std::pair<time_point, float>> histoLoss_;
+ 
+     // 5 tries in a row
