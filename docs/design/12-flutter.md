@@ -185,7 +185,12 @@ decoding fell back). `0007-portrait-resolution-ladder`: libjami lowers the sent 
 the bitrate is low, from landscape ladders only; a portrait source (an upright phone sends
 720×1280) got the 4:3 ladder and a letterboxed 640×480, the small picture at the start of
 a phone's call until the bitrate allowed the full size (about 15 s). The patch matches the
-long side and turns the result back to portrait (360×640 at the start bitrate; 2026-12-17).
+long side and turns the result back to portrait (360×640 at the start bitrate; 2026-12-17). `0008-rtcp-checker-busy-loop` is upstream's 3de832625 (2026-11-24, after our
+libjami): the audio RTCP checker woke while any RTCP list was non-empty, and nothing
+drains transport-cc feedback, so from the first feedback it kept a core busy for the whole
+call (found with the iPhone's thermal log: one thread at 0.99 cores in
+`SocketPair::waitForRTCP`, thermal state serious after two minutes). Arch's jami-daemon
+(20260917) has the same loop: desktop calls too.
 
 **Calls with the screen off (Android)**: from Android 14 an app in the background gets
 the microphone and camera only through a foreground service of those types, so

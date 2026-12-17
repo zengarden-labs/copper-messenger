@@ -1,0 +1,59 @@
+Copper: backport of upstream jami-daemon 3de832625 "media: avoid RTCP checker busy loop"
+(2026-11-24). The audio RTCP checker kept a core busy for the whole call once
+transport-cc or REMB feedback arrived: the iPhone ran warm in video calls (2026-12-17).
+
+diff --git a/src/media/socket_pair.cpp b/src/media/socket_pair.cpp
+index f1461fa96..6983039c3 100644
+--- a/src/media/socket_pair.cpp
++++ b/src/media/socket_pair.cpp
+@@ -908,10 +908,11 @@ bool
+ SocketPair::waitForRTCP(std::chrono::milliseconds interval)
+ {
+     std::unique_lock lock(rtcpInfo_mutex_);
+-    return cvRtcpPacketReadyToRead_.wait_for(lock, interval, [this] {
+-        return packetState_->interrupted or not listRtcpRRHeader_.empty() or not listRtcpREMBHeader_.empty()
+-               or not listRtcpTransportCc_.empty();
++    auto received = cvRtcpPacketReadyToRead_.wait_for(lock, interval, [this] {
++        return packetState_->interrupted or rtcpReceivedSinceLastWait_;
+     });
++    rtcpReceivedSinceLastWait_ = false;
++    return received;
+ }
+ 
+ void
+@@ -931,6 +932,7 @@ SocketPair::saveRtcpRRPacket(uint8_t* buf, size_t len)
+     }
+ 
+     listRtcpRRHeader_.emplace_back(*header);
++    rtcpReceivedSinceLastWait_ = true;
+ 
+     cvRtcpPacketReadyToRead_.notify_one();
+ }
+@@ -955,6 +957,7 @@ SocketPair::saveRtcpREMBPacket(uint8_t* buf, size_t len)
+     }
+ 
+     listRtcpREMBHeader_.push_back(*header);
++    rtcpReceivedSinceLastWait_ = true;
+ 
+     cvRtcpPacketReadyToRead_.notify_one();
+ }
+@@ -980,6 +983,7 @@ SocketPair::saveRtcpTransportCcPacket(uint8_t* buf, size_t len)
+             listRtcpTransportCcReports_.pop_front();
+         listRtcpTransportCcReports_.push_back(std::move(*report));
+     }
++    rtcpReceivedSinceLastWait_ = true;
+ 
+     cvRtcpPacketReadyToRead_.notify_one();
+ }
+diff --git a/src/media/socket_pair.h b/src/media/socket_pair.h
+index 35703cc27..fe050ac58 100644
+--- a/src/media/socket_pair.h
++++ b/src/media/socket_pair.h
+@@ -343,6 +343,7 @@ private:
+     std::list<TransportCcFeedback> listRtcpTransportCc_;
+     std::list<TransportCcReport> listRtcpTransportCcReports_;
+     std::mutex rtcpInfo_mutex_;
++    bool rtcpReceivedSinceLastWait_ {false};
+     std::condition_variable cvRtcpPacketReadyToRead_;
+     static constexpr unsigned MAX_LIST_SIZE {10};
+ 

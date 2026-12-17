@@ -816,6 +816,8 @@ and **Decline**; an accepted one becomes a chat.
   On Android 14 and later, a call keeps its sound both ways when the screen goes off
   (Android cut a background app's microphone: Copper's service now also holds the
   microphone and camera during a call).
+  Phones run cooler in calls: libjami kept one processor core busy for the whole call once
+  the other side's bandwidth feedback came in (the iPhone got hot within two minutes).
 - 0.6.0.dev11 (2026-12-13): an invitation to a group whose only other member is someone
   you already chat with (a group made on the phone with you) shows in Chats; it was taken
   for a duplicate of your chat with them and hidden, before and after accepting.

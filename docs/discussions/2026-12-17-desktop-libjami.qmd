@@ -17,6 +17,10 @@ cannot be patched, and D-35 waits for an upstream fix Arch does not ship yet. Co
 only the library, not the Jami app (`jami-qt`); the only reason for Arch's package is
 D-1's "same data as the Jami app, one at a time".
 
+**Another case, same evening**: the phones' patch 0008 (upstream's fix of 2026-11-24 for
+an RTCP loop that keeps a core busy for the whole call once the other side sends
+bandwidth feedback) is not in Arch's 20260917 either, so desktop calls keep that loop.
+
 **What stays either way**: compatibility with Jami on the network (contacts on the Jami
 apps, your own devices). The phones already run a newer libjami and talk to the laptop.
 
