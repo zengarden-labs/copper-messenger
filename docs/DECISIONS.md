@@ -2,6 +2,9 @@
 
 ## Proposed
 
+- D-36 The desktop links Copper's own libjami (the phones' commit and patches) instead of
+  Arch's `jami-daemon`; D-1 then no longer shares files with the Jami app on the same
+  machine. (Diego, 2026-12-17; discussion 2026-12-17-desktop-libjami, needs dzanaga.)
 - D-14 Presence: Jami's reachability is a faint dot; Copper users exchange active/away
   (full green dot, "active now", "away since", "seen"); invisible sends nothing.
   (User, 2026-10-28.)

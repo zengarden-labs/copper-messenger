@@ -1,0 +1,70 @@
+---
+title: "Copper's own libjami on the desktop (D-1 revisited)"
+date: 2026-12-17
+lang: en
+---
+
+# How to read
+
+Under each question there is a `- [ ] A:` line: tick it to agree, add a detail, or leave
+it unticked and write to change the proposal.
+
+**Why now** (Diego, 2026-12-17, in chat): the phones build their own libjami (upstream
+commit of 2026-11-23 and our patches 0001–0004, `mobile/libjami-patches/`); the desktop
+links Arch's `jami-daemon` (20260917). Fixes therefore reach the phones and not the
+desktop: today's profile fix had to be written in Copper because the laptop's libjami
+cannot be patched, and D-35 waits for an upstream fix Arch does not ship yet. Copper needs
+only the library, not the Jami app (`jami-qt`); the only reason for Arch's package is
+D-1's "same data as the Jami app, one at a time".
+
+**What stays either way**: compatibility with Jami on the network (contacts on the Jami
+apps, your own devices). The phones already run a newer libjami and talk to the laptop.
+
+# 1. The desktop links Copper's own libjami
+
+The desktop builds and links the same libjami as the phones (one upstream commit, the same
+patches), statically, as the phones do. Arch's `jami-daemon` is no longer needed.
+
+- [ ] A:
+
+# 2. D-1 becomes
+
+"Copper is a Jami client: its own libjami in process (one version and set of patches on
+every platform); it speaks Jami's network with any Jami app, but does not share its files
+with the Jami app on the same machine." Running the Jami app alongside is not supported.
+
+- [ ] A:
+
+# 3. The data folder
+
+Copper moves `~/.local/share/jami` (and `~/.config/jami`, `~/.cache/jami`) into its own
+folders (`~/.local/share/copper/jami`, …) on the first start with its own libjami, after a
+backup of the account archives. Moved, not copied: two copies would be the same device
+twice on the network. The Jami app, if still installed, then starts empty.
+
+- [ ] A:
+
+# 4. How a user gets it
+
+Copper's releases carry libjami inside the `copper` binary (built on the build machine,
+like the APK); `scripts/install.sh` and the README stop asking for `jami-daemon`. Building
+Copper from source builds libjami once (`scripts/libjami.sh desktop`, about 20 minutes),
+then reuses it.
+
+- [ ] A:
+
+# 5. Updating libjami
+
+One pinned upstream commit for all platforms, moved on purpose (when a fix matters, or
+about monthly), with our patches in one folder (`libjami-patches/`, out of `mobile/`). A
+patch is dropped when upstream has the same fix.
+
+- [ ] A:
+
+# 6. dzanaga
+
+D-1 is decided and Daniele owns the repository: nothing changes before he agrees. I write
+him a short summary (this discussion's link and the reasons) for you to send, or you ask
+him yourself?
+
+- [ ] A:
