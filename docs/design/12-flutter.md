@@ -291,3 +291,8 @@ list never takes it for a one-to-one chat), then `addConversationMember` for eac
 (`Library/Caches/jami` on iOS), started again past 5 MB. On an iPhone it can be read over
 USB with `afcclient --container <signed bundle id>` (`get /Library/Caches/jami/jami.log`);
 on Android only from a debug build (`adb shell run-as`; a release build keeps it private).
+**Stuck daemon calls** (2026-12-17): on the iPhone, libjami twice stopped answering (no
+send, no account import, while its network went on): one call blocked inside it, and the
+others queued behind it until Flutter's workers were all waiting. `copper_jami::watch_calls`
+writes a call stuck 15 s to `copper-stuck.log` (cache folder) and stops the app after 60 s,
+so iOS keeps a crash report with every thread (`idevicecrashreport -k -e -f Runner <dir>`).

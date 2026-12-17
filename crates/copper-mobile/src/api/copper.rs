@@ -386,6 +386,9 @@ pub fn start(paths: AppPaths) -> Result<()> {
         let _ = std::fs::remove_file(&log);
     }
     let _ = copper_jami::log_to_file(&log.to_string_lossy());
+    // A daemon call that never returns: written down, and after a minute the app stops,
+    // leaving a crash report with every thread (seen on the iPhone, 2026-12-17).
+    copper_jami::watch_calls(&std::path::Path::new(&paths.cache).join("copper-stuck.log"), std::time::Duration::from_secs(60));
     for id in copper_jami::accounts().unwrap_or_default() {
         phone_settings(&id);
     }

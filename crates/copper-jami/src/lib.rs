@@ -138,6 +138,7 @@ pub fn call(method: &str, args: Value) -> Result<Value> {
         bail!("{method}: the Jami daemon is not running");
     }
     let req = CString::new(json!({ "m": method, "a": args }).to_string())?;
+    let _watched = watch::Watched::new(method);
     // SAFETY: the shim returns a malloc'd NUL-terminated string that we free below.
     let out = unsafe { copper_jami_call(req.as_ptr()) };
     if out.is_null() {
@@ -803,4 +804,94 @@ mod gpu_tests {
         assert!(!gpu_size(""));
         assert!(!gpu_size("axb"));
     }
+}
+
+/// A watch on daemon calls that never return (seen on the iPhone: one call blocked inside
+/// libjami, then every later one behind it). Off until [`watch_calls`].
+mod watch {
+    use std::collections::HashMap;
+    use std::io::Write;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::sync::{Mutex, OnceLock};
+    use std::time::{Duration, Instant};
+
+    struct Watch {
+        log: std::path::PathBuf,
+        abort_after: Duration,
+        calls: Mutex<HashMap<u64, (String, String, Instant)>>,
+    }
+
+    static WATCH: OnceLock<Watch> = OnceLock::new();
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+
+    pub struct Watched(Option<u64>);
+
+    impl Watched {
+        pub fn new(method: &str) -> Watched {
+            let Some(w) = WATCH.get() else { return Watched(None) };
+            let id = NEXT.fetch_add(1, Ordering::Relaxed);
+            let thread = format!("{:?}", std::thread::current().id());
+            if let Ok(mut c) = w.calls.lock() {
+                c.insert(id, (method.to_owned(), thread, Instant::now()));
+            }
+            Watched(Some(id))
+        }
+    }
+
+    impl Drop for Watched {
+        fn drop(&mut self) {
+            if let (Some(id), Some(w)) = (self.0, WATCH.get()) {
+                if let Ok(mut c) = w.calls.lock() {
+                    c.remove(&id);
+                }
+            }
+        }
+    }
+
+    fn note(w: &Watch, line: &str) {
+        let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&w.log) {
+            let _ = writeln!(f, "{at} {line}");
+        }
+    }
+
+    pub fn start(log: std::path::PathBuf, abort_after: Duration) {
+        if WATCH.set(Watch { log, abort_after, calls: Mutex::new(HashMap::new()) }).is_err() {
+            return;
+        }
+        std::thread::spawn(|| {
+            let w = WATCH.get().expect("set above");
+            let mut told = std::collections::HashSet::new();
+            loop {
+                std::thread::sleep(Duration::from_secs(5));
+                let stuck: Vec<_> = match w.calls.lock() {
+                    Ok(c) => c
+                        .iter()
+                        .filter(|(_, (_, _, t))| t.elapsed() > Duration::from_secs(15))
+                        .map(|(id, (m, th, t))| (*id, m.clone(), th.clone(), t.elapsed()))
+                        .collect(),
+                    Err(_) => continue,
+                };
+                for (id, m, th, waited) in &stuck {
+                    if told.insert(*id) {
+                        note(w, &format!("stuck: {m} on {th} for {}s", waited.as_secs()));
+                    }
+                }
+                if let Some((_, m, th, waited)) = stuck.iter().max_by_key(|s| s.3) {
+                    if *waited > w.abort_after {
+                        let all: Vec<_> = stuck.iter().map(|s| format!("{} ({}s)", s.1, s.3.as_secs())).collect();
+                        note(w, &format!("abort: {m} on {th} never returned; waiting: {}", all.join(", ")));
+                        // The crash report shows every thread's stack: who holds what.
+                        std::process::abort();
+                    }
+                }
+            }
+        });
+    }
+}
+
+/// Watch daemon calls: one stuck 15 s is written to `log`; one stuck `abort_after` stops
+/// the process (its crash report shows every thread). For the phones.
+pub fn watch_calls(log: &std::path::Path, abort_after: std::time::Duration) {
+    watch::start(log.to_owned(), abort_after);
 }
