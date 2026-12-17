@@ -93,12 +93,13 @@ class _ChatsScreenState extends State<ChatsScreen> {
                       Builder(builder: (context) {
                         final title = model.title(c);
                         final last = c.last;
-                        // The mock-up's rows: two lines beside a 56 px avatar, its copper rim; 14 px
-                        // between avatars (half the 28 they had, Diego 2026-12-17).
+                        // The mock-up's rows: two lines beside a 56 px avatar, its copper rim; rows
+                        // of 72 px, 16 between avatars (half the 32 they had, Diego 2026-12-17). The
+                        // tile does not grow for its leading: the minimum height sets the row.
                         return ListTile(
                           contentPadding: const EdgeInsets.fromLTRB(14, 3, 16, 3),
                           minVerticalPadding: 4,
-                          minTileHeight: 0,
+                          minTileHeight: 66,
                           leading: Initial(title, model: model, size: 56, seedKey: c.peers.length == 1 ? c.peers.first : c.id,
                               // Verdigris while it has unread messages (the mock-up's).
                               rim: c.unread > 0 ? l.verdigris : l.rim),
