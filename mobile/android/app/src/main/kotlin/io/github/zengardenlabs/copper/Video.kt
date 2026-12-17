@@ -608,6 +608,7 @@ object Video {
                 override fun onSurfaceCleanup() { disconnect(s) }
             })
         }
+        Log.i(TAG, "sink $id: ${width}x$height (was ${s.width}x${s.height}, window ${s.window != 0L})")
         if (s.width == width && s.height == height && s.window != 0L) return s.producer.id()
         s.width = width
         s.height = height

@@ -1,0 +1,50 @@
+--- a/src/media/video/video_receive_thread.cpp
++++ b/src/media/video/video_receive_thread.cpp
+@@ -106,6 +106,7 @@
+         }
+         if (displayMatrix)
+             av_frame_new_side_data_from_buf(frame->pointer(), AV_FRAME_DATA_DISPLAYMATRIX, displayMatrix.release());
++        decodedPicture_ = true;
+         publishFrame(std::static_pointer_cast<VideoFrame>(frame));
+     }));
+     videoDecoder_->setContextCallback([this]() {
+@@ -234,6 +235,18 @@
+         }
+     }
+     auto status = videoDecoder_->decode();
++    // Copper: until a first picture decodes, ask the sender for a keyframe once a second.
++    // A lost or early first keyframe left the receiver waiting for the sender's next one:
++    // the Android app showed nothing for 19 s of an iPhone's call (2026-12-17).
++    if (not decodedPicture_ and keyFrameRequestCallback_) {
++        const auto now = std::chrono::steady_clock::now();
++        if (now - lastPictureRequest_ >= std::chrono::seconds(1)) {
++            if (lastPictureRequest_ != std::chrono::steady_clock::time_point {})
++                JAMI_LOG("[{:p}] No picture decoded yet: requesting a keyframe", fmt::ptr(this));
++            lastPictureRequest_ = now;
++            keyFrameRequestCallback_();
++        }
++    }
+     if (status == MediaDemuxer::Status::EndOfFile) {
+         JAMI_LOG("[{:p}] End of file", fmt::ptr(this));
+         loop_.stop();
+--- a/src/media/video/video_receive_thread.h
++++ b/src/media/video/video_receive_thread.h
+@@ -28,6 +28,8 @@
+ #include "noncopyable.h"
+ #include "media/libav_utils.h"
+ 
++#include <atomic>
++#include <chrono>
+ #include <functional>
+ #include <string>
+ #include <climits>
+@@ -97,6 +99,9 @@
+     std::unique_ptr<MediaIOHandle> demuxContext_;
+     std::shared_ptr<SinkClient> sink_;
+     bool isVideoConfigured_ {false};
++    // Copper: whether a picture was decoded yet, and when a keyframe was last asked for.
++    std::atomic_bool decodedPicture_ {false};
++    std::chrono::steady_clock::time_point lastPictureRequest_ {};
+     uint16_t mtu_;
+     int rotation_ {0};
+ 

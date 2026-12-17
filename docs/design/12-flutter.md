@@ -179,7 +179,20 @@ encoder that cannot change its bitrate live (VideoToolbox) was restarted at ever
 libjami's bitrate adaptation, about once a second while the bitrate climbed; each restart
 starts a new stream, and the peer showed black, then a small picture (iPhone to the Jami
 app on Android, 2026-12-17). It now restarts for a change of a quarter or more, at most
-every 5 s (every 2 s for a drop of a third or more). Upstream restarts at every step.
+every 5 s (every 2 s for a drop of a third or more). Upstream restarts at every step. `0006-keyframe-until-first-picture`: until a first picture decodes, the
+receiver asks the sender for a keyframe once a second. libjami asked only when hardware
+decoding fell back, so a lost first keyframe left the Android app with nothing to show for
+19 s of an iPhone's call (and a box of the call's default 640×480, the "small picture",
+until the first picture gave the real size; 2026-12-17).
+
+**Diagnostics on the phones**: libjami's log is `jami.log` in the cache folder (on
+Android also in logcat, which `adb logcat` reads from a release build); Copper's own
+video lines are tagged `copper-video`. The iPhone writes `Library/Caches/copper-thermal.log`
+(Thermal in AppDelegate.swift): every 30 s and at each change, iOS's thermal state (no
+temperature is given to apps), Copper's processor use (1.0 = one core), the battery and
+its drain since unplugged. Read it with `afcclient --container <team>.io.github.zengardenlabs.copper.flutter get /Library/Caches/copper-thermal.log`.
+First reading (2026-12-17, a video call on Wi-Fi): 1.35 cores, thermal state fair after a
+minute and a half, serious after the call while charging.
 
 **Video calls (iOS)**: as the paused SwiftUI app did it. libjami knows one camera,
 `camera` (BGRA, 720×1280 portrait, 30 fps), added by Rust once libjami runs

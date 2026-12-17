@@ -12,6 +12,7 @@ import copper_native
   let notify = Notify()
   let calls = Calls()
   let video = Video()
+  let thermal = Thermal()
 
   override func application(
     _ application: UIApplication,
@@ -20,6 +21,7 @@ import copper_native
     notify.calls = calls
     notify.launch()
     video.launch()
+    thermal.launch()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
@@ -841,6 +843,92 @@ final class Sink: NSObject {
       }
       guard r == -1, fw > 0, fh > 0 else { return }
       makePool(fw, fh)
+    }
+  }
+}
+
+/// How warm the iPhone runs, for finding out what heats it (Diego, 2026-12-17: warm in a
+/// video call). iOS gives apps no temperature, only its thermal state; every 30 s and at
+/// each change of state a line goes to `Library/Caches/copper-thermal.log`: the time, the
+/// state, Copper's processor use since the line before (1.0 = one core busy), the
+/// battery's level and state, the drain since the phone was unplugged (percent an hour,
+/// over how many minutes: iOS gives the level in 1% steps, so it means something after a
+/// quarter of an hour), and whether the app is in front. Read it with afcclient.
+final class Thermal {
+  private var timer: Timer?
+  private var last = (wall: Date(), cpu: 0.0)
+  /// When the battery was last seen unplugged, and its level then.
+  private var unplugged: (at: Date, level: Float)?
+  private lazy var file: URL? = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
+    .appendingPathComponent("copper-thermal.log")
+
+  func launch() {
+    UIDevice.current.isBatteryMonitoringEnabled = true
+    last = (Date(), Self.cpuSeconds())
+    // Started again past 1 MB.
+    if let f = file, let size = try? f.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > 1 << 20 {
+      try? FileManager.default.removeItem(at: f)
+    }
+    write("start")
+    NotificationCenter.default.addObserver(
+      forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: .main
+    ) { [weak self] _ in self?.write("change") }
+    NotificationCenter.default.addObserver(
+      forName: UIDevice.batteryStateDidChangeNotification, object: nil, queue: .main
+    ) { [weak self] _ in self?.write("battery") }
+    timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in self?.write("tick") }
+  }
+
+  private static func cpuSeconds() -> Double {
+    var u = rusage()
+    getrusage(RUSAGE_SELF, &u)
+    func s(_ t: timeval) -> Double { Double(t.tv_sec) + Double(t.tv_usec) / 1e6 }
+    return s(u.ru_utime) + s(u.ru_stime)
+  }
+
+  private func write(_ why: String) {
+    let now = Date(), cpu = Self.cpuSeconds()
+    let wall = now.timeIntervalSince(last.wall)
+    let load = wall > 0.5 ? (cpu - last.cpu) / wall : 0
+    last = (now, cpu)
+    let state: String
+    switch ProcessInfo.processInfo.thermalState {
+    case .nominal: state = "nominal"
+    case .fair: state = "fair"
+    case .serious: state = "serious"
+    case .critical: state = "critical"
+    @unknown default: state = "unknown"
+    }
+    let d = UIDevice.current
+    let battery: String
+    switch d.batteryState {
+    case .charging: battery = "charging"
+    case .full: battery = "full"
+    case .unplugged: battery = "unplugged"
+    default: battery = "unknown"
+    }
+    var drain = "drain=-"
+    if d.batteryState == .unplugged, d.batteryLevel >= 0 {
+      let u = unplugged ?? (now, d.batteryLevel)
+      unplugged = u
+      let hours = now.timeIntervalSince(u.at) / 3600
+      if hours > 0 {
+        drain = String(format: "drain=%.1f%%/h over %.0fmin", Double(u.level - d.batteryLevel) * 100 / hours, hours * 60)
+      }
+    } else {
+      unplugged = nil
+    }
+    let front = UIApplication.shared.applicationState == .active ? "front" : "back"
+    let line = String(
+      format: "%@ %@ thermal=%@ cpu=%.2f battery=%.0f%% %@ %@ %@\n",
+      ISO8601DateFormatter().string(from: now), why, state, load, d.batteryLevel * 100, battery, drain, front)
+    guard let f = file, let data = line.data(using: .utf8) else { return }
+    if let h = try? FileHandle(forWritingTo: f) {
+      h.seekToEndOfFile()
+      h.write(data)
+      try? h.close()
+    } else {
+      try? data.write(to: f)
     }
   }
 }

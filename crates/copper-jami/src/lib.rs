@@ -498,6 +498,12 @@ pub fn log_to_file(path: &str) -> Result<()> {
     call("logging", json!(["file", path])).map(drop)
 }
 
+/// libjami's log in the system log too (Android's logcat, which `adb logcat` reads even
+/// from a release build; the file is private to the app).
+pub fn log_to_system() -> Result<()> {
+    call("logging", json!(["syslog", "on"])).map(drop)
+}
+
 pub fn set_composing(account: &str, conversation: &str, composing: bool) -> Result<()> {
     call("setIsComposing", json!([account, format!("swarm:{conversation}"), composing])).map(drop)
 }
