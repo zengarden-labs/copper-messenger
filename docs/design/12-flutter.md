@@ -286,3 +286,8 @@ the user's), as `crates/copper/src/github.rs` does. **Add** is `add_contact` (li
 `addContact`: the one-to-one conversation exists at once and the request is sent). The phone does not keep the desktop's GitHub pin. **New group** is `new_group`:
 `startConversation`, the title in its infos (members' names when none is typed, so the
 list never takes it for a one-to-one chat), then `addConversationMember` for each.
+
+**libjami's log** (2026-12-17): the app writes it to `jami.log` in its cache folder
+(`Library/Caches/jami` on iOS), started again past 5 MB. On an iPhone it can be read over
+USB with `afcclient --container <signed bundle id>` (`get /Library/Caches/jami/jami.log`);
+on Android with `adb shell run-as`.

@@ -479,6 +479,11 @@ pub fn count_interactions(account: &str, conversation: &str, to: &str, author: &
     typed("countInteractions", json!([account, conversation, to, "", author]))
 }
 
+/// libjami's log into `path` (empty: stop writing it).
+pub fn log_to_file(path: &str) -> Result<()> {
+    call("logging", json!(["file", path])).map(drop)
+}
+
 pub fn set_composing(account: &str, conversation: &str, composing: bool) -> Result<()> {
     call("setIsComposing", json!([account, format!("swarm:{conversation}"), composing])).map(drop)
 }

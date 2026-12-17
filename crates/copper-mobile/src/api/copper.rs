@@ -379,6 +379,13 @@ pub fn start(paths: AppPaths) -> Result<()> {
             }
         }
     })?;
+    // libjami's own log, for finding out what went wrong on a phone (`jami.log` in the
+    // cache folder; started again past 5 MB).
+    let log = std::path::Path::new(&paths.cache).join("jami.log");
+    if std::fs::metadata(&log).map(|m| m.len() > 5 << 20).unwrap_or(false) {
+        let _ = std::fs::remove_file(&log);
+    }
+    let _ = copper_jami::log_to_file(&log.to_string_lossy());
     for id in copper_jami::accounts().unwrap_or_default() {
         phone_settings(&id);
     }
