@@ -151,11 +151,16 @@ class _ConversationScreenState extends State<ConversationScreen> {
     if (ok != true || picked.isEmpty) return;
     final path = m.file == null ? null : model.pathOf(m.file!);
     try {
+      // A text says where it came from in its first line (a forwarded one keeps the first
+      // sender); a file goes as it is, with that line as a text before it.
+      final from = model.name(m.author);
+      final mark = '$forwardMark from $from';
       for (final c in picked) {
         if (path != null) {
+          await model.send(c, '$mark\n${m.file!.name}');
           await model.sendFile(c, path, m.file!.name);
         } else {
-          await model.send(c, m.text);
+          await model.send(c, forwardOf(m.text) != null ? m.text : '$mark\n${m.text}');
         }
       }
       if (mounted) {
@@ -469,7 +474,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
                                               ),
                                             ),
                                           ])
-                                        : Text(m.text, style: TextStyle(color: l.bright, fontSize: 16))
+                                        : _Text(model: model, text: m.text)
                                 : photo
                                     ? _Photo(model: model, chat: widget.chat, message: m)
                                     : sound
@@ -1060,5 +1065,33 @@ class _CommentsState extends State<CommentsSheet> {
         ),
       ),
     );
+  }
+}
+
+/// A text, with "Forwarded from …" above it when it was forwarded (its first line).
+class _Text extends StatelessWidget {
+  const _Text({required this.model, required this.text});
+  final CopperModel model;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = model.look, fwd = forwardOf(text);
+    final body = Text(fwd?.body ?? text, style: TextStyle(color: l.bright, fontSize: 16));
+    if (fwd == null) return body;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(Icons.forward, size: 14, color: l.quiet),
+        const SizedBox(width: 4),
+        Flexible(
+          child: Text(fwd.from.isEmpty ? 'Forwarded' : 'Forwarded from ${fwd.from}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: l.quiet, fontSize: 12, fontStyle: FontStyle.italic)),
+        ),
+      ]),
+      const SizedBox(height: 2),
+      body,
+    ]);
   }
 }

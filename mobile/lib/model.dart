@@ -102,12 +102,25 @@ bool shown(copper.Message m) =>
 /// A text its author deleted: the place stays, the text is gone (as on the desktop).
 bool deleted(copper.Message m) => m.kind == 'text/plain' && m.text.isEmpty;
 
+/// A forwarded text's first line (readable as it is in any Jami app): `↪ Forwarded from
+/// <name>`, then the text.
+const forwardMark = '↪ Forwarded';
+
+/// A forwarded text: who it came from (empty if not said) and the text itself.
+({String from, String body})? forwardOf(String text) {
+  if (!text.startsWith(forwardMark)) return null;
+  final nl = text.indexOf('\n');
+  if (nl < 0) return null;
+  final head = text.substring(forwardMark.length, nl).trim();
+  return (from: head.startsWith('from ') ? head.substring(5).trim() : '', body: text.substring(nl + 1));
+}
+
 /// A message in one line (the chat list).
 String preview(copper.Message m) {
   if (deleted(m)) return 'message deleted';
   if (cardOf(m.text) != null) return cardLine(m.text);
   final f = m.file;
-  if (f == null) return m.text;
+  if (f == null) return forwardOf(m.text)?.body ?? m.text;
   if (isVoice(f.name)) return 'voice message';
   if (isImage(f.name)) return 'photo';
   return 'file · ${f.name}';
@@ -428,7 +441,7 @@ class CopperModel extends ChangeNotifier {
   /// sync's history): a notification.
   void _notify(Chat c, copper.Message m) {
     final a = account;
-    if (a == null || m.author == a.uri || !shown(m) || c.isTranscript(m) || notifier.seen(c.id) || muted.contains(c.id)) {
+    if (a == null || m.author == a.uri || !shown(m) || c.isTranscript(m) || notifier.seen(c.id) || isMuted(c.id)) {
       return;
     }
     final at = m.timestamp * 1000;
@@ -498,21 +511,43 @@ class CopperModel extends ChangeNotifier {
       desktopTheme = v['desktopTheme'] as String? ?? desktopTheme;
       corners = v['corners'] as String? ?? corners;
       shape = v['shape'] as String? ?? shape;
-      muted = {...?(v['muted'] as List?)?.cast<String>()};
+      // Chat id → muted until (ms since the epoch; 0: until switched off). A list: the
+      // first version's, muted until switched off.
+      final mu = v['muted'];
+      if (mu is List) muted = {for (final id in mu.cast<String>()) id: 0};
+      if (mu is Map) muted = mu.map((k, x) => MapEntry(k, (x as num).toInt()));
     } catch (_) {}
   }
 
   void _saveSettings() {
     _settings?.writeAsString(
-        jsonEncode({'theme': themeChoice, 'desktopTheme': desktopTheme, 'corners': corners, 'shape': shape, 'muted': [...muted]}));
+        jsonEncode({'theme': themeChoice, 'desktopTheme': desktopTheme, 'corners': corners, 'shape': shape, 'muted': muted}));
   }
 
-  /// Chats whose messages make no notification (still counted as unread).
-  Set<String> muted = {};
+  /// Chats whose messages make no notification (still counted as unread): until when
+  /// (ms since the epoch; 0 until switched off).
+  Map<String, int> muted = {};
 
-  void setMuted(Chat c, bool on) {
-    on ? muted.add(c.id) : muted.remove(c.id);
-    if (on) notifier.clear(c.id);
+  /// [c] is muted now (a mute that ran out is dropped).
+  bool isMuted(String chat) {
+    final until = muted[chat];
+    if (until == null) return false;
+    if (until != 0 && until <= DateTime.now().millisecondsSinceEpoch) {
+      muted.remove(chat);
+      _saveSettings();
+      return false;
+    }
+    return true;
+  }
+
+  /// Mute [c] for [d] (null: until switched off), or unmute it ([on] false).
+  void setMuted(Chat c, bool on, {Duration? d}) {
+    if (on) {
+      muted[c.id] = d == null ? 0 : DateTime.now().add(d).millisecondsSinceEpoch;
+      notifier.clear(c.id);
+    } else {
+      muted.remove(c.id);
+    }
     _saveSettings();
     notifyListeners();
   }

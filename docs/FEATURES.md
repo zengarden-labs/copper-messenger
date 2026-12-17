@@ -684,10 +684,13 @@ and **Decline**; an accepted one becomes a chat.
   **Remove contact**, **Block** or **Leave group**, each asked first. A group's info has
   **Add people**: tick contacts to invite (2026-12-15).
 - A chat with unread messages has its picture's rim in verdigris (2026-12-15).
-- **Mute** (a chat's info): its messages make no notification but still count as unread;
-  Chats shows a crossed bell beside it. Kept on this phone only (2026-12-15).
-- **Forward** (long press on a message): tick one or more chats; a text is sent again,
-  a file once it is on the phone (2026-12-15).
+- **Mute** (a chat's info): for 1 hour, 8 hours, a day, a week or until switched off; its
+  messages make no notification but still count as unread, and Chats shows a crossed bell
+  beside it. Kept on this phone only (2026-12-15, durations 2026-12-17).
+- **Forward** (long press on a message): tick one or more chats. The text goes with a
+  first line "↪ Forwarded from <name>" (the phone shows it as a label above the text; the
+  desktop and other Jami apps show the line); a file, once on the phone, goes after that
+  line (2026-12-15, the mark 2026-12-17).
 - **Your profile**: Settings starts with your picture and name; **Edit** changes the name
   and picks a picture from the library, then **Move and zoom** frames it (drag, pinch; the
   circle shows what contacts see; Use) or removes it. Contacts get it, as

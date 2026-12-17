@@ -125,6 +125,54 @@ class _InfoScreenState extends State<InfoScreen> {
     }
   }
 
+  /// How long the chat stays muted, or what muting does.
+  String _muteLine() {
+    if (!model.isMuted(chat.id)) return 'Messages still count as unread';
+    final until = model.muted[chat.id] ?? 0;
+    if (until == 0) return 'Until you switch it off';
+    final t = DateTime.fromMillisecondsSinceEpoch(until), now = DateTime.now();
+    String two(int n) => n.toString().padLeft(2, '0');
+    final hm = '${two(t.hour)}:${two(t.minute)}';
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(t.year, t.month, t.day).difference(today).inDays;
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    return switch (day) {
+      0 => 'Until $hm',
+      1 => 'Until tomorrow $hm',
+      < 7 => 'Until ${days[t.weekday - 1]} $hm',
+      _ => 'Until ${t.day}/${t.month} $hm',
+    };
+  }
+
+  /// Mute for how long: a few choices.
+  Future<void> _mute() async {
+    final l = model.look;
+    const choices = [
+      ('1 hour', Duration(hours: 1)),
+      ('8 hours', Duration(hours: 8)),
+      ('1 day', Duration(days: 1)),
+      ('1 week', Duration(days: 7)),
+      ('Until I switch it off', null),
+    ];
+    final pick = await showModalBottomSheet<int>(
+      context: context,
+      backgroundColor: l.bar,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(l.radius))),
+      builder: (context) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+            child: Text('Mute for', style: TextStyle(color: l.bright, fontSize: 16, fontWeight: FontWeight.w700)),
+          ),
+          for (final (i, (label, _)) in choices.indexed)
+            ListTile(title: Text(label), onTap: () => Navigator.pop(context, i)),
+        ]),
+      ),
+    );
+    if (pick == null) return;
+    model.setMuted(chat, true, d: choices[pick].$2);
+  }
+
   /// Back to Chats once the chat is gone.
   void _gone() {
     if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
@@ -187,9 +235,9 @@ class _InfoScreenState extends State<InfoScreen> {
             SwitchListTile(
               secondary: Icon(Icons.notifications_off_outlined, color: l.accent),
               title: const Text('Mute notifications'),
-              subtitle: Text('Messages still count as unread', style: TextStyle(color: l.quiet, fontSize: 12)),
-              value: model.muted.contains(chat.id),
-              onChanged: (v) => model.setMuted(chat, v),
+              subtitle: Text(_muteLine(), style: TextStyle(color: l.quiet, fontSize: 12)),
+              value: model.isMuted(chat.id),
+              onChanged: (v) => v ? _mute() : model.setMuted(chat, false),
             ),
             head('Photos (${photos.length})${chat.complete ? '' : ' …'}'),
             if (photos.isEmpty)
