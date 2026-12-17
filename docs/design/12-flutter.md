@@ -302,5 +302,7 @@ so iOS keeps a crash report with every thread (`idevicecrashreport -k -e -f Runn
 conversation id); `chats` is the one in use's. A chat is asked for its latest
 messages once: libjami hands each message to a client once (`loadedHistory_`), so asking
 again returns the next older ones (switching accounts went further back each time).
-Another account's calls, requests and notifications wait until it is in use.
+Another account's calls, requests and notifications wait until it is in use. Contacts'
+names and pictures come from every account's `profiles/` (`names()`), the newest copy of
+each: a contact sends a new profile to one account's device before another's.
 

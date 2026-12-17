@@ -595,19 +595,37 @@ pub struct PeerName {
 pub fn names(account: String) -> Vec<PeerName> {
     use base64::Engine;
     let Some(files) = FILES.get() else { return Vec::new() };
-    let dir = std::path::Path::new(files).join(&account).join("profiles");
     let decode = |s: &str| {
         let s = s.trim_end_matches('=');
         base64::engine::general_purpose::STANDARD_NO_PAD.decode(s).or_else(|_| base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(s)).ok()
     };
-    std::fs::read_dir(dir)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter_map(|e| {
+    // Every account's copies (`account`'s first): a contact sends its new profile to one
+    // account's device and not yet to another's on the same phone; the newest one wins.
+    let root = std::path::Path::new(files);
+    let mut dirs = vec![root.join(&account).join("profiles")];
+    for e in std::fs::read_dir(root).into_iter().flatten().flatten() {
+        let d = e.path().join("profiles");
+        if d.is_dir() && !dirs.contains(&d) {
+            dirs.push(d);
+        }
+    }
+    let mut newest: std::collections::HashMap<String, (std::time::SystemTime, std::path::PathBuf)> = Default::default();
+    for dir in dirs {
+        for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
             let path = e.path();
-            let uri = String::from_utf8(decode(path.file_stem()?.to_str()?)?).ok()?;
+            let Some(uri) = path.file_stem().and_then(|s| s.to_str()).and_then(decode).and_then(|b| String::from_utf8(b).ok()) else {
+                continue;
+            };
             let uri = bare(&uri).to_owned();
+            let at = e.metadata().and_then(|m| m.modified()).unwrap_or(std::time::UNIX_EPOCH);
+            if newest.get(&uri).is_none_or(|(t, _)| at > *t) {
+                newest.insert(uri, (at, path));
+            }
+        }
+    }
+    newest
+        .into_iter()
+        .filter_map(|(uri, (_, path))| {
             let text = std::fs::read_to_string(&path).ok()?;
             let name = vcard_name(&text).unwrap_or_default();
             let photo = vcard_photo(&text).and_then(|b| keep_photo(&uri, &b)).unwrap_or_default();
