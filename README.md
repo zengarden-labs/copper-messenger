@@ -5,7 +5,8 @@ client for [Jami](https://jami.net), written in Rust with [GPUI](https://www.gpu
 same network, accounts and history as the Jami apps, so a Copper user talks to anyone on
 Jami (Linux, Windows, macOS, Android, iOS).
 
-It is a pre-release: it changes often, and it runs on Omarchy only for now.
+It is a pre-release: it changes often. It runs on Omarchy, and on macOS built from source
+(a first build, `docs/design/13-platforms.md`); Windows comes later, from the same code.
 
 ![A conversation](docs/screenshots/chat.png)
 

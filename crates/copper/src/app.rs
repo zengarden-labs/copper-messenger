@@ -22,7 +22,7 @@ use crate::composer::{Attach, Composer, Edited, Submit};
 use crate::desk::{After, Desk};
 use crate::ipc::Pending;
 use crate::model::{bare_uri, Call, CallState, FileRef, Model};
-use crate::hypr::Shape;
+use copper_platform::window::Shape;
 use crate::presence::{Presence, State, Wire};
 use crate::tray::{Look, Tray, TrayAction};
 use crate::theme::Theme;
@@ -561,14 +561,9 @@ pub struct ConvFile {
     pub msg: Option<(String, FileRef)>,
 }
 
-/// Into the desktop's trash (`gio trash`), so a deletion can be undone.
+/// Into the desktop's trash, so a deletion can be undone.
 pub fn trash(path: &std::path::Path) -> std::io::Result<()> {
-    let out = std::process::Command::new("gio").arg("trash").arg(path).output()?;
-    if out.status.success() {
-        Ok(())
-    } else {
-        Err(std::io::Error::other(String::from_utf8_lossy(&out.stderr).trim().to_owned()))
-    }
+    copper_platform::trash(path)
 }
 
 /// Folders first, then by name; dot files hidden (Syncthing's own among them).
@@ -1004,16 +999,7 @@ pub struct TranscriberInfo {
 }
 
 pub fn download_dir() -> std::path::PathBuf {
-    let home = std::env::var_os("HOME").map(std::path::PathBuf::from).unwrap_or_default();
-    let base = std::process::Command::new("xdg-user-dir")
-        .arg("DOWNLOAD")
-        .env("HOME", &home)
-        .output()
-        .ok()
-        .map(|o| std::path::PathBuf::from(String::from_utf8_lossy(&o.stdout).trim()))
-        .filter(|p| p.is_absolute() && *p != home)
-        .unwrap_or_else(|| home.join("Downloads"));
-    base.join("copper")
+    copper_platform::dirs::downloads().join("copper")
 }
 
 /// `dir/name`, or `dir/name (2).ext` and so on when that exists. The name loses any path.
@@ -1030,15 +1016,10 @@ fn free_path(dir: &std::path::Path, name: &str) -> std::path::PathBuf {
     (2..).map(|n| dir.join(format!("{stem} ({n}){ext}"))).find(|p| !p.exists()).expect("a free name")
 }
 
-/// Is the Jami Qt client running? It would share our accounts, and two daemons on the
-/// same data corrupt it.
+/// Is the Jami app (the Qt client) running? It would share our accounts, and two daemons
+/// on the same data corrupt it.
 pub fn qt_client_running() -> bool {
-    std::fs::read_dir("/proc")
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter_map(|e| std::fs::read_to_string(e.path().join("comm")).ok())
-        .any(|c| c.trim() == "jami")
+    copper_platform::process::running(copper_platform::JAMI_APP)
 }
 
 /// The daemon was started in this process (libjami cannot start twice in one).
@@ -1054,7 +1035,7 @@ fn restart() -> std::io::Error {
     };
     let mut cmd = std::process::Command::new(exe);
     cmd.args(std::env::args_os().skip(1));
-    if crate::hypr::hidden() {
+    if copper_platform::window::hidden() {
         cmd.env("COPPER_HIDDEN", "1");
     } else {
         cmd.env_remove("COPPER_HIDDEN");
@@ -1075,7 +1056,7 @@ fn guard_qt() -> bool {
 
 /// Show the window, also when closing it had hidden it.
 fn raise(window: &mut Window) {
-    crate::hypr::show_as(crate::hypr::shape());
+    copper_platform::window::show_as(copper_platform::window::shape());
     window.activate_window();
 }
 
@@ -1089,12 +1070,7 @@ fn notify_with(title: &str, body: &str, icon: Option<&std::path::Path>) {
     if own_profile() && std::env::var_os("COPPER_NOTIFY").is_none() {
         return;
     }
-    let icon = icon.map(|p| p.to_string_lossy().into_owned()).unwrap_or_else(|| "internet-chat".into());
-    let _ = std::process::Command::new("notify-send")
-        .args(["-a", "Copper", "-i", &icon, title, body])
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .spawn();
+    copper_platform::notify(title, body, icon);
 }
 
 impl Copper {
@@ -1311,20 +1287,20 @@ impl Copper {
         j.configure_inputs(cx);
         j.boot(cx);
         // Started in the tray: the window maps into `special:copper` (a rule on its first
-        // title, see `hypr::start_hidden`), or is hidden once mapped; then it takes its
+        // title, see `copper_platform::window::start_hidden`), or is hidden once mapped; then it takes its
         // real title. A new account shows the window to be created.
-        if crate::hypr::START_HIDDEN.load(Ordering::SeqCst) {
+        if copper_platform::window::START_HIDDEN.load(Ordering::SeqCst) {
             let onboarding = j.gate == Gate::Onboarding;
             cx.spawn_in(window, async move |_, cx| {
                 for _ in 0..20 {
                     cx.background_executor().timer(Duration::from_millis(100)).await;
-                    if crate::hypr::hidden() || crate::hypr::hide() {
+                    if copper_platform::window::hidden() || copper_platform::window::hide() {
                         break;
                     }
                 }
                 let _ = cx.update(|window, _| window.set_window_title("Copper"));
                 if onboarding {
-                    crate::hypr::show_as(Shape::Full);
+                    copper_platform::window::show_as(Shape::Full);
                 }
             })
             .detach();
@@ -1859,7 +1835,7 @@ impl Copper {
         self.open_outside_checked(path, cx);
     }
 
-    /// xdg-open, but never on the real desktop from a test profile.
+    /// Open with the default app, but never on the real desktop from a test profile.
     pub fn open_outside_checked(&mut self, path: &std::path::Path, cx: &mut Context<Self>) {
         if own_profile() {
             return self.show_flash(format!("would open {} (skipped in a test profile)", path.display()), cx);
@@ -3047,10 +3023,7 @@ impl Copper {
 
     /// The daemon's folder for this account.
     fn account_dir(&self) -> Option<std::path::PathBuf> {
-        let data = std::env::var_os("XDG_DATA_HOME")
-            .map(std::path::PathBuf::from)
-            .or_else(|| std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".local/share")))?;
-        Some(data.join("jami").join(&self.model.account))
+        Some(copper_platform::dirs::jami()?.join(&self.model.account))
     }
 
     /// Where a file of a conversation is on disk, once received or sent: the daemon links
@@ -3822,7 +3795,7 @@ impl Copper {
                         self.show_flash(format!("Copper {} is installed: restarting", copper_quick::version::pretty(&v)), cx);
                         // The new version starts once this one has left Jami's data.
                         let shim = crate::setup::exe();
-                        let hidden = if crate::hypr::hidden() { " --hidden" } else { "" };
+                        let hidden = if copper_platform::window::hidden() { " --hidden" } else { "" };
                         let _ = std::process::Command::new("sh").arg("-c").arg(format!("sleep 2; exec '{}'{hidden}", shim.display())).stdin(std::process::Stdio::null()).spawn();
                         self.leave();
                         cx.quit();
@@ -4355,25 +4328,25 @@ impl Copper {
     /// Share the desktop with a conversation's peer without a call.
     /// The tray icon or Super+Alt+M: show the window, or hide it when it has the focus.
     pub fn toggle_window(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if crate::hypr::hidden() || !crate::hypr::focused() {
+        if copper_platform::window::hidden() || !copper_platform::window::focused() {
             raise(window);
         } else {
-            crate::hypr::hide();
+            copper_platform::window::hide();
         }
         cx.notify();
     }
 
     /// From the compact panel to the full window.
     pub fn pop_out(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        crate::hypr::set_shape(Shape::Full);
+        copper_platform::window::set_shape(Shape::Full);
         raise(window);
         cx.notify();
     }
 
     /// Back into the tray; the next show is the compact panel.
     pub fn pop_in(&mut self, cx: &mut Context<Self>) {
-        crate::hypr::set_shape(Shape::Compact);
-        crate::hypr::hide();
+        copper_platform::window::set_shape(Shape::Compact);
+        copper_platform::window::hide();
         cx.notify();
     }
 
@@ -5755,7 +5728,7 @@ impl Copper {
         if self.quick.close_quits {
             self.leave();
             cx.quit();
-        } else if !crate::hypr::hide() {
+        } else if !copper_platform::window::hide() {
             self.show_flash("the window cannot be hidden here: Ctrl+Q quits", cx);
         }
     }
@@ -8513,7 +8486,7 @@ impl Copper {
     }
 
     pub fn open_outside(path: &std::path::Path) {
-        let _ = std::process::Command::new("xdg-open").arg(path).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn();
+        let _ = copper_platform::open(path);
     }
 
     pub fn file_clicked(&mut self, conv: &str, interaction: &str, file: &FileRef, cx: &mut Context<Self>) {
@@ -8524,11 +8497,7 @@ impl Copper {
             return;
         }
         if let Some(p) = self.saved_file(conv, &file.id) {
-            let _ = std::process::Command::new("xdg-open")
-                .arg(p)
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .spawn();
+            let _ = copper_platform::open(p);
             return;
         }
         match self.downloads.get(&file.id) {
@@ -8637,18 +8606,9 @@ mod files_tests {
     }
 }
 
-/// The user's Pictures folder (XDG), or ~/Pictures.
+/// The user's Pictures folder.
 fn pictures_dir() -> std::path::PathBuf {
-    let home = std::env::var_os("HOME").map(std::path::PathBuf::from).unwrap_or_default();
-    std::process::Command::new("xdg-user-dir")
-        .arg("PICTURES")
-        .output()
-        .ok()
-        .and_then(|o| String::from_utf8(o.stdout).ok())
-        .map(|s| s.trim().to_owned())
-        .filter(|s| !s.is_empty() && std::path::Path::new(s) != home)
-        .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| home.join("Pictures"))
+    copper_platform::dirs::pictures()
 }
 
 /// Local time as 20261201-153000, for file names.

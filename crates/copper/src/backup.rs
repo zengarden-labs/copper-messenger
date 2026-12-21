@@ -27,7 +27,7 @@ struct Scratch(PathBuf);
 
 impl Scratch {
     fn new(name: &str) -> Result<Scratch> {
-        let dir = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).unwrap_or_else(std::env::temp_dir).join("copper-backup");
+        let dir = copper_platform::dirs::runtime().unwrap_or_else(std::env::temp_dir).join("copper-backup");
         std::fs::create_dir_all(&dir)?;
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700))?;
@@ -226,9 +226,15 @@ pub fn status() -> String {
     }
 }
 
+/// Local time as 2026-12-21 17:35.
 fn date(unix: u64) -> String {
-    let out = std::process::Command::new("date").args(["-d", &format!("@{unix}"), "+%Y-%m-%d %H:%M"]).output();
-    out.ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned()).unwrap_or_else(|| unix.to_string())
+    let t = unix as libc::time_t;
+    // SAFETY: `localtime_r` writes into the `tm` we own.
+    let mut tm: libc::tm = unsafe { std::mem::zeroed() };
+    if unsafe { libc::localtime_r(&t, &mut tm) }.is_null() {
+        return unix.to_string();
+    }
+    format!("{:04}-{:02}-{:02} {:02}:{:02}", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min)
 }
 
 #[cfg(test)]

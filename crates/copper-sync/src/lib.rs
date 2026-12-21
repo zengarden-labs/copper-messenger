@@ -417,16 +417,10 @@ impl Drop for Syncthing {
 /// argument, so the user's own Syncthing is never touched.
 fn stale_pids(home: &Path) -> Vec<i32> {
     let want = format!("--home={}", home.display());
-    let Ok(dir) = std::fs::read_dir("/proc") else { return Vec::new() };
-    dir.filter_map(|e| e.ok()?.file_name().to_str()?.parse::<i32>().ok())
-        .filter(|pid| {
-            std::fs::read(format!("/proc/{pid}/cmdline"))
-                .map(|c| {
-                    let args: Vec<&[u8]> = c.split(|b| *b == 0).collect();
-                    args.first().is_some_and(|a| a.ends_with(b"syncthing")) && args.iter().any(|a| *a == want.as_bytes())
-                })
-                .unwrap_or(false)
-        })
+    copper_platform::process::list()
+        .into_iter()
+        .filter(|p| p.args.first().is_some_and(|a| a.ends_with(b"syncthing")) && p.args.iter().any(|a| a == want.as_bytes()))
+        .map(|p| p.pid)
         .collect()
 }
 

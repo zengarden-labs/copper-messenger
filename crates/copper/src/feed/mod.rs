@@ -814,20 +814,17 @@ impl State {
     }
 }
 
-fn xdg(var: &str, fallback: &str) -> PathBuf {
-    std::env::var_os(var)
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(fallback)))
-        .unwrap_or_else(|| PathBuf::from("."))
+fn or_here(dir: Option<PathBuf>) -> PathBuf {
+    dir.unwrap_or_else(|| PathBuf::from("."))
 }
 
 pub fn dir() -> PathBuf {
-    xdg("XDG_CONFIG_HOME", ".config").join("copper/feed")
+    or_here(copper_platform::dirs::config()).join("copper/feed")
 }
 
 /// Pictures of cards, downloaded once.
 pub fn image_dir() -> PathBuf {
-    xdg("XDG_CACHE_HOME", ".cache").join("copper/feed")
+    or_here(copper_platform::dirs::cache()).join("copper/feed")
 }
 
 fn state_path(account: &str) -> PathBuf {
@@ -883,7 +880,7 @@ pub struct Usage {
 }
 
 fn usage_path(account: &str) -> PathBuf {
-    xdg("XDG_DATA_HOME", ".local/share").join("copper/feed").join(format!("{account}-usage.jsonl"))
+    or_here(copper_platform::dirs::data()).join("copper/feed").join(format!("{account}-usage.jsonl"))
 }
 
 pub fn log_usage(account: &str, u: &Usage) {

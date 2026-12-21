@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/hypr-capture", "crates/copper-jami", "crates/copper-theme", "crates/copper-desk", "crates/copper-quick", "crates/copper-sync", "crates/copper-backup", "crates/copper", "crates/copper-mobile"]
+members = ["crates/hypr-capture", "crates/copper-jami", "crates/copper-theme", "crates/copper-desk", "crates/copper-quick", "crates/copper-sync", "crates/copper-backup", "crates/copper-platform", "crates/copper", "crates/copper-mobile"]
 
 [workspace.package]
 edition = "2021"

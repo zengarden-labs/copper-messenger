@@ -68,7 +68,11 @@ pub struct Share {
 }
 
 impl Share {
-    pub fn start(_token: String, _source: Source, _events: impl Fn(ShareEvent) + Send + Sync + 'static) -> Result<Share> {
+    pub fn start(
+        _token: String,
+        _source: Source,
+        _events: impl Fn(ShareEvent) + Send + Sync + 'static,
+    ) -> Result<Share> {
         bail!(NOT_HERE)
     }
 

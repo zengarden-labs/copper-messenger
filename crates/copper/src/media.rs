@@ -360,7 +360,7 @@ pub fn cue_at(cues: &[Cue], pos: f64) -> Option<&str> {
 
 fn cache_path(file_id: &str, ext: &str) -> Option<PathBuf> {
     let safe: String = file_id.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.' { c } else { '_' }).collect();
-    let cache = std::env::var_os("XDG_CACHE_HOME").map(PathBuf::from).or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))?;
+    let cache = copper_platform::dirs::cache()?;
     Some(cache.join("copper/transcripts").join(format!("{safe}.{ext}")))
 }
 

@@ -319,7 +319,7 @@ impl Copper {
                     ),
             )
             .on_click(cx.listener(move |_, _, _, _| {
-                let _ = std::process::Command::new("xdg-open").arg(&open).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn();
+                let _ = copper_platform::open(&open);
             }))
             .into_any_element()
     }

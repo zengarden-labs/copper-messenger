@@ -75,7 +75,7 @@ struct Settings {
 }
 
 fn settings_path() -> Option<PathBuf> {
-    Some(std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?.join("copper/sync.toml"))
+    Some(copper_platform::dirs::config()?.join("copper/sync.toml"))
 }
 
 fn settings() -> Settings {
@@ -103,9 +103,7 @@ pub fn set_on(account: &str, on: bool) -> Result<()> {
 
 /// Syncthing's home for an account: under Copper's data, never the user's Syncthing.
 pub fn home(account: &str) -> PathBuf {
-    let data = std::env::var_os("XDG_DATA_HOME")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
+    let data = copper_platform::dirs::data()
         .unwrap_or_else(|| PathBuf::from("/tmp"));
     data.join("copper/syncthing").join(account)
 }
@@ -177,7 +175,7 @@ pub fn saved(account: &str) -> Option<Vec<u8>> {
 
 /// Where a restore leaves the sync state of an account, until the user answers.
 pub fn restored_path(uri: &str) -> Option<PathBuf> {
-    let data = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))?;
+    let data = copper_platform::dirs::data()?;
     Some(data.join("copper/restored-sync").join(format!("{uri}.json")))
 }
 

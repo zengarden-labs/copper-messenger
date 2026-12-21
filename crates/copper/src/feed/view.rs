@@ -465,7 +465,7 @@ impl Copper {
         if crate::app::own_profile() {
             return self.show_flash(format!("would open {url} (skipped in a test profile)"), cx);
         }
-        let _ = std::process::Command::new("xdg-open").arg(url).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn();
+        let _ = copper_platform::open(url);
     }
 
     /// "send to…": the card into a chat.

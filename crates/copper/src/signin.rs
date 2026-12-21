@@ -103,7 +103,7 @@ pub struct Auto {
 pub const EVERY: u64 = 24 * 3600;
 
 fn auto_path() -> Option<PathBuf> {
-    Some(std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?.join("copper/backup.toml"))
+    Some(copper_platform::dirs::config()?.join("copper/backup.toml"))
 }
 
 impl Auto {

@@ -50,7 +50,7 @@ impl Copper {
             "" | "TRYING" | "INITIALIZING" => t.yellow,
             _ => t.red,
         };
-        let full = crate::hypr::shape() == crate::hypr::Shape::Full;
+        let full = copper_platform::window::shape() == copper_platform::window::Shape::Full;
         let small = |id: &'static str, g: Icon, on: bool, hint: String| {
             div()
                 .id(id)
@@ -144,7 +144,7 @@ impl Copper {
                 let name = if self.model.my_name.is_empty() { "jami".to_owned() } else { self.model.my_name.clone() };
                 let handle = if self.model.username.is_empty() { "no username yet".to_owned() } else { format!("@{}", self.model.username) };
                 let invisible = self.quick.invisible;
-                let full = crate::hypr::shape() == crate::hypr::Shape::Full;
+                let full = copper_platform::window::shape() == copper_platform::window::Shape::Full;
                 // Beside the picture that opened it: above it on the compact panel's
                 // bottom bar, to its right at the foot of the rail.
                 menu_box(t)

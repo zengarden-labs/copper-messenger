@@ -14,6 +14,12 @@ fn main() {
             panic!("COPPER_JAMI_STATIC: set it to libjami's static build for {os} (android/build.sh libs)")
         });
         static_jami(&dir, &os);
+    } else if os == "macos" {
+        // macOS has no libjami package: Copper's own, as the phones (macos/build.sh).
+        match std::env::var("COPPER_JAMI_STATIC") {
+            Ok(dir) => static_jami(&dir, &os),
+            Err(_) => println!("cargo:warning=COPPER_JAMI_STATIC is not set (macos/build.sh prints it): the shim is left out"),
+        }
     } else if std::path::Path::new("/usr/include/jami/jami.h").exists() {
         system_jami();
     } else {
@@ -45,20 +51,23 @@ fn static_jami(dir: &str, os: &str) {
     b.cpp(true)
         .std("c++20")
         .file("shim/jami_shim.cpp")
-        .file("shim/mobile.cpp")
-        .file("shim/audio.cpp")
         .include(format!("{dir}/include/jami"))
         .include(format!("{dir}/include"))
         // The phones' libjami is newer than Arch's: exposed services are "shared" there.
         .define("COPPER_JAMI_SHARED_SERVICES", None)
         .warnings(false);
+    if os == "android" || os == "ios" {
+        // The phones' paths, audio and camera come from the app (a desktop's libjami finds
+        // its folders, sound and cameras itself).
+        b.file("shim/mobile.cpp").file("shim/audio.cpp");
+    }
     if os == "android" {
         // The camera and decoded video through Video.kt (JNI).
         b.file("shim/android_video.cpp");
         // libjami's archives were built against the NDK's libc++; linked statically, so
         // the app needs no libc++_shared.so of its own.
         b.cpp_link_stdlib("c++_static");
-    } else {
+    } else if os == "ios" {
         // The camera, run by the app (AppDelegate.swift).
         b.file("shim/ios_video.cpp");
     }
@@ -90,6 +99,19 @@ fn static_jami(dir: &str, os: &str) {
     if os == "android" {
         println!("cargo:rustc-link-lib=dylib=c++abi");
         for l in ["android", "log", "GLESv2", "EGL", "dl", "mediandk", "aaudio", "m"] {
+            println!("cargo:rustc-link-lib=dylib={l}");
+        }
+    }
+    if os == "macos" {
+        // What libjami, FFmpeg, PJSIP and GnuTLS use of the system (the Jami app's list).
+        for f in [
+            "AVFoundation", "AppKit", "AudioToolbox", "AudioUnit", "CoreAudio", "CoreFoundation", "CoreMedia",
+            "CoreServices", "CoreVideo", "Foundation", "IOKit", "IOSurface", "Metal", "Security",
+            "SystemConfiguration", "VideoToolbox", "CoreImage", "OpenGL", "ScreenCaptureKit", "CoreGraphics",
+        ] {
+            println!("cargo:rustc-link-lib=framework={f}");
+        }
+        for l in ["c++", "iconv", "resolv", "bz2"] {
             println!("cargo:rustc-link-lib=dylib={l}");
         }
     }

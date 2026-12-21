@@ -4,8 +4,9 @@
 //! with account messages of its own MIME type, which other clients ignore. Invisible
 //! sends nothing, and tells contacts to forget what they had.
 //!
-//! Activity comes from the compositor (`ext-idle-notify-v1`): away after [`IDLE`]
-//! without input. Without that protocol Copper counts as active while it runs.
+//! Activity comes from the system (`copper_platform::idle`: the compositor's
+//! `ext-idle-notify-v1` on Linux, Core Graphics on macOS): away after [`IDLE`] without
+//! input. Where the system cannot tell, Copper counts as active while it runs.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -78,14 +79,14 @@ pub struct Presence {
 }
 
 impl Presence {
-    /// Start watching the compositor's idle notifications.
+    /// Start watching the system's idle time.
     pub fn start() -> Presence {
         let p = Presence::default();
         let idle = p.idle_since.clone();
         std::thread::Builder::new()
             .name("copper-idle".into())
             .spawn(move || {
-                if let Err(e) = idle::watch(IDLE, idle) {
+                if let Err(e) = copper_platform::idle::watch(IDLE, idle) {
                     tracing::info!("no idle notifications ({e}); counting as active");
                 }
             })
@@ -170,64 +171,6 @@ impl Presence {
     pub fn state_of(&self, peer: &str) -> Option<State> {
         self.peers.get(peer).map(|p| p.state)
     }
-}
-
-/// The compositor's idle notifications, on a thread of their own.
-mod idle {
-    use super::*;
-    use wayland_client::protocol::{wl_registry, wl_seat};
-    use wayland_client::{Connection, Dispatch, QueueHandle};
-    use wayland_protocols::ext::idle_notify::v1::client::{ext_idle_notification_v1 as note, ext_idle_notifier_v1 as notifier};
-
-    struct S {
-        seat: Option<wl_seat::WlSeat>,
-        notifier: Option<notifier::ExtIdleNotifierV1>,
-        idle: Arc<AtomicU64>,
-        timeout: Duration,
-    }
-
-    pub fn watch(timeout: Duration, idle: Arc<AtomicU64>) -> anyhow::Result<()> {
-        let conn = Connection::connect_to_env()?;
-        let mut queue = conn.new_event_queue();
-        let qh = queue.handle();
-        conn.display().get_registry(&qh, ());
-        let mut s = S { seat: None, notifier: None, idle, timeout };
-        queue.roundtrip(&mut s)?;
-        let (Some(seat), Some(n)) = (&s.seat, &s.notifier) else {
-            anyhow::bail!("the compositor has no ext-idle-notify-v1");
-        };
-        n.get_idle_notification(timeout.as_millis() as u32, seat, &qh, ());
-        loop {
-            queue.blocking_dispatch(&mut s)?;
-        }
-    }
-
-    impl Dispatch<wl_registry::WlRegistry, ()> for S {
-        fn event(s: &mut S, reg: &wl_registry::WlRegistry, ev: wl_registry::Event, _: &(), _: &Connection, qh: &QueueHandle<S>) {
-            if let wl_registry::Event::Global { name, interface, .. } = ev {
-                match interface.as_str() {
-                    "wl_seat" if s.seat.is_none() => s.seat = Some(reg.bind(name, 1, qh, ())),
-                    "ext_idle_notifier_v1" => s.notifier = Some(reg.bind(name, 1, qh, ())),
-                    _ => {}
-                }
-            }
-        }
-    }
-
-    impl Dispatch<note::ExtIdleNotificationV1, ()> for S {
-        fn event(s: &mut S, _: &note::ExtIdleNotificationV1, ev: note::Event, _: &(), _: &Connection, _: &QueueHandle<S>) {
-            let v = match ev {
-                // Idle since the last input, `timeout` ago.
-                note::Event::Idled => now().saturating_sub(s.timeout.as_secs()).max(1),
-                note::Event::Resumed => 0,
-                _ => return,
-            };
-            s.idle.store(v, Ordering::Relaxed);
-        }
-    }
-
-    wayland_client::delegate_noop!(S: ignore wl_seat::WlSeat);
-    wayland_client::delegate_noop!(S: ignore notifier::ExtIdleNotifierV1);
 }
 
 #[cfg(test)]

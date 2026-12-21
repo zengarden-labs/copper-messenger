@@ -187,9 +187,7 @@ pub mod version {
 }
 
 pub fn config_path() -> Option<PathBuf> {
-    let base = std::env::var_os("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?;
+    let base = copper_platform::dirs::config()?;
     Some(base.join("copper/quick.toml"))
 }
 

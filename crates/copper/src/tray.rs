@@ -1,11 +1,11 @@
-//! Copper's icon in the system tray (StatusNotifierItem, as Signal and others use; the
-//! Omarchy bar shows it with its tray widget). The icon is the logo, white, with its dot
-//! in the status colour: verdigris online, copper with unread
+//! Copper's icon in the system tray (Linux: StatusNotifierItem, shown by the Omarchy bar's
+//! tray widget; macOS: the menu bar; drawn by `copper_platform::tray`). The icon is the
+//! logo, white, with its dot in the status colour: verdigris online, copper with unread
 //! messages, red offline, grey invisible. A click opens or closes the window; the menu
 //! has the rest.
 
+use copper_platform::tray::{Event, Icon, Item, Model};
 use futures::channel::mpsc::UnboundedSender;
-use ksni::blocking::{Handle, TrayMethods};
 
 use crate::app::AppMsg;
 
@@ -48,71 +48,45 @@ pub struct Look {
     pub start_at_login: bool,
 }
 
-pub struct CopperTray {
-    tx: UnboundedSender<AppMsg>,
-    look: Look,
-}
-
-impl CopperTray {
-    fn send(&self, a: TrayAction) {
-        let _ = self.tx.unbounded_send(AppMsg::Tray(a));
-    }
-}
-
-impl ksni::Tray for CopperTray {
-    fn id(&self) -> String {
-        "copper".into()
-    }
-
-    fn title(&self) -> String {
-        "Copper".into()
-    }
-
-    fn tool_tip(&self) -> ksni::ToolTip {
-        let title = match self.look.status {
-            Status::Unread => format!("Copper · {} unread", self.look.unread),
+impl Look {
+    /// What the system's tray shows for this look.
+    fn model(&self) -> Model {
+        let tooltip = match self.status {
+            Status::Unread => format!("Copper · {} unread", self.unread),
             Status::Offline => "Copper · offline".into(),
             Status::Invisible => "Copper · invisible".into(),
             Status::Online => "Copper".into(),
         };
-        ksni::ToolTip { title, ..Default::default() }
-    }
-
-    fn icon_pixmap(&self) -> Vec<ksni::Icon> {
-        [16, 22, 24, 32, 48, 64].iter().map(|&n| icon(n, 0xffffff, self.look.status.rgb())).collect()
-    }
-
-    fn activate(&mut self, _x: i32, _y: i32) {
-        self.send(TrayAction::Toggle);
-    }
-
-    fn menu(&self) -> Vec<ksni::MenuItem<Self>> {
-        use ksni::menu::*;
-        vec![
-            StandardItem { label: "Open Copper".into(), activate: Box::new(|t: &mut Self| t.send(TrayAction::Open)), ..Default::default() }.into(),
-            MenuItem::Separator,
-            CheckmarkItem {
-                label: "Invisible".into(),
-                checked: self.look.invisible,
-                activate: Box::new(|t: &mut Self| t.send(TrayAction::Invisible)),
-                ..Default::default()
-            }
-            .into(),
-            CheckmarkItem {
-                label: "Start at login".into(),
-                checked: self.look.start_at_login,
-                activate: Box::new(|t: &mut Self| t.send(TrayAction::StartAtLogin)),
-                ..Default::default()
-            }
-            .into(),
-            MenuItem::Separator,
-            StandardItem { label: "Quit Copper".into(), activate: Box::new(|t: &mut Self| t.send(TrayAction::Quit)), ..Default::default() }.into(),
-        ]
+        Model {
+            id: "copper".into(),
+            title: "Copper".into(),
+            tooltip,
+            icons: [16, 22, 24, 32, 48, 64].iter().map(|&n| icon(n, 0xffffff, self.status.rgb())).collect(),
+            items: vec![
+                Item::Action { id: "open", label: "Open Copper".into() },
+                Item::Separator,
+                Item::Check { id: "invisible", label: "Invisible".into(), checked: self.invisible },
+                Item::Check { id: "start-at-login", label: "Start at login".into(), checked: self.start_at_login },
+                Item::Separator,
+                Item::Action { id: "quit", label: "Quit Copper".into() },
+            ],
+        }
     }
 }
 
+fn action(e: Event) -> Option<TrayAction> {
+    Some(match e {
+        Event::Activate => TrayAction::Toggle,
+        Event::Item("open") => TrayAction::Open,
+        Event::Item("invisible") => TrayAction::Invisible,
+        Event::Item("start-at-login") => TrayAction::StartAtLogin,
+        Event::Item("quit") => TrayAction::Quit,
+        Event::Item(_) => return None,
+    })
+}
+
 pub struct Tray {
-    handle: Option<Handle<CopperTray>>,
+    tray: Option<copper_platform::tray::Tray>,
     look: Option<Look>,
 }
 
@@ -122,27 +96,29 @@ impl Tray {
     /// the real bar's).
     pub fn start(tx: UnboundedSender<AppMsg>, look: Look) -> Tray {
         if std::env::var("COPPER_TRAY").is_ok_and(|v| v == "0") {
-            return Tray { handle: None, look: Some(look) };
+            return Tray { tray: None, look: Some(look) };
         }
-        let t = CopperTray { tx, look: look.clone() };
-        let handle = match t.assume_sni_available(true).spawn() {
-            Ok(h) => Some(h),
+        let on = move |e| {
+            if let Some(a) = action(e) {
+                let _ = tx.unbounded_send(AppMsg::Tray(a));
+            }
+        };
+        let tray = match copper_platform::tray::Tray::start(look.model(), on) {
+            Ok(t) => Some(t),
             Err(e) => {
                 tracing::info!("no tray icon: {e}");
                 None
             }
         };
-        Tray { handle, look: Some(look) }
+        Tray { tray, look: Some(look) }
     }
-
 
     pub fn set(&mut self, look: Look) {
         if self.look.as_ref() == Some(&look) {
             return;
         }
-        if let Some(h) = &self.handle {
-            let l = look.clone();
-            h.update(move |t| t.look = l);
+        if let Some(t) = &self.tray {
+            t.set(look.model());
         }
         self.look = Some(look);
     }
@@ -178,7 +154,7 @@ fn logo_at(x: f32, y: f32) -> u8 {
 }
 
 /// An `n`×`n` ARGB32 icon of the logo, 4×4 samples a pixel for smooth corners.
-pub fn icon(n: i32, fg: u32, dot: u32) -> ksni::Icon {
+pub fn icon(n: i32, fg: u32, dot: u32) -> Icon {
     let mut data = vec![0u8; (n * n * 4) as usize];
     let per = N / n as f32;
     for py in 0..n {
@@ -205,7 +181,7 @@ pub fn icon(n: i32, fg: u32, dot: u32) -> ksni::Icon {
             }
         }
     }
-    ksni::Icon { width: n, height: n, data }
+    Icon { width: n, height: n, argb: data }
 }
 
 #[cfg(test)]
@@ -216,11 +192,11 @@ mod tests {
     fn icon_shows_the_dot_apart() {
         for n in [16, 22, 24, 32, 64] {
             let i = icon(n, 0xffffff, 0xff0000);
-            assert_eq!(i.data.len(), (n * n * 4) as usize);
+            assert_eq!(i.argb.len(), (n * n * 4) as usize);
             // Down the middle of the dot: margin, white, the cut, the dot, the cut, white, margin.
             let x = n / 2;
             let mut column: Vec<char> = (0..n)
-                .map(|y| match &i.data[((y * n + x) * 4) as usize..][..4] {
+                .map(|y| match &i.argb[((y * n + x) * 4) as usize..][..4] {
                     [a, ..] if *a < 0x80 => '.',
                     [_, r, g, _] if *r > 0xc0 && *g < 0x40 => 'd',
                     [_, r, g, _] if *r > 0xc0 && *g > 0xc0 => 'w',

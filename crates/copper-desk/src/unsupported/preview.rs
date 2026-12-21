@@ -22,7 +22,12 @@ pub struct Preview {
 }
 
 impl Preview {
-    pub fn start(_source: Source, _max: (u32, u32), _every: Duration, _changed: impl Fn() + Send + 'static) -> Result<Preview> {
+    pub fn start(
+        _source: Source,
+        _max: (u32, u32),
+        _every: Duration,
+        _changed: impl Fn() + Send + 'static,
+    ) -> Result<Preview> {
         bail!(NOT_HERE)
     }
 

@@ -1,13 +1,13 @@
-//! Closing the window keeps Copper running: under Hyprland the window moves to the hidden
-//! special workspace `special:copper` and comes back from the tray icon, `copper toggle`,
-//! `copper open` or a call. GPUI ends the app with its last window, and Hyprland has no
-//! minimize, so this is how Copper stays in the tray and keeps receiving messages and calls.
+//! The main window under Hyprland: closing it moves it to the hidden special workspace
+//! `special:copper`, and it comes back from there (GPUI ends the app with its last
+//! window, and Hyprland has no minimize). Moved from `crates/copper/src/hypr.rs`.
 //!
 //! The window has two shapes, both floating: compact, a panel under the bar at the right
 //! (like a tray app's popup), and full, a messenger-sized window centred on the screen.
 
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+
+use crate::window::{Shape, HIDDEN_TITLE};
 
 const HIDDEN: &str = "special:copper";
 
@@ -23,7 +23,10 @@ fn main_window() -> Option<(String, String)> {
     let pid = std::process::id() as u64;
     clients.as_array()?.iter().find_map(|c| {
         (c["pid"].as_u64() == Some(pid) && c["class"] == "copper").then(|| {
-            (c["address"].as_str().unwrap_or_default().to_owned(), c["workspace"]["name"].as_str().unwrap_or_default().to_owned())
+            (
+                c["address"].as_str().unwrap_or_default().to_owned(),
+                c["workspace"]["name"].as_str().unwrap_or_default().to_owned(),
+            )
         })
     })
 }
@@ -38,10 +41,6 @@ pub fn hide() -> bool {
     dispatch(&format!("hl.dsp.window.move({{ workspace = '{HIDDEN}', follow = false, window = 'address:{address}' }})"))
 }
 
-/// The window opens straight into `special:copper` (starting in the tray): a rule on the
-/// title it is created with, which no later window has.
-pub const HIDDEN_TITLE: &str = "copper-start-hidden";
-
 pub fn start_hidden() -> bool {
     std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some()
         && hyprctl(&[
@@ -49,25 +48,6 @@ pub fn start_hidden() -> bool {
             &format!("hl.window_rule({{ match = {{ initial_title = '^{HIDDEN_TITLE}$' }}, workspace = '{HIDDEN} silent', no_initial_focus = true }})"),
         ])
         .is_some()
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Shape {
-    Compact,
-    Full,
-}
-
-/// Started with `--hidden` (at login) or restarted while hidden.
-pub static START_HIDDEN: AtomicBool = AtomicBool::new(false);
-static FULL: AtomicBool = AtomicBool::new(false);
-
-/// The shape the window shows in.
-pub fn shape() -> Shape {
-    if FULL.load(Ordering::Relaxed) { Shape::Full } else { Shape::Compact }
-}
-
-pub fn set_shape(s: Shape) {
-    FULL.store(s == Shape::Full, Ordering::Relaxed);
 }
 
 /// The compact panel's and the full window's sizes, logical pixels.
@@ -105,7 +85,8 @@ fn panel_rect() -> Option<(i64, i64, i64, i64)> {
     let w = (m["width"].as_f64()? / scale) as i64;
     let h = (m["height"].as_f64()? / scale) as i64;
     let r: Vec<i64> = m["reserved"].as_array()?.iter().filter_map(|v| v.as_i64()).collect();
-    let (top, right, bottom) = (r.get(1).copied().unwrap_or(0), r.get(2).copied().unwrap_or(0), r.get(3).copied().unwrap_or(0));
+    let (top, right, bottom) =
+        (r.get(1).copied().unwrap_or(0), r.get(2).copied().unwrap_or(0), r.get(3).copied().unwrap_or(0));
     let ph = PANEL.1.min(h - top - bottom - 2 * GAP).max(300);
     Some((mx + w - right - PANEL.0 - GAP, my + top + GAP, PANEL.0, ph))
 }

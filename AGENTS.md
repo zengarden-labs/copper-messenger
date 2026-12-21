@@ -82,6 +82,17 @@
 - Build: `.cargo/config.toml` (local, ignored) builds into
   `/home/dzanaga/builds/copper-target` (since 2026-11-17: the internal disk has room;
   before, an external T5 volume shared with Vetro). Never build inside the repository.
+- **One desktop app on every system (D-37, `docs/design/13-platforms.md`)**: `crates/copper`
+  never calls the operating system directly (no `xdg-open`, `notify-send`, `hyprctl`,
+  `/proc`, `XDG_*`, Wayland or D-Bus): it goes through `crates/copper-platform`, which has
+  one folder per system (`linux/`, `macos/`, `unsupported/` for Windows). A new system call
+  is added there for every system. Before pushing shared code, `scripts/check-platforms.sh`
+  type-checks the other systems from this machine.
+- **macOS**: libjami from `macos/build.sh` (into `~/builds/copper-macos`), then
+  `COPPER_JAMI_STATIC=~/builds/copper-macos/jami cargo build -p copper`. libjami reads only
+  `$HOME` there (not `XDG_*`): a test profile on a Mac needs `HOME=<profile>/home` as well
+  as `COPPER_PROFILE`, or it opens the user's real Jami data. CoreAudio is the real
+  microphone and speakers: no test calls on a Mac without asking.
 - Optional: `scripts/remote-build.sh android` builds on another Linux machine
   (`COPPER_BUILD_HOST=user@host`) and brings the APK back. A contributor's own build
   machine and rules go in `CLAUDE.local.md` (ignored), not here.

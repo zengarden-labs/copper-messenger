@@ -99,7 +99,7 @@ pub fn bars(samples: &[f32], n: usize) -> Vec<f32> {
 
 /// A still picture of a video (kept in Copper's cache), from about its first half second.
 pub fn thumbnail(file_id: &str, path: &Path, info: &Info) -> Result<PathBuf> {
-    let cache = std::env::var_os("XDG_CACHE_HOME").map(PathBuf::from).or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache"))).context("no cache dir")?;
+    let cache = copper_platform::dirs::cache().context("no cache dir")?;
     let safe: String = file_id.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' }).collect();
     let out = cache.join("copper/thumbs").join(format!("{safe}.jpg"));
     if out.is_file() {

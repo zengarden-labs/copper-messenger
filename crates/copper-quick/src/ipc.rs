@@ -269,12 +269,12 @@ pub fn socket_path() -> Option<PathBuf> {
         }
         None => "copper.sock".to_owned(),
     };
-    Some(PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR")?).join(name))
+    Some(copper_platform::dirs::runtime()?.join(name))
 }
 
 /// Send one request to the running Copper.
 pub fn request(req: &Request) -> Result<Reply> {
-    let path = socket_path().ok_or_else(|| anyhow!("XDG_RUNTIME_DIR is not set"))?;
+    let path = socket_path().ok_or_else(|| anyhow!("no folder for the socket (XDG_RUNTIME_DIR is not set)"))?;
     let mut s = UnixStream::connect(&path).map_err(|_| anyhow!("Copper is not running"))?;
     s.set_read_timeout(Some(if req.slow() { Duration::from_secs(15 * 60) } else { Duration::from_secs(10) }))?;
     s.write_all(format!("{}\n", serde_json::to_string(req)?).as_bytes())?;

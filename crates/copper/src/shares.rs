@@ -163,7 +163,7 @@ pub struct Store {
 }
 
 fn store_path(account: &str) -> Option<PathBuf> {
-    let data = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))?;
+    let data = copper_platform::dirs::data()?;
     Some(data.join("copper/shares").join(format!("{account}.json")))
 }
 

@@ -17,6 +17,8 @@ copper-desk = { path = "../copper-desk" }
 copper-quick = { path = "../copper-quick" }
 copper-sync = { path = "../copper-sync" }
 copper-backup = { path = "../copper-backup" }
+# The operating system (D-37): never called directly from here.
+copper-platform = { path = "../copper-platform" }
 toml = "0.8"
 anyhow.workspace = true
 serde_json = { workspace = true, features = ["preserve_order"] }
@@ -27,8 +29,10 @@ image = "0.25"
 smallvec = { version = "1", features = ["union"] }
 libc = "0.2"
 serde.workspace = true
-wayland-client = "0.31"
-wayland-protocols = { version = "0.32", features = ["client", "staging"] }
-ksni = { version = "0.3.7", features = ["blocking"] }
 qrcode = { version = "0.14", default-features = false }
 roxmltree = "0.20"
+
+# macOS: GPUI compiles its Metal shaders at start, so building needs no full Xcode (only
+# its command-line tools). A release built with Xcode may drop this.
+[target.'cfg(target_os = "macos")'.dependencies]
+gpui = { version = "0.2.2", features = ["runtime_shaders"] }

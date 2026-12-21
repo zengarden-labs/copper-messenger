@@ -10,9 +10,7 @@ const SIDE: u32 = 128;
 const LOGO: &[u8] = include_bytes!("../../../assets/icon/copper-256.png");
 
 fn dir() -> PathBuf {
-    std::env::var_os("XDG_CACHE_HOME")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))
+    copper_platform::dirs::cache()
         .unwrap_or_else(|| PathBuf::from("/tmp"))
         .join("copper/notify")
 }

@@ -573,6 +573,26 @@ instead. **Channel**: stable releases only (the default), or pre-releases too
 `0.5.2.dev0`, `.dev1`, … (`0.5.2-dev.1` for Cargo and in the release tag); publish one
 with `scripts/release.sh "notes" --pre`.
 
+## On macOS (first build)
+Copper runs on macOS (Apple silicon, macOS 14.4 or later), built from source (D-37,
+`docs/design/13-platforms.md`): the same app as on Omarchy, with its own libjami
+(`macos/build.sh`, the phones' version and patches). What differs:
+- its files are in `~/Library/Application Support/copper` and Jami's in
+  `~/Library/Application Support/jami` (shared with the Jami app for Mac: one at a time, as
+  on Linux); the socket for `copper …` commands is in `$TMPDIR`;
+- the tray icon is in the menu bar (a click opens or hides Copper; the menu has the rest);
+  closing the window hides Copper as ⌘H does, and the menu bar icon or the Dock brings it back;
+- **Start at login** writes a LaunchAgent (`~/Library/LaunchAgents/io.github.zengardenlabs.copper.plist`);
+  the bar pin and the Super+Alt+M shortcut are Omarchy's and not offered;
+- notifications come through `osascript`, without the person's picture;
+- the backup password and GitHub token go to the login Keychain;
+- away after a while without input, from the system's idle time;
+- desktop share: watching a Copper user's screen works (decoded on the CPU); sharing this
+  Mac's screen, and Jami's own screen share, are not available yet.
+
+Not yet tried end to end on macOS: an account, messages, calls (the app starts, its window
+opens and `copper` commands reach it, in a test profile).
+
 ## On the phone (Android, first build)
 Cards (the feed's posts and stories, @copper's drafts, cards posted in chats) show like X
 posts: the author, the source, a picture, the text, 💬 👍 👎; 💬 opens the comments under

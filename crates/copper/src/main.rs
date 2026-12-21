@@ -18,7 +18,6 @@ mod conninfo;
 mod desk;
 mod feed;
 mod github;
-mod hypr;
 mod ipc;
 mod keyring;
 mod media;
@@ -42,6 +41,7 @@ mod theme;
 mod ui;
 
 use gpui::{px, size, App, AppContext, Application, Bounds, KeyBinding, TitlebarOptions, WindowBounds, WindowOptions};
+use copper_platform::window;
 use copper_quick::ipc::{request, Reply, Request};
 
 use app::*;
@@ -632,7 +632,7 @@ fn main() {
         return;
     }
     // Started from a shell without a desktop (over SSH, a TTY): say how to start it.
-    if std::env::var_os("WAYLAND_DISPLAY").is_none() && std::env::var_os("DISPLAY").is_none() {
+    if !copper_platform::has_desktop() {
         eprintln!(
             "copper: no desktop in this shell (over SSH?). Start Copper from the desktop, or through \
              your session: systemd-run --user --unit=copper {}",
@@ -642,9 +642,7 @@ fn main() {
     }
     // Jami writes some files of a device link into the current directory: keep them in
     // Copper's cache instead of wherever Copper was started.
-    if let Some(cache) = std::env::var_os("XDG_CACHE_HOME")
-        .map(std::path::PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".cache")))
+    if let Some(cache) = copper_platform::dirs::cache()
     {
         let dir = cache.join("copper");
         if std::fs::create_dir_all(&dir).is_ok() {
@@ -652,12 +650,12 @@ fn main() {
         }
     }
     setup::refresh();
-    let hidden = hidden && hypr::start_hidden();
-    hypr::START_HIDDEN.store(hidden, std::sync::atomic::Ordering::SeqCst);
+    let hidden = hidden && window::start_hidden();
+    window::START_HIDDEN.store(hidden, std::sync::atomic::Ordering::SeqCst);
     // Started in the tray, the window opens as the panel; else as a full window.
-    hypr::set_shape(if hidden { hypr::Shape::Compact } else { hypr::Shape::Full });
+    window::set_shape(if hidden { window::Shape::Compact } else { window::Shape::Full });
     if !hidden {
-        hypr::float_at_start();
+        window::float_at_start();
     }
     let (tx, rx) = futures::channel::mpsc::unbounded::<AppMsg>();
     let ipc_tx = tx.clone();
@@ -723,7 +721,7 @@ fn main() {
         let bounds = Bounds::centered(None, size(px(1100.), px(720.)), cx);
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
-            titlebar: Some(TitlebarOptions { title: Some(if hidden { hypr::HIDDEN_TITLE } else { "Copper" }.into()), ..Default::default() }),
+            titlebar: Some(TitlebarOptions { title: Some(if hidden { window::HIDDEN_TITLE } else { "Copper" }.into()), ..Default::default() }),
             app_id: Some("copper".into()),
             ..Default::default()
         };
@@ -733,7 +731,7 @@ fn main() {
             let rx = rx.take().expect("one window");
             // GPUI's Wayland window maps without the title of its options: set it now, so
             // Hyprland's rules on the first title (see `hypr`) see it.
-            window.set_window_title(if hidden { hypr::HIDDEN_TITLE } else { "Copper" });
+            window.set_window_title(if hidden { window::HIDDEN_TITLE } else { "Copper" });
             // Closing hides the window and Copper keeps running (Ctrl+Q quits), unless
             // settings → about says the ✕ quits.
             window.on_window_should_close(cx, |window, cx| {
@@ -741,7 +739,7 @@ fn main() {
                     window.dispatch_action(Box::new(Quit), cx);
                     return false;
                 }
-                !hypr::hide()
+                !window::hide()
             });
             cx.new(|cx| Copper::new(tx.clone(), rx, window, cx))
         })

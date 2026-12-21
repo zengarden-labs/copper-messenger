@@ -1,7 +1,7 @@
 # Copper plan
 
-Copper is a Jami client for Omarchy: a native Rust/GPUI interface on the Jami daemon (libjami, in
-process), on the same network, accounts and history as the Qt client. Between two Copper users on
+Copper is a Jami client for Omarchy, and on macOS (Windows later: one desktop app, D-37): a native
+Rust/GPUI interface on the Jami daemon (libjami, in process), on the same network, accounts and history as the Qt client. Between two Copper users on
 Hyprland it adds a desktop share built on gliff's streaming pipeline; with anyone else it falls back
 to Jami's own screen share.
 
@@ -13,7 +13,9 @@ to Jami's own screen share.
 | `copper-theme` | Omarchy's current `colors.toml` as a GPUI palette, with a fallback (Tokyo Night) |
 | `copper-desk` | Copper desktop share: signalling over in-call or account messages (share without a call), gliff's capture → split → H.264 pipeline on the sharer, decode → BGRA on the viewer, carried over a Jami service tunnel; plus the Jami portal fallback |
 | `copper-quick` | Quick Messages config and the socket protocol (CLI) |
-| `copper` | The GPUI app and the CLI (`copper`, `copper send`, `copper share`, …) |
+| `copper-platform` | What the app asks of the system, one API with `linux/`, `macos/`, `unsupported/` (Windows) behind it: folders, open, trash, notifications, keyring, idle, window, tray, processes (D-37, `docs/design/13-platforms.md`) |
+| `copper` | The GPUI app and the CLI (`copper`, `copper send`, `copper share`, …); never calls the system directly |
+| `macos/` | libjami for macOS (`macos/build.sh`: the phones' daemon and patches, built natively on a Mac) |
 | `android/` | copper for Android: overlay and patches on Jami Android (not a crate) |
 
 Design notes live in `docs/design/`. Decisions are in `docs/DECISIONS.md`.
@@ -51,3 +53,4 @@ Design notes live in `docs/design/`. Decisions are in `docs/DECISIONS.md`.
 | **P** | One Copper on every device (discussion `2026-11-27-one-joma`, the board's Platforms section): P1 the phone looks like 0.5.2; P2 the daily bar on the real phone; P3 compact desktop = phone layout; P4 Copper's own list and conversation on Android; P5 push through the always-on device; P6 the desktop share viewer on Android; P7 iOS | P1 built (Android 0.1.0.dev2), themes (A2) and restore (A1) in 0.1.0.dev3; P3 (the tabs along the bottom of the compact panel) in 0.5.3.dev7, not yet seen on screen; P7: libjami built for iOS on Linux and started on the iPhone in a test app, 2026-12-03 (discussion `2026-12-03-ios`, D-32); `ios/` builds libjami and the app (`docs/design/08-ios.md`), first milestone on the iPhone (restore from GitHub, chat list with names, text messages), then the bottom bar, contacts, settings and Omarchy's themes, pictures and files, voice messages, audio and video calls; D-29 moves the phone screens to Flutter: `mobile/` started 2026-12-09 (`docs/design/12-flutter.md`): libjami linked statically into the Rust bridge, restore from GitHub, chat list with names, conversation; a restored account sent and received messages on the Android emulator and on the iPhone (built on Linux with omarchy-apple-dev's Flutter route): D-29's first step done, 2026-12-09 |
 | **A1** | copper for Android: restore from GitHub (device flow, the shared backup format), after the desktop backup and the GitHub App (D-24, discussion question 20) | built (0.1.0.dev3); decrypt and import verified in the emulator; the sign-in waits on the app's device flow |
 | **A2** | copper for Android: Omarchy's themes at runtime, following the desktop's (discussion 2026-11-27-one-joma, questions 3 and 9) | built (0.1.0.dev3), verified in the emulator |
+| **M1** | macOS: the desktop app on a Mac (D-37): `copper-platform` with `macos/`, `copper-desk` split (portable side, Linux capture), `setup/` per system, libjami built natively (`macos/build.sh`), menu bar icon, Keychain, LaunchAgent; then an app bundle, UserNotifications, screen sharing with ScreenCaptureKit; Windows next from the same code (`docs/design/13-platforms.md`) | built 2026-12-21 on branch `macos`: the app builds and links on macOS, all tests pass, it starts in a test profile and answers `copper` commands; Linux and Windows still check (`scripts/check-platforms.sh`); not yet tried with an account, messages or calls |
