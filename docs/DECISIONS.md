@@ -161,3 +161,13 @@
   (`ios/build.sh`) and its native code (calls, audio, video) stay as the source of the
   Flutter app's iOS side. Diego is responsible for the phone app. (Diego, 2026-12-12: "the
   ios native app is paused. only flutter".)
+- D-37 One repository and one desktop app for Linux, macOS and Windows (GPUI on all
+  three): `crates/copper` never calls the operating system directly but goes through
+  `crates/copper-platform` (one API; `linux.rs`, `macos.rs`, `windows.rs`), and
+  `copper-desk` keeps its portable side (handshake, viewer, ink, sources) apart from each
+  system's capture. What is built for one desktop reaches the others; what a system lacks
+  answers "not available here" instead of breaking its build. Each platform's libjami
+  build sits beside the app's (`android/`, `ios/`, `macos/`, later `windows/`), all on
+  `android/jami.env` and `mobile/libjami-patches`. Releases may be tagged per platform
+  (`desktop-v…`, `android-v…`); the code stays one. (dzanaga with Diego, 2026-12-21;
+  design note `docs/design/13-platforms.md`.)

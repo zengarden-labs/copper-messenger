@@ -13,8 +13,11 @@ tracing.workspace = true
 tokio.workspace = true
 gliff-proto.workspace = true
 gliff-transport.workspace = true
-gliff-vk.workspace = true
 gliff-sw.workspace = true
+
+# Linux's capture, GPU codecs, ink overlay and portal (D-37: the rest is portable).
+[target.'cfg(target_os = "linux")'.dependencies]
+gliff-vk.workspace = true
 gliff-va.workspace = true
 hypr-capture.workspace = true
 hypr-ipc.workspace = true

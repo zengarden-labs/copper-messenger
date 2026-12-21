@@ -10,20 +10,28 @@
 //! - **cpu**: gliff-sw (OpenH264).
 //!
 //! `COPPER_VIDEO=gpu|va|cpu` forces a tier, `GLIFF_RENDER_NODE` a device.
+//!
+//! The gpu and va tiers are Linux's (Vulkan video and VA-API on DRM render nodes); other
+//! systems have the cpu tier until their own hardware codecs are added here.
 
 use std::path::{Path, PathBuf};
+#[cfg(target_os = "linux")]
 use std::sync::Arc;
 use std::time::Instant;
 
 use anyhow::Result;
+#[cfg(target_os = "linux")]
 use gliff_vk::Gpu;
 
+#[cfg(target_os = "linux")]
 use crate::va::{Va, VaDecoder, VaEncoder};
 
 /// The hardware a stream runs on.
 #[derive(Clone)]
 pub enum Tier {
+    #[cfg(target_os = "linux")]
     Gpu { gpu: Arc<Gpu>, node: PathBuf, compositor: bool },
+    #[cfg(target_os = "linux")]
     Va(Va),
     Cpu,
 }
@@ -31,7 +39,9 @@ pub enum Tier {
 impl Tier {
     pub fn label(&self) -> &'static str {
         match self {
+            #[cfg(target_os = "linux")]
             Tier::Gpu { .. } => "gpu",
+            #[cfg(target_os = "linux")]
             Tier::Va(_) => "va",
             Tier::Cpu => "cpu",
         }
@@ -39,7 +49,9 @@ impl Tier {
 
     pub fn node(&self) -> Option<&Path> {
         match self {
+            #[cfg(target_os = "linux")]
             Tier::Gpu { node, .. } => Some(node),
+            #[cfg(target_os = "linux")]
             Tier::Va(va) => Some(&va.node),
             Tier::Cpu => None,
         }
@@ -47,7 +59,10 @@ impl Tier {
 
     /// True when captured dmabufs can go to the encoder as they are.
     pub fn takes_dmabufs(&self) -> bool {
-        matches!(self, Tier::Gpu { compositor: true, .. })
+        #[cfg(target_os = "linux")]
+        return matches!(self, Tier::Gpu { compositor: true, .. });
+        #[cfg(not(target_os = "linux"))]
+        false
     }
 }
 
@@ -65,15 +80,18 @@ pub fn render_nodes() -> Vec<PathBuf> {
 }
 
 /// The render node the compositor draws with.
+#[cfg(target_os = "linux")]
 pub fn compositor_node() -> PathBuf {
     hypr_capture::render_node(None)
 }
 
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 fn forced() -> Option<String> {
     std::env::var("COPPER_VIDEO").ok().filter(|v| !v.is_empty())
 }
 
 /// The compositor's node first, then the others (or only `GLIFF_RENDER_NODE`).
+#[cfg(target_os = "linux")]
 fn candidates() -> (PathBuf, Vec<PathBuf>) {
     let comp = compositor_node();
     if std::env::var_os("GLIFF_RENDER_NODE").is_some() {
@@ -84,6 +102,7 @@ fn candidates() -> (PathBuf, Vec<PathBuf>) {
     (comp, nodes)
 }
 
+#[cfg(target_os = "linux")]
 fn vk(node: &Path) -> Option<Arc<Gpu>> {
     match Gpu::open(Some(node)) {
         Ok(g) => Some(g),
@@ -95,6 +114,7 @@ fn vk(node: &Path) -> Option<Arc<Gpu>> {
 }
 
 /// The best tier for sharing this desktop.
+#[cfg(target_os = "linux")]
 pub fn encode_tier() -> Tier {
     let force = forced();
     let (comp, nodes) = candidates();
@@ -116,7 +136,14 @@ pub fn encode_tier() -> Tier {
     Tier::Cpu
 }
 
+/// The best tier for sharing this desktop.
+#[cfg(not(target_os = "linux"))]
+pub fn encode_tier() -> Tier {
+    Tier::Cpu
+}
+
 /// The best tier for watching a share.
+#[cfg(target_os = "linux")]
 pub fn decode_tier() -> Tier {
     let force = forced();
     let (comp, nodes) = candidates();
@@ -138,6 +165,12 @@ pub fn decode_tier() -> Tier {
     Tier::Cpu
 }
 
+/// The best tier for watching a share.
+#[cfg(not(target_os = "linux"))]
+pub fn decode_tier() -> Tier {
+    Tier::Cpu
+}
+
 /// What one device offers.
 pub struct NodeReport {
     pub node: PathBuf,
@@ -148,6 +181,13 @@ pub struct NodeReport {
     pub va_decode: bool,
 }
 
+/// Every render node and what it can do (none outside Linux).
+#[cfg(not(target_os = "linux"))]
+pub fn report() -> Vec<NodeReport> {
+    Vec::new()
+}
+
+#[cfg(target_os = "linux")]
 pub fn report() -> Vec<NodeReport> {
     let comp = compositor_node();
     render_nodes()
@@ -199,12 +239,15 @@ fn picture(w: u32, h: u32, t: u32) -> Vec<u8> {
 /// A codec that hangs takes its GPU down, and with it the desktop if that GPU drives the
 /// screen; so the compositor's GPU is only tried with `display_gpu`, and the VA tier only
 /// with `COPPER_VIDEO=va`.
+#[cfg_attr(not(target_os = "linux"), allow(unused_variables))]
 pub fn bench(w: u32, h: u32, frames: u32, display_gpu: bool) -> Vec<(String, Result<Bench>)> {
     let (w, h) = (w & !1, h & !1);
     let pics: Vec<Vec<u8>> = (0..8).map(|t| picture(w, h, t)).collect();
     let bitrate = (w as u64 * h as u64 * 60 / 10).min(40_000_000) as u32;
     let mut out = Vec::new();
+    #[cfg(target_os = "linux")]
     let comp = compositor_node();
+    #[cfg(target_os = "linux")]
     for node in render_nodes() {
         if node == comp && !display_gpu {
             out.push((format!("{} (drives the screen)", node.display()), Err(anyhow::anyhow!("skipped; --display-gpu tries it"))));
@@ -224,6 +267,7 @@ pub fn bench(w: u32, h: u32, frames: u32, display_gpu: bool) -> Vec<(String, Res
     out
 }
 
+#[cfg(target_os = "linux")]
 fn bench_gpu(gpu: &Arc<Gpu>, w: u32, h: u32, bitrate: u32, frames: u32, pics: &[Vec<u8>]) -> Result<Bench> {
     let s = gliff_vk::EncoderSettings { width: w, height: h, bitrate, framerate: 60, vbv_ms: 500 };
     let mut enc = gliff_vk::Encoder::new(gpu, s, true)?;
@@ -241,6 +285,7 @@ fn bench_gpu(gpu: &Arc<Gpu>, w: u32, h: u32, bitrate: u32, frames: u32, pics: &[
     Ok(result("", te, td, bytes, frames))
 }
 
+#[cfg(target_os = "linux")]
 fn bench_va(va: &Va, w: u32, h: u32, bitrate: u32, frames: u32, pics: &[Vec<u8>]) -> Result<Bench> {
     let mut enc = VaEncoder::new(va, w, h, bitrate, 60, 500)?;
     let mut dec = VaDecoder::new(va, w, h)?;

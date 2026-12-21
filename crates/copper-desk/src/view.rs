@@ -12,6 +12,7 @@ use anyhow::{anyhow, bail, Result};
 use gliff_proto::{ChromaMode, ClientCaps, ClientMsg, Codec, ServerMsg, PROTOCOL_VERSION};
 use gliff_transport::Framed;
 use crate::gpu::Tier;
+#[cfg(target_os = "linux")]
 use crate::va::VaDecoder;
 use tokio::io::AsyncWriteExt;
 use tokio::net::TcpStream;
@@ -146,7 +147,9 @@ impl Drop for Viewer {
 }
 
 enum Dec {
+    #[cfg(target_os = "linux")]
     Gpu(Box<gliff_vk::Decoder>),
+    #[cfg(target_os = "linux")]
     Va(Box<VaDecoder>),
     Cpu(Box<gliff_sw::Decoder>),
 }
@@ -176,6 +179,8 @@ async fn connect(port: u16) -> Result<TcpStream> {
     Err(anyhow!("cannot reach the share tunnel: {}", last.map(|e| e.to_string()).unwrap_or_default()))
 }
 
+// `size` is only read by the GPU decoder (Linux).
+#[cfg_attr(not(target_os = "linux"), allow(unused_variables, unused_assignments))]
 async fn run(
     port: u16,
     token: String,
@@ -192,14 +197,14 @@ async fn run(
 
     let tier = crate::gpu::decode_tier();
     tracing::info!(tier = tier.label(), node = ?tier.node(), "watching");
-    let chroma = if matches!(tier, Tier::Gpu { .. }) {
-        vec![ChromaMode::Dual420, ChromaMode::Single420]
-    } else if matches!(tier, Tier::Va(_)) {
+    let chroma = match tier {
+        #[cfg(target_os = "linux")]
+        Tier::Gpu { .. } => vec![ChromaMode::Dual420, ChromaMode::Single420],
         // Rebuilding 4:4:4 needs gliff's Vulkan shaders.
-        vec![ChromaMode::Single420]
-    } else {
+        #[cfg(target_os = "linux")]
+        Tier::Va(_) => vec![ChromaMode::Single420],
         // The CPU decoder recombines Dual420 too, but one stream halves its work.
-        vec![ChromaMode::Single420, ChromaMode::Dual420]
+        Tier::Cpu => vec![ChromaMode::Single420, ChromaMode::Dual420],
     };
     let caps = ClientCaps {
         codecs: vec![Codec::H264],
@@ -243,7 +248,9 @@ async fn run(
                 let dual = chroma == ChromaMode::Dual420;
                 size = (width, height);
                 let hw = match &tier {
+                    #[cfg(target_os = "linux")]
                     Tier::Gpu { gpu, .. } => gliff_vk::Decoder::new(gpu, dual, width, height).map(|d| Dec::Gpu(Box::new(d))).map_err(|e| anyhow!(e)),
+                    #[cfg(target_os = "linux")]
                     Tier::Va(va) if !dual => VaDecoder::new(va, width, height).map(|d| Dec::Va(Box::new(d))),
                     _ => Err(anyhow!("no hardware decoder")),
                 };
@@ -260,7 +267,9 @@ async fn run(
                 s.remote_pipeline = pipeline.map(|p| p.label()).unwrap_or("?");
                 s.chroma = if dual { "4:4:4" } else { "4:2:0" };
                 s.local_pipeline = match dec {
+                    #[cfg(target_os = "linux")]
                     Some(Dec::Gpu(_)) => "gpu",
+                    #[cfg(target_os = "linux")]
                     Some(Dec::Va(_)) => "va",
                     _ => "cpu",
                 };
@@ -270,7 +279,9 @@ async fn run(
                 let aux = if aux_len > 0 { rx.read_payload(aux_len).await? } else { Default::default() };
                 let Some(d) = dec.as_mut() else { continue };
                 let decoded = match d {
+                    #[cfg(target_os = "linux")]
                     Dec::Gpu(d) => d.decode_to_bgra(&main, &aux).map(|o| o.map(|p| (p, size.0, size.1))).map_err(|e| anyhow!(e)),
+                    #[cfg(target_os = "linux")]
                     Dec::Va(d) => d.decode(&main),
                     Dec::Cpu(d) => d.decode(&main, &aux).map(|o| o.map(|f| (f.pixels, f.width, f.height))).map_err(|e| anyhow!(e)),
                 };
