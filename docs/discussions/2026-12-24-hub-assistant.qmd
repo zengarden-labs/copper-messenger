@@ -1,0 +1,119 @@
+---
+title: "Accounts, the hub and the assistant"
+date: 2026-12-24
+lang: en
+---
+
+# How to read
+
+Under each question there is a `- [ ] A:` line: tick it to agree, add a detail, or leave it unticked and write to change the proposal.
+
+**The request** (user, 2026-12-24, in chat): @copper runs on the device where it was set up, so on a laptop it is often offline; the user wants the assistant to be part of their account and to pick, from the devices list, which device runs research, timelines and transcription (a designated "server", e.g. the minis, which also runs a local qwen), and to move it between devices. Setup feels confusing (a silent minute). Install should offer: create an account, or log in / link / restore with GitHub; GitHub central but optional (a family member without GitHub wants a plain account with a username); linking GitHub unlocks the advanced features. "@copper" is a confusing name. Scope: only timelines, or also chats and group chats (with a local model, searching the chat or the web)?
+
+Mock-ups (welcome, GitHub offer, devices with the hub, moving the hub, setup checklist, a group chat, hub offline, engines per job), what similar products do, and the same proposals with an Agree box and a comment box: [Copper: accounts, hub and assistant](https://claude.ai/artifact/LmgguJWRDHSfiqob2jm9uG). Answer there or here.
+
+Earlier: [Feed and channels](2026-12-03-feed.qmd), [Timeline](2026-12-08-timeline.qmd).
+
+**Accounts and GitHub**
+
+# 1. Two levels: a Copper account for anyone, more with GitHub
+
+Anyone creates an account with a name and an optional username, with nothing else to set up. Linking GitHub is optional. It unlocks backups, signing in on new devices, the badge and the advanced features: hub, assistant, timelines, transcription for all devices. Without GitHub, those settings are hidden, not shown greyed out.
+
+- [ ] A:
+
+# 2. First start: create, I have one, restore
+
+The welcome screen has three ways in (mock-up A). “I already have an account” offers GitHub sign-in or a code from another device. Restore reads the GitHub backup or a file.
+
+- [ ] A:
+
+# 3. GitHub offered once, after the account is made
+
+Right after creating an account, one screen lists what linking gives (mock-up B), with Link GitHub and Not now. After that it lives only in Settings › account, with no repeated reminders.
+
+- [ ] A:
+
+# 4. Adding a device through GitHub
+
+On a new device, sign in with GitHub: Copper finds your account in your backup repo. An online device of yours approves it (keep or revoke, as today), so no password or code has to be typed. With no device online, the backup password restores it. Codes stay for people without GitHub.
+
+- [ ] A:
+
+**The hub**
+
+# 5. One hub per account, picked in Devices
+
+Devices shows what each device does (mock-up C). One device is the hub: it runs the assistant and its channels, and transcribes for all. This replaces today’s “transcribes for all my devices” setting with the same role. Only desktops can be the hub, and only when they can run it (Claude Code signed in, or a local model).
+
+- [ ] A:
+
+# 6. Automatic, with a preferred hub
+
+Copper suggests the always-on device (the one online most of the last week, on power). You can pin one. A laptop is never chosen by itself. There is no automatic failover in v1: when the hub is off, things wait (proposal 8).
+
+- [ ] A:
+
+# 7. Moving the hub is a handover
+
+“Make hub” on another device (mock-up D): the old hub sends the assistant’s state (channels, recipes, seen links, stories, feedback, usage), the new one confirms and takes over. If the old hub is off, the new one starts from the last synced state, after you confirm. The assistant keeps its address, contacts and groups.
+
+- [ ] A:
+
+# 8. When the hub is offline, say so and wait
+
+Questions and runs wait for the hub. The chat says where the assistant runs and since when it has been offline (mock-up G). One button lets this device stand in for answers only. Channels never run twice.
+
+- [ ] A:
+
+# 9. Engines per job, on the hub
+
+Each job picks an engine on the hub (mock-up H): Claude Code (the account signed in on the hub) or a local OpenAI-compatible server (llama-server with qwen, Ollama). Chats with people use the local model by default.
+
+- [ ] A:
+
+**The assistant**
+
+# 10. A name you choose, not “@copper”
+
+At setup you name it. The suggestion is “Penny”, a copper penny, or anything else. Others see it as “Penny · Daniele’s assistant”, with an assistant mark, and call it with @penny. Copper stays the app’s name only. Two people’s assistants differ by owner, as today.
+
+- [ ] A:
+
+# 11. It belongs to your account
+
+The assistant is still a Jami identity of its own, so people can add it and groups can hold it. Its keys now go into your account’s backup and onto each of your Copper desktops, and only the hub runs it. Its state syncs between your devices through its own private conversation. Today’s @copper becomes this assistant, renamed at the first start.
+
+- [ ] A:
+
+# 12. Setup shows its steps
+
+Setup becomes a checklist that ticks as it goes (mock-up E): keys, network, contact, chat, first channel. It says what it is waiting for, so the minute is no longer silent. Every step is checked again on the next event, not only once a minute.
+
+- [ ] A:
+
+**What it does**
+
+# 13. Scope: timelines and its chat now, people’s chats next
+
+v1 covers channels and stories, its live chat, and transcription on the hub. v2 lets it join your chats and groups. A later step adds the phone as a client (ask, follow, react), never as the hub.
+
+- [ ] A:
+
+# 14. In chats and groups: called, never listening
+
+Any member can add it to a group, and everyone sees a line saying so. It reads only messages that mention it or reply to it, plus the earlier messages a question needs (“what did we decide…”). Everyone sees its answer, with what it read and which model answered (mock-up F). Any member can remove it.
+
+- [ ] A:
+
+# 15. Who may call it, and on whose model
+
+You decide who may call your assistant: only you, your contacts, or the members of chosen groups. Calls from others count against your Claude account, or use your local model. Per chat, Claude is off unless you allow it.
+
+- [ ] A:
+
+# 16. Useful things in chats
+
+For a start: “what did we decide”, a summary of unread messages, finding a link, file or date in the chat, research with sources as a card, translating a message, and transcribing voice messages for the whole group. Each answer is a card with comments, so the chat itself stays clean.
+
+- [ ] A:
