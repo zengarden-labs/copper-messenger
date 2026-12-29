@@ -810,9 +810,10 @@ pub fn agent_accounts() -> Vec<String> {
         .collect()
 }
 
-/// The accounts a person uses here: the daemon's, without @copper's.
+/// The accounts a person uses here: the daemon's, without the agents'.
 pub fn user_accounts() -> Vec<String> {
-    let agents = agent_accounts();
+    let mut agents = agent_accounts();
+    agents.extend(crate::agents::accounts());
     copper_jami::accounts().unwrap_or_default().into_iter().filter(|a| !agents.contains(a)).collect()
 }
 
@@ -873,6 +874,45 @@ pub fn today_start() -> i64 {
     local - local.rem_euclid(86_400) - off
 }
 
+
+/// The local midnight `days` days after the day of `t` (across a clock change too).
+pub fn day_start(t: i64, days: i64) -> i64 {
+    let off = local_offset(t);
+    let local = t + off;
+    let start = local - local.rem_euclid(86_400) + days * 86_400;
+    start - local_offset(start - off)
+}
+
+/// The second of the local day.
+pub fn second_of_day(t: i64) -> i64 {
+    (t + local_offset(t)).rem_euclid(86_400)
+}
+
+/// 0 Monday … 6 Sunday, locally.
+pub fn weekday(t: i64) -> u8 {
+    (((t + local_offset(t)).div_euclid(86_400) + 3).rem_euclid(7)) as u8
+}
+
+/// `2027-01-28`, the local day of `t`.
+pub fn local_day(t: i64) -> String {
+    iso_day(t + local_offset(t))
+}
+
+/// The local midnight of `2027-01-28`.
+pub fn local_midnight(day: &str) -> Option<i64> {
+    let v: Vec<i64> = day.split('-').map(|x| x.parse().ok()).collect::<Option<_>>()?;
+    let [y, m, d] = v[..] else { return None };
+    if !(1970..3000).contains(&y) || !(1..=12).contains(&m) || !(1..=31).contains(&d) {
+        return None;
+    }
+    let (y2, m2) = if m <= 2 { (y - 1, m + 9) } else { (y, m - 3) };
+    let era = y2.div_euclid(400);
+    let yoe = y2 - era * 400;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + (153 * m2 + 2) / 5 + d - 1;
+    let t = (era * 146_097 + doe - 719_468) * 86_400;
+    // 30 February is not a day.
+    (civil(t) == (y, m, d)).then(|| t - local_offset(t))
+}
 
 fn local_offset(t: i64) -> i64 {
     // SAFETY: localtime_r writes into the struct we pass.

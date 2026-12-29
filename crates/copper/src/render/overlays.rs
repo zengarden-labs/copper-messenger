@@ -50,7 +50,7 @@ impl Copper {
             9 => page.child(title("Keys")).child(self.keys_body(t)),
             5 => page.child(title("Account")).child(self.settings_accounts(t, &v, cx)),
             6 => page.child(title("Devices")).child(self.settings_devices(t, &v, cx)),
-            7 => page.child(title("Agents")).child(self.settings_copper(t, cx)),
+            7 => page.child(title("Agents")).child(self.settings_agents(t, &v, cx)),
             1 => page
                 .child(title("Audio"))
                 .child(row(label("microphone"), chips(t, cx, "ain", devices(&v.inputs), &idx(1), |j, x, cx| j.set_audio("input", x.parse().unwrap_or(0), cx))))

@@ -683,6 +683,25 @@ USB. It is Copper's own SwiftUI app (not Jami iOS reskinned), id `io.github.zeng
 after installing, and messages arrive only while it is open (no Apple push). Design:
 `docs/design/08-ios.md`.
 
+## Agents, tasks and AI providers (2026-12-29, branch `dev`)
+- **AI providers** belong to a device (Settings › Devices, this device): Claude Code when it
+  is installed, and local servers that speak OpenAI's chat API (llama.cpp, Ollama): type
+  the address, pick a model; it is added once it answers a test question. Copper keeps no
+  keys, and what a local server reads stays on the device.
+  `copper provider [list] | add <address> [model] | test <id> | remove <id>`.
+- **Agents** (Settings › Agents): an assistant, or a blank one with your instructions. Each
+  is a contact with a Jami account of its own on this device; it answers only you, in its
+  chat, and writes on the brown tint with the `agent` tag. Its card changes the name,
+  description, AI provider and model, instructions (earlier versions can be restored) and
+  tasks; Pause keeps it in Chats; Delete asks for a second click.
+  `copper agent [list] | new | set | pause | resume | delete | task`.
+- An agent reads and writes messages, and searches the web when its provider can (Claude
+  Code). It opens no files and runs no programs.
+- **Tasks**: ask in chat ("every Monday at 9, look for…") or add one in the card: every
+  day, some days of the week, or once. A run missed while Copper was closed happens once,
+  when it is back. Settings › Agents › All tasks lists them with the last result.
+- Your other devices see the agents and their state (phone: Settings › Agents).
+
 ## First start and new devices (2026-12-29, branch `dev`)
 - **Create an account:** a username (checked while you type; two free ones near a taken
   one; for good), and a display name that starts the same. Then GitHub, offered once:

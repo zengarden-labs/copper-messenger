@@ -140,6 +140,8 @@ pub enum AppMsg {
     Area(PickFor, anyhow::Result<Source>),
     /// @copper finished something on a thread.
     Feed(crate::feed::agent::Done),
+    Agent(crate::agents::Done),
+    Providers(crate::agents_ui::Found),
     /// A card's picture was downloaded (or not): its URL.
     FeedImage(String, Option<std::path::PathBuf>),
     /// A card written in a chat is ready to send (its picture looked up): conversation, text.
@@ -337,6 +339,10 @@ pub enum Mode {
     Rename,
     /// The input comments on a card of the feed (`feed_ui.thread`).
     Comment,
+    /// The input is an agent's name, description, instructions or task (`agents_ui`).
+    AgentText,
+    /// The input is a local AI server's address.
+    Provider,
     /// The input writes to @copper in the Feed tab's panel (channels).
     CopperChat,
 }
@@ -906,11 +912,15 @@ pub struct Copper {
     pub feed: Option<crate::feed::agent::Agent>,
     /// What the Feed tab shows.
     pub feed_ui: crate::feed::view::FeedUi,
+    /// The open account's agents on this device.
+    pub agents: Option<crate::agents::Agents>,
+    pub agent_ui: crate::agents_ui::AgentUi,
     /// A channel's recipe being edited as a form.
     pub recipe_form: Option<crate::feed::view::RecipeForm>,
     /// A card being written in the open chat.
     pub card_form: Option<crate::feed::view::CardForm>,
     feed_tick: Option<Instant>,
+    agents_at: Option<Instant>,
     /// A restore brought back this account's sync state: offered in the files view.
     pub restored_sync: Option<crate::sync::Saved>,
     /// "set them up again" was chosen: done once Syncthing runs.
@@ -1115,7 +1125,7 @@ impl Copper {
         })
         .detach();
         cx.subscribe(&display, |this, _, _: &Edited, cx| this.display_typed(cx)).detach();
-        cx.subscribe(&display, |this, _, _: &Submit, cx| this.create_account(cx)).detach();
+        cx.subscribe_in(&display, window, |this, _, _: &Submit, window, cx| if this.mode == Mode::AgentText { this.agent_submit(window, cx) } else { this.create_account(cx) }).detach();
 
         // Events from the daemon, the share threads, the viewer and the socket.
         cx.spawn_in(window, async move |this, cx| {
@@ -1278,6 +1288,9 @@ impl Copper {
             recipe_form: None,
             card_form: None,
             feed_tick: None,
+            agents_at: None,
+            agents: None,
+            agent_ui: Default::default(),
             restored_sync: None,
             restored_sync_go: false,
             restored_seen: None,
@@ -1370,6 +1383,7 @@ impl Copper {
         self.gh = crate::github::Store::load(&account);
         self.sync.store = crate::shares::Store::load(&account);
         self.feed = crate::feed::agent::Agent::load(&account, self.feed_tx());
+        self.agents = None;
         self.feed_ui = Default::default();
         self.restored_sync = None;
         self.restored_sync_go = false;
@@ -1398,6 +1412,7 @@ impl Copper {
             ..Default::default()
         };
         self.refresh_identity();
+        self.load_agents();
         self.load_profiles();
         self.share_log = load_share_log(&self.model.account);
         copper_jami::choose_encoding(false);
@@ -3129,6 +3144,8 @@ impl Copper {
             (_, Mode::DeviceName) => ("device-name", "A name for this device, then Enter"),
             (_, Mode::ShareWith) => ("share-with", "A contact or a conversation, then Enter"),
             (_, Mode::RemoveAccount) => ("remove-account", "Type delete, then Enter"),
+            (_, Mode::Provider) => ("provider", "http://127.0.0.1:8080"),
+            (_, Mode::AgentText) => ("agent-text", "A name, or what it should do"),
             (_, Mode::Rename) => ("rename", "Your name, as contacts see it, then Enter"),
             (_, Mode::Turtle) => ("turtle", "A number or an expression (i, j, n, x, y, sin…), then Enter"),
             (_, Mode::NewFolder) => ("new-folder", "The folder's name, then Enter"),
@@ -3360,10 +3377,15 @@ impl Copper {
             self.theme_told = Some(Instant::now());
             self.tell_theme();
             self.tell_role();
+            self.tell_agents(true);
         }
         self.auto_tick();
         self.transcriber_tick(cx);
         self.feed_poll();
+        if self.agents_at.is_none_or(|t| t.elapsed() > Duration::from_secs(20)) && self.gate == Gate::Ready {
+            self.agents_at = Some(Instant::now());
+            self.agents_tick();
+        }
         if self.feed.is_some() && self.feed_tick.is_none_or(|t| t.elapsed() > Duration::from_secs(30)) {
             self.feed_tick = Some(Instant::now());
             let me = self.model.my_name.clone();
@@ -3450,6 +3472,14 @@ impl Copper {
                 }
                 cx.notify();
             }
+            AppMsg::Agent(d) => {
+                if let Some(a) = self.agents.as_mut() {
+                    a.done(d);
+                }
+                self.agents_tick();
+                cx.notify();
+            }
+            AppMsg::Providers(f) => self.on_providers(f, cx),
             AppMsg::CardReady(conv, text) => {
                 if let Err(e) = copper_jami::send_message(&self.model.account, &conv, &text, "") {
                     self.show_flash(format!("card not sent: {e}"), cx);
@@ -3860,6 +3890,23 @@ impl Copper {
             self.load_accounts();
         }
         let acc = self.model.account.clone();
+        // What an agent sends its owner (its contact request) is accepted.
+        if let Some(a) = self.agents.as_mut() {
+            if a.on_event(&ev) {
+                self.tell_agents(false);
+                cx.notify();
+                return;
+            }
+            match &ev {
+                Event::TrustRequest { account, conversation, from } if *account == acc && a.by_uri(from).is_some() => {
+                    let _ = copper_jami::accept_request(&acc, conversation);
+                }
+                Event::ConversationRequest { account, conversation, metadata } if *account == acc && metadata.get("from").is_some_and(|f| a.by_uri(f).is_some()) => {
+                    let _ = copper_jami::accept_request(&acc, conversation);
+                }
+                _ => {}
+            }
+        }
         if let Some(a) = self.feed.as_mut() {
             // @copper's own account: its events are its own business.
             if ev.account() == Some(a.state.agent.as_str()) {
@@ -3904,6 +3951,13 @@ impl Copper {
                 let _ = copper_jami::decline_request(account, conversation);
                 if *account == acc {
                     self.on_join(&metadata["title"], cx);
+                }
+                return;
+            }
+            Event::AccountMessage { account, from, payloads } if *account == acc && payloads.contains_key(crate::agents_ui::AGENTS_MIME) => {
+                if bare_uri(from) == self.model.me {
+                    self.on_agents_told(&payloads[crate::agents_ui::AGENTS_MIME]);
+                    cx.notify();
                 }
                 return;
             }
@@ -5556,6 +5610,7 @@ impl Copper {
         let mut v = SettingsView { inputs, outputs, current, noise, echo, agc, cameras, camera, section: 1, ..Default::default() };
         self.load_camera_modes(&mut v);
         self.settings = Some(v);
+        self.look_providers();
         cx.notify();
     }
 
@@ -7278,6 +7333,8 @@ impl Copper {
             return self.onboard_backup(window, cx);
         }
         match self.mode {
+            Mode::AgentText => self.agent_submit(window, cx),
+            Mode::Provider => self.provider_look(cx),
             Mode::Add => {
                 if let Some(login) = text.strip_prefix("gh:").or_else(|| text.strip_prefix("github:")) {
                     self.github_lookup(login.trim().to_owned(), cx);
@@ -7903,6 +7960,12 @@ impl Copper {
                     return Reply::Error { message: "Copper is not on an account now".into() };
                 }
                 self.feed_request(&what, arg.as_deref().unwrap_or(""), text.as_deref().unwrap_or(""), json, cx)
+            }
+            Request::Agent { args, json } => {
+                if self.gate != Gate::Ready {
+                    return Reply::Error { message: "Copper is not on an account now".into() };
+                }
+                self.agent_request(&args, json, cx)
             }
             Request::Files { what, arg, path, json } => {
                 if self.gate != Gate::Ready {

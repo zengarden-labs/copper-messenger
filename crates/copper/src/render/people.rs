@@ -373,53 +373,6 @@ impl Copper {
     }
 
     /// The Agents tab: a first sketch; nothing runs yet.
-    pub(super) fn agents_list(&self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
-        let card = |name: &str, what: &str| {
-            div()
-                .flex()
-                .items_center()
-                .gap(px(10.))
-                .mx(px(10.))
-                .my(px(4.))
-                .p(px(8.))
-                .border_1()
-                .border_color(t.border)
-                .opacity(0.6)
-                .child(div().size(px(32.)).bg(t.accent_bg).text_color(t.accent_text).flex().items_center().justify_center().child(G_ROBOT))
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .flex_1()
-                        .min_w(px(0.))
-                        .child(div().text_color(t.bright).child(name.to_owned()))
-                        .child(div().text_size(px(t.size - 2.)).text_color(t.muted).child(what.to_owned())),
-                )
-                .child(div().text_size(px(t.size - 2.5)).text_color(t.muted).child("planned"))
-        };
-        div()
-            .id("agents")
-            .flex()
-            .flex_col()
-            .flex_1()
-            .overflow_y_scroll()
-            .child(
-                div()
-                    .px(px(10.))
-                    .py(px(10.))
-                    .text_color(t.muted)
-                    .text_size(px(t.size - 1.))
-                    .child("Agents get a Jami account of their own: you chat with them like with a contact, and Copper runs them through ACP (Claude Code, Codex). Not built yet: see docs/discussions/2026-10-31-agents.qmd."),
-            )
-            .child(card("Claude", "Claude Code through ACP · its own Jami account"))
-            .child(card("Codex", "Codex through ACP · its own Jami account"))
-            .child(div().px(px(10.)).py(px(8.)).flex().child(button("agent-new", G_PLUS, "new agent", t, false).on_click(cx.listener(|this, _, _, cx| {
-                this.show_flash("agents are not built yet: the discussion document says how they could work", cx);
-            }))))
-            .into_any_element()
-    }
-
-    /// The machine's other accounts: a click opens one.
     pub(super) fn accounts_group(&self, t: &Theme, cx: &mut Context<Self>) -> gpui::Div {
         let mut group = div().flex().flex_col();
         for (id, name) in self.accounts.iter().filter(|(id, _)| *id != self.model.account) {

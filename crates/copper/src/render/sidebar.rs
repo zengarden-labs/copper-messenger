@@ -227,7 +227,8 @@ impl Copper {
                 Tab::Files => self.files_list(t, cx),
                 Tab::Feed => self.feed_list(t, cx),
                 Tab::Accounts => self.accounts_list(t, cx),
-                Tab::Agents => self.agents_list(t, cx),
+                // Settings, not a list here (`set_tab`).
+                Tab::Agents => div().into_any_element(),
             })
             .into_any_element()
     }

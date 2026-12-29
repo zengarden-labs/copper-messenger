@@ -171,6 +171,12 @@ pub enum Request {
         #[serde(default)]
         json: bool,
     },
+    /// Agents on this device: `copper agent <args>`.
+    Agent {
+        args: Vec<String>,
+        #[serde(default)]
+        json: bool,
+    },
     /// Quit Copper (closing its window only hides it).
     Quit,
 }

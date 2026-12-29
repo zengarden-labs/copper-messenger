@@ -6,7 +6,7 @@ use super::*;
 
 impl Copper {
     /// Two columns: the list, and what is chosen in it (one under the other when narrow).
-    fn two_columns(&self, t: &Theme, list: gpui::Div, details: gpui::Div) -> gpui::Div {
+    pub(super) fn two_columns(&self, t: &Theme, list: gpui::Div, details: gpui::Div) -> gpui::Div {
         div()
             .flex()
             .when(self.narrow, |d| d.flex_col())
@@ -23,7 +23,7 @@ impl Copper {
             .child(details.flex().flex_col().flex_1().min_w(px(0.)).gap(px(S2)))
     }
 
-    fn pick_row(&self, t: &Theme, id: SharedString, key: String, on: bool, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
+    pub(super) fn pick_row(&self, t: &Theme, id: SharedString, key: String, on: bool, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
         div()
             .id(id)
             .flex()
@@ -289,6 +289,7 @@ impl Copper {
                         }),
                 )
                 .children(info)
+                .when(is_this, |d| d.child(self.providers_group(t, cx)))
                 .when(is_this, |d| d.child(Self::heading(t, "sync")).child(self.sync_summary(t, cx)))
                 .when(!is_this && !new, |d| d.child(div().text_size(px(t.size - 2.)).text_color(t.muted).child(format!("Revoking {} takes the account off it for good; link it again to bring it back.", self.device_label(&r2)))))
         };

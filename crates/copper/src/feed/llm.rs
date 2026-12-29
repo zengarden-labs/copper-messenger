@@ -42,6 +42,11 @@ pub fn available() -> bool {
 /// One call: `prompt` for `role` on `model`, the answer shaped by `schema`. `web` lets
 /// it search and read pages. Blocks (run it off the UI thread).
 pub fn call(role: Role, model: &str, prompt: &str, schema: &Value, web: bool) -> Result<Answer> {
+    call_as(role, model, RULES, prompt, schema, web)
+}
+
+/// [`call`] with rules of its own.
+pub fn call_as(role: Role, model: &str, system: &str, prompt: &str, schema: &Value, web: bool) -> Result<Answer> {
     if crate::app::own_profile() && std::env::var_os("COPPER_TEST_AGENT").is_none() {
         bail!("no model calls in a test profile (COPPER_TEST_AGENT=1 with a stand-in claude)");
     }
@@ -51,7 +56,7 @@ pub fn call(role: Role, model: &str, prompt: &str, schema: &Value, web: bool) ->
     cmd.current_dir(&cwd)
         .args(["-p", "--output-format", "json", "--no-session-persistence", "--strict-mcp-config", "--setting-sources", "local"])
         .args(["--model", model])
-        .args(["--system-prompt", RULES])
+        .args(["--system-prompt", system])
         .args(["--json-schema", &schema.to_string()])
         .args(["--tools", if web { "WebSearch,WebFetch" } else { "" }])
         .stdin(Stdio::piped())

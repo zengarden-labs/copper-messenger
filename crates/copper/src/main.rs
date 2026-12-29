@@ -8,6 +8,8 @@
 //! `COPPER_PROFILE=<dir>` runs Copper on its own Jami data under `<dir>` (tests, a second
 //! identity); without it Copper uses Jami's own data, shared with the Qt client.
 
+mod agents;
+mod agents_ui;
 mod app;
 mod avatar;
 mod backup;
@@ -25,6 +27,7 @@ mod onboard;
 mod model;
 mod player;
 mod presence;
+mod providers;
 mod seen;
 mod setup;
 mod shares;
@@ -134,6 +137,19 @@ const USAGE: &str = "usage: copper [--hidden]           open Copper (or raise it
        copper card <to> [--title T] [--link URL]… [--text T]
                                  post a card in a chat: reactions and comments make it a
                                  thread; several links make a story
+       copper agent [list] [--json]   your agents on this device, with their tasks
+       copper agent new <name> [--about T] [--provider P] [--model M] [--instructions T]
+       copper agent set <agent> name|description|instructions <text>
+       copper agent set <agent> provider <provider> [model]
+       copper agent pause|resume|delete <agent>
+       copper agent task <agent> add <when> <what>
+                                 when: \"daily 07:00\", \"mon,thu 09:00\",
+                                 \"once 2027-01-28 09:00\"
+       copper agent task <agent> run|remove <task>
+       copper provider [list] [--json]   this device's AI providers
+       copper provider add <address> [model]
+                                 a local server that speaks OpenAI's chat API
+       copper provider test|remove <provider>
        copper feed [--json]        the feed's channels (yours and followed), on or off
        copper feed setup           set up @copper, the agent that runs your channels
        copper feed posts [channel] [-n N] [--json]
@@ -475,6 +491,15 @@ fn cli(args: &[String]) -> Option<i32> {
         Some("requests") if args.len() == 1 => Request::Contact { what: "requests".into(), arg: None },
         Some(w @ ("accept" | "decline")) if args.len() == 2 => Request::Contact { what: w.into(), arg: Some(args[1].clone()) },
         Some("device-code") if args.len() == 1 => Request::DeviceCode,
+        Some("agent") => {
+            let json = args.iter().any(|a| a == "--json");
+            let mut rest: Vec<String> = args[1..].iter().filter(|a| *a != "--json").cloned().collect();
+            if rest.is_empty() {
+                rest.push("list".into());
+            }
+            Request::Agent { args: rest, json }
+        }
+        Some("provider") => return Some(agents_ui::provider_command(&args[1..])),
         Some("link-device") if args.len() == 2 => Request::LinkDevice { token: args[1].clone() },
         Some(b @ ("block" | "unblock")) if args.len() == 2 => Request::Block { to: args[1].clone(), block: b == "block" },
         Some("send") if args.len() >= 3 => Request::Send { to: args[1].clone(), text: args[2..].join(" ") },

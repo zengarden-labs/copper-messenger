@@ -211,6 +211,7 @@ fn draggable(row: gpui::Stateful<gpui::Div>, dragged: Dragged, t: &Theme, cx: &m
         .on_drop(cx.listener(move |this, d: &Dragged, _, cx| this.drop_row(d, &target, cx)))
 }
 
+mod agents;
 mod onboard;
 mod setup;
 mod shell;
@@ -374,7 +375,7 @@ impl Render for Copper {
         self.fullscreen_seen |= self.fullscreen && window.is_fullscreen();
         // A username, device name or link code is asked for in settings: closing settings
         // drops the question.
-        if self.gate == Gate::Ready && self.settings.is_none() && matches!(self.mode, Mode::Username | Mode::DeviceName | Mode::LinkDevice | Mode::RemoveAccount | Mode::Rename) {
+        if self.gate == Gate::Ready && self.settings.is_none() && matches!(self.mode, Mode::Username | Mode::DeviceName | Mode::LinkDevice | Mode::RemoveAccount | Mode::Rename | Mode::AgentText | Mode::Provider) {
             self.mode = Mode::Chat;
         }
         // Settings and the files view take the conversation's place: the composer is not
@@ -384,7 +385,7 @@ impl Render for Copper {
         let input_shown = onboarding || (self.gate == Gate::Ready && !matches!(self.mode, Mode::Chat | Mode::Removed));
         let lost = (!composer_shown && self.composer.focus_handle(cx).is_focused(window))
             || (!input_shown && self.input.focus_handle(cx).is_focused(window))
-            || (!onboarding && self.display.focus_handle(cx).is_focused(window))
+            || (!onboarding && self.mode != Mode::AgentText && self.display.focus_handle(cx).is_focused(window))
             || window.focused(cx).is_none();
         if composer_shown && std::mem::take(&mut self.focus_composer) {
             window.focus(&self.composer.focus_handle(cx));

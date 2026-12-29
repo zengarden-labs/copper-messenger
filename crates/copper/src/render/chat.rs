@@ -830,7 +830,7 @@ impl Copper {
 
     /// Whether this is one of our agents (its messages have their own tint).
     pub(super) fn is_agent(&self, uri: &str) -> bool {
-        self.feed.as_ref().is_some_and(|a| !a.state.agent_uri.is_empty() && crate::model::bare_uri(uri) == crate::model::bare_uri(&a.state.agent_uri))
+        self.is_our_agent(uri)
     }
 
     pub(super) fn is_agent_chat(&self, conv: &Conversation) -> bool {
