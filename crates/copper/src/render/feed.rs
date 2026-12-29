@@ -46,13 +46,13 @@ impl Copper {
         };
         list = list.child(
             row("feed-all".into(), sel.is_none())
-                .text_color(if sel.is_none() { t.accent } else { t.bright })
+                .text_color(if sel.is_none() { t.accent_text } else { t.bright })
                 .child(G_FEED)
                 .child(div().flex_1().child("All channels"))
                 .when(all_unread > 0, |d| d.child(badge(t, all_unread.min(99).to_string())))
                 .on_click(cx.listener(|this, _, _, cx| this.feed_select(None, cx))),
         );
-        let section = |name: &'static str| div().px(px(S3)).pt(px(S3)).pb(px(S1)).text_size(px(t.size - 3.)).text_color(t.muted).child(name.to_uppercase());
+        let section = |name: &'static str| div().px(px(S3)).pt(px(S3)).pb(px(S1)).text_size(px(t.size - 3.)).text_color(t.muted).child(sentence(name));
         for (own, name) in [(true, "my channels"), (false, "following")] {
             let group: Vec<_> = rows.iter().filter(|r| r.own == own).cloned().collect();
             if group.is_empty() {
@@ -70,7 +70,7 @@ impl Copper {
                                 .flex_1()
                                 .min_w(px(0.))
                                 .truncate()
-                                .text_color(if on_sel { t.accent } else if r.on { t.bright } else { t.muted })
+                                .text_color(if on_sel { t.accent_text } else if r.on { t.bright } else { t.muted })
                                 .child(r.name.clone())
                                 .when(!r.by.is_empty(), |d| d.child(div().text_size(px(t.size - 3.)).text_color(t.muted).child(r.by.clone()))),
                         )
@@ -236,7 +236,7 @@ impl Copper {
                 "Nothing here yet: the channels post at their times, or press run now."
             };
             list = list.child(div().flex().flex_col().gap(px(S2)).child(div().text_color(t.muted).child(empty)).when(rows.is_empty(), |d| {
-                d.child(div().flex().child(button("feed-first", G_PLUS, "new channel with @copper", t, true).on_click(cx.listener(|this, _, window, cx| this.copper_new_channel(window, cx)))))
+                d.child(div().flex().child(primary("feed-first", G_PLUS, "new channel with @copper", t).on_click(cx.listener(|this, _, window, cx| this.copper_new_channel(window, cx)))))
             }));
         }
         let thread = self.feed_ui.thread.clone();
@@ -325,7 +325,7 @@ impl Copper {
                 "It gets a Jami account of its own on this computer (no username), so its chat and channels reach your phone too. It thinks with Claude Code, installed and signed in here: runs count against that account. It reads the web and writes only in its chat and channels.",
             ))
             .when(!claude, |d| d.child(div().text_color(t.yellow).child("Claude Code is not found on this computer (the claude command): @copper can be set up, but cannot think until it is.")))
-            .child(button("copper-setup", G_PLUS, "set up @copper", t, true).on_click(cx.listener(|this, _, _, cx| this.setup_copper(cx))))
+            .child(primary("copper-setup", G_PLUS, "set up @copper", t).on_click(cx.listener(|this, _, _, cx| this.setup_copper(cx))))
             .into_any_element()
     }
 
@@ -374,7 +374,7 @@ impl Copper {
                     .id(SharedString::from(format!("old-{}", it.msg)))
                     .text_color(t.cyan)
                     .cursor_pointer()
-                    .hover(|d| d.text_color(t.accent))
+                    .hover(|d| d.text_color(t.accent_text))
                     .child("mark as outdated")
                     .on_click(cx.listener(move |this, _, _, cx| this.feed_outdated(&cv, &m, cx))),
             );
@@ -400,7 +400,7 @@ impl Copper {
                     .font_weight(FontWeight::BOLD)
                     .text_size(px(t.size + if compact { 0. } else { 1. }))
                     .cursor_pointer()
-                    .hover(|d| d.text_color(t.accent))
+                    .hover(|d| d.text_color(t.accent_text))
                     .child(c.title.clone())
                     .on_click(cx.listener(move |this, _, _, cx| this.feed_open(&url, cx))),
             );
@@ -422,7 +422,7 @@ impl Copper {
                         .gap(px(6.))
                         .text_size(px(t.size - 2.))
                         .cursor_pointer()
-                        .hover(|d| d.text_color(t.accent))
+                        .hover(|d| d.text_color(t.accent_text))
                         .child(tag(t, if l.kind.is_empty() { "web" } else { &l.kind }))
                         .child(div().flex_1().min_w(px(0.)).truncate().child(l.title.clone()))
                         .on_click(cx.listener(move |this, _, _, cx| this.feed_open(&u, cx))),
@@ -434,7 +434,7 @@ impl Copper {
             let mut w = div().flex().flex_wrap().items_center().gap(px(6.)).text_size(px(t.size - 2.)).child(tag(t, "wikipedia"));
             for (i, l) in c.wiki.iter().enumerate().take(8) {
                 let u = l.url.clone();
-                w = w.child(div().id(SharedString::from(format!("wiki-{}-{i}", it.msg))).text_color(t.cyan).cursor_pointer().hover(|d| d.text_color(t.accent)).child(l.title.clone()).on_click(cx.listener(move |this, _, _, cx| this.feed_open(&u, cx))));
+                w = w.child(div().id(SharedString::from(format!("wiki-{}-{i}", it.msg))).text_color(t.cyan).cursor_pointer().hover(|d| d.text_color(t.accent_text)).child(l.title.clone()).on_click(cx.listener(move |this, _, _, cx| this.feed_open(&u, cx))));
             }
             body = body.child(w);
         }
@@ -453,7 +453,7 @@ impl Copper {
                     .items_center()
                     .gap(px(4.))
                     .cursor_pointer()
-                    .text_color(if mine(e) { t.accent } else { t.muted })
+                    .text_color(if mine(e) { t.accent_text } else { t.muted })
                     .hover(|d| d.text_color(t.bright))
                     .child(icon.sized(14.))
                     .when(n > 0, |d| d.child(n.to_string()))
@@ -482,7 +482,7 @@ impl Copper {
                     .items_center()
                     .gap(px(4.))
                     .cursor_pointer()
-                    .text_color(if sel { t.accent } else { t.muted })
+                    .text_color(if sel { t.accent_text } else { t.muted })
                     .hover(|d| d.text_color(t.bright))
                     .child(G_FORWARD.sized(14.))
                     .child(if it.comments > 0 { format!("dive in · {}", it.comments) } else { "dive in".into() })
@@ -538,7 +538,6 @@ impl Copper {
             .gap(px(S3))
             .p(px(if compact { 8. } else { 12. }))
             .bg(t.bar)
-            .rounded(px(radius()))
             .border_1()
             .border_color(if sel { t.accent } else { t.hair })
             .children(picture)
@@ -638,7 +637,7 @@ impl Copper {
                         let url = line.split_whitespace().find(|w| w.starts_with("http")).map(str::to_owned);
                         let l = div().id(SharedString::from(format!("tl-{}-{i}", m.id))).text_color(if url.is_some() { t.cyan } else { t.text }).child(line.to_owned());
                         block = block.child(match url {
-                            Some(u) => l.cursor_pointer().hover(|d| d.text_color(t.accent)).on_click(cx.listener(move |this, _, _, cx| this.feed_open(&u, cx))).into_any_element(),
+                            Some(u) => l.cursor_pointer().hover(|d| d.text_color(t.accent_text)).on_click(cx.listener(move |this, _, _, cx| this.feed_open(&u, cx))).into_any_element(),
                             None => l.into_any_element(),
                         });
                     }
@@ -651,7 +650,7 @@ impl Copper {
 
     /// A channel's recipe on the right of its page.
     fn recipe_panel(&self, t: &Theme, conv: &str, r: &Recipe, own: bool, cx: &mut Context<Self>) -> AnyElement {
-        let h = |name: &'static str| div().pt(px(S2)).text_size(px(t.size - 3.)).text_color(t.muted).child(name.to_uppercase());
+        let h = |name: &'static str| div().pt(px(S2)).text_size(px(t.size - 3.)).text_color(t.muted).child(sentence(name));
         let mut p = div().id("recipe").flex().flex_col().flex_none().w(px(340.)).gap(px(4.)).p(px(S3)).pr(px(CLOSE_W)).border_l_1().border_color(t.hair).overflow_y_scroll().text_size(px(t.size - 1.));
         let c = conv.to_owned();
         let name = self.feed_channels().into_iter().find(|r| r.conv == conv).map(|r| r.name).unwrap_or_default();
@@ -756,7 +755,7 @@ impl Copper {
                                 .flex()
                                 .gap(px(6.))
                                 .pt(px(6.))
-                                .child(button(SharedString::from(format!("d-create-{}", m.id)), G_CHECK, "create", t, true).on_click(cx.listener(move |this, _, _, cx| { this.copper_say("create", &m1, cx); })))
+                                .child(primary(SharedString::from(format!("d-create-{}", m.id)), G_CHECK, "create", t).on_click(cx.listener(move |this, _, _, cx| { this.copper_say("create", &m1, cx); })))
                                 .child(button(SharedString::from(format!("d-edit-{}", m.id)), G_PENCIL, "change it", t, false).on_click(cx.listener(move |this, _, window, cx| {
                                     this.feed_ui.copper_reply = Some(m2.clone());
                                     this.copper_panel("", window, cx)
@@ -797,7 +796,7 @@ impl Copper {
         let Some(a) = self.feed.as_ref() else {
             return page
                 .child(div().text_color(t.text).child("@copper runs your feed's channels on this computer: tell it what to follow, it posts what it finds. It thinks with Claude Code, installed and signed in here."))
-                .child(div().flex().child(button("copper-setup-s", G_PLUS, "set up @copper", t, true).on_click(cx.listener(|this, _, _, cx| this.setup_copper(cx)))));
+                .child(div().flex().child(primary("copper-setup-s", G_PLUS, "set up @copper", t).on_click(cx.listener(|this, _, _, cx| this.setup_copper(cx)))));
         };
         let claude = crate::feed::llm::available();
         page = page
@@ -927,7 +926,7 @@ impl Copper {
                     .py(px(6.))
                     .border_b_1()
                     .border_color(t.hair)
-                    .child(button("jp-new", G_PLUS, "new channel", t, true).on_click(cx.listener(|this, _, _, cx| {
+                    .child(primary("jp-new", G_PLUS, "new channel", t).on_click(cx.listener(|this, _, _, cx| {
                         this.copper_say("new channel", "", cx);
                     })))
                     .child(button("jp-run", G_REFRESH, "run all", t, false).on_click(cx.listener(|this, _, _, cx| {
@@ -951,7 +950,7 @@ impl Copper {
     fn recipe_form_view(&self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
         let Some(f) = self.recipe_form.as_ref() else { return div().into_any_element() };
         let d = &f.draft;
-        let label = |text: &'static str| div().pt(px(S3)).pb(px(S1)).text_size(px(t.size - 3.)).text_color(t.muted).child(text.to_uppercase());
+        let label = |text: &'static str| div().pt(px(S3)).pb(px(S1)).text_size(px(t.size - 3.)).text_color(t.muted).child(sentence(text));
         let item = |id: String, body: AnyElement, remove: Box<dyn Fn(&mut crate::feed::view::RecipeForm) + 'static>| {
             div()
                 .flex()
@@ -1082,7 +1081,7 @@ impl Copper {
                 this.copper_panel(&format!("About “{name}”: "), window, cx)
             })))
             .child(button("rf-cancel", Mark::None, "cancel", t, false).on_click(cx.listener(|this, _, _, cx| this.recipe_form_close(cx))))
-            .child(button("rf-save", G_CHECK, "save", t, true).on_click(cx.listener(|this, _, _, cx| this.recipe_form_save(cx))));
+            .child(primary("rf-save", G_CHECK, "save", t).on_click(cx.listener(|this, _, _, cx| this.recipe_form_save(cx))));
         div().flex().flex_col().flex_1().min_w(px(0.)).min_h(px(0.)).child(head).child(body).into_any_element()
     }
 }
@@ -1118,7 +1117,7 @@ impl Copper {
                 .child(f.title.clone())
                 .child(f.links.clone())
                 .child(f.text.clone())
-                .child(div().flex().justify_end().child(button("cf-post", G_SEND, "post", t, true).on_click(cx.listener(|this, _, _, cx| this.card_form_post(cx)))))
+                .child(div().flex().justify_end().child(primary("cf-post", G_SEND, "post", t).on_click(cx.listener(|this, _, _, cx| this.card_form_post(cx)))))
                 .into_any_element(),
         )
     }

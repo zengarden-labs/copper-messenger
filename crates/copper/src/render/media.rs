@@ -279,7 +279,6 @@ impl Copper {
             .relative()
             .w(px(w))
             .h(px(h))
-            
             .overflow_hidden()
             .bg(gpui::black())
             .cursor_pointer()

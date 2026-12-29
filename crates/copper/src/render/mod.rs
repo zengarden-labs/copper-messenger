@@ -1,5 +1,5 @@
-//! How Copper looks: Omarchy's flat, square, keyboard-first style. One font (the terminal's),
-//! thin borders, the accent for focus and selection, a status line at the bottom.
+//! How Copper looks: flat, square, keyboard-first, in the colours of the chosen theme (the
+//! page "Copper, screen by screen"; `theme.rs` has the roles, `ui.rs` the parts).
 
 use std::sync::Arc;
 
@@ -58,7 +58,7 @@ pub fn stamp(ts: i64) -> String {
 
 /// A stable colour per author.
 fn author_color(t: &Theme, uri: &str) -> Hsla {
-    let palette = [t.cyan, t.magenta, t.green, t.yellow, t.red];
+    let palette = [t.blue, t.accent, t.green, t.yellow, t.magenta];
     let h = uri.bytes().fold(7u32, |h, b| h.wrapping_mul(31).wrapping_add(b as u32));
     palette[h as usize % palette.len()]
 }
@@ -79,7 +79,48 @@ pub fn fit(outer: Bounds<Pixels>, w: f32, h: f32) -> Bounds<Pixels> {
     )
 }
 
-/// A person's picture, or their initial on their colour; a presence dot in the corner.
+/// A picture cut to the avatar's slanted shape, kept in Copper's cache: GPUI clips only to
+/// rectangles. The original when it cannot be read.
+fn slanted(path: &std::path::Path) -> std::path::PathBuf {
+    type Key = (std::path::PathBuf, Option<std::time::SystemTime>);
+    thread_local! {
+        static DONE: std::cell::RefCell<std::collections::HashMap<Key, std::path::PathBuf>> = Default::default();
+    }
+    let stamp = std::fs::metadata(path).and_then(|m| m.modified()).ok();
+    let key = (path.to_path_buf(), stamp);
+    if let Some(p) = DONE.with(|d| d.borrow().get(&key).cloned()) {
+        return p;
+    }
+    let made = (|| {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        key.hash(&mut h);
+        let dir = std::env::var_os("XDG_CACHE_HOME").map(std::path::PathBuf::from).or_else(|| Some(std::path::PathBuf::from(std::env::var_os("HOME")?).join(".cache")))?.join("copper/avatars");
+        let out = dir.join(format!("{:016x}.png", h.finish()));
+        if out.is_file() {
+            return Some(out);
+        }
+        const N: u32 = 192;
+        let img = image::ImageReader::open(path).ok()?.with_guessed_format().ok()?.decode().ok()?;
+        let mut img = img.resize_to_fill(N, N, image::imageops::FilterType::Triangle).to_rgba8();
+        for (x, y, px) in img.enumerate_pixels_mut() {
+            // The left edge at this row; the right one is as far from its side.
+            let left = N as f32 * LEAN * (1. - y as f32 / N as f32);
+            let right = N as f32 - N as f32 * LEAN * (y as f32 / N as f32);
+            let cover = (x as f32 + 1. - left).clamp(0., 1.).min((right - x as f32).clamp(0., 1.));
+            px[3] = (px[3] as f32 * cover) as u8;
+        }
+        std::fs::create_dir_all(&dir).ok()?;
+        img.save(&out).ok()?;
+        Some(out)
+    })()
+    .unwrap_or_else(|| path.to_path_buf());
+    DONE.with(|d| d.borrow_mut().insert(key, made.clone()));
+    made
+}
+
+/// A person's picture, or their initial on their colour, slanted; a presence dot in the
+/// corner.
 pub fn avatar(t: &Theme, picture: Option<std::path::PathBuf>, key: &str, name: &str, side: f32, dot: Option<Hsla>) -> AnyElement {
     let initial = name.chars().find(|c| c.is_alphanumeric()).map(|c| c.to_uppercase().to_string()).unwrap_or_else(|| "?".into());
     let color = author_color(t, key);
@@ -88,18 +129,19 @@ pub fn avatar(t: &Theme, picture: Option<std::path::PathBuf>, key: &str, name: &
         .flex_none()
         .size(px(side))
         .child(match picture {
-            Some(p) => div().size(px(side)).rounded(px(radius())).overflow_hidden().child(gpui::img(p).size(px(side)).object_fit(ObjectFit::Cover)).into_any_element(),
+            Some(p) => gpui::img(slanted(&p)).size(px(side)).object_fit(ObjectFit::Cover).into_any_element(),
             None => div()
+                .relative()
                 .size(px(side))
-                .rounded(px(radius()))
                 .flex()
                 .items_center()
                 .justify_center()
-                .bg(color.opacity(0.2))
-                .text_color(color)
-                .text_size(px((side * 0.48).max(9.)))
+                // Dark or light, whichever reads better on this colour.
+                .text_color(if color.l > 0.5 { gpui::rgb(0x0c0d0e).into() } else { gpui::white() })
+                .text_size(px((side * 0.46).max(9.)))
                 .font_weight(FontWeight::BOLD)
-                .child(initial)
+                .child(slant(color))
+                .child(div().relative().child(initial))
                 .into_any_element(),
         })
         .when_some(dot, |d, c| {
@@ -107,6 +149,13 @@ pub fn avatar(t: &Theme, picture: Option<std::path::PathBuf>, key: &str, name: &
             d.child(div().absolute().right(px(-2.)).bottom(px(-2.)).size(px(ds)).rounded_full().bg(c).border_2().border_color(t.panel))
         })
         .into_any_element()
+}
+
+/// The width of a line of text in the interface's font at `size`.
+pub fn text_width(t: &Theme, size: f32, text: &str, cx: &gpui::App) -> f32 {
+    let ts = cx.text_system();
+    let font = ts.resolve_font(&gpui::font(t.font.clone()));
+    text.chars().map(|c| if c.is_ascii() || c.is_alphabetic() { ts.advance(font, px(size), c).map(|s| f32::from(s.width)).unwrap_or(size * 0.6) } else { size * 1.3 }).sum()
 }
 
 /// A short time for lists: "14:05" today, "yesterday", else "Thu 29".
@@ -130,7 +179,7 @@ pub struct DragPreview {
 
 impl Render for DragPreview {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().px(px(10.)).py(px(4.)).bg(self.bg).border_1().border_color(self.border).rounded(px(radius())).text_color(self.fg).child(self.title.clone())
+        div().px(px(10.)).py(px(4.)).bg(self.bg).border_1().border_color(self.border).text_color(self.fg).child(self.title.clone())
     }
 }
 
@@ -177,6 +226,9 @@ mod stories;
 
 /// The width the window's ✕ takes at the top right; headers there leave it room.
 pub(super) const CLOSE_W: f32 = 40.;
+/// The lists beside the content, and the headers over both.
+pub(super) const LIST_W: f32 = 280.;
+pub(super) const HEAD_H: f32 = 48.;
 
 impl Copper {
     /// Copy new pictures (remote video, the desktop share) into images to paint.
@@ -339,11 +391,11 @@ impl Render for Copper {
         // A narrow window (the compact panel) shows the list or one conversation.
         self.narrow = window.viewport_size().width < px(700.);
         // The compact panel's rail is along the bottom: the conversation has the whole width.
-        let chat_width = f32::from(window.viewport_size().width) - if self.narrow { 0. } else if self.stage && self.has_stage() { shell::RAIL_CELL + 12. } else { shell::RAIL_CELL + 12. + 290. };
+        let chat_width = f32::from(window.viewport_size().width) - if self.narrow { 0. } else if self.stage && self.has_stage() { shell::RAIL_CELL + 12. } else { shell::RAIL_CELL + 12. + LIST_W };
         // A card's comments take the right of the chat.
         let thread = self.tab == Tab::Chats && self.feed_ui.thread.as_ref().is_some_and(|(c, _)| self.selected.as_deref() == Some(c.as_str()));
         let chat_width = if thread { chat_width - 340. } else { chat_width };
-        self.bubble_max = ((chat_width - 30.) * 0.74).max(160.);
+        self.bubble_max = ((chat_width - 30.) * 0.72).clamp(160., 640.);
         self.composer_focused = composer_shown && self.composer.focus_handle(cx).is_focused(window);
         let full = if self.fullscreen { self.fullscreen_stage(&t, cx) } else { None };
         let picker = self.picker_overlay(&t, cx);
@@ -423,7 +475,7 @@ impl Render for Copper {
                 .top(px(0.))
                 .right(px(0.))
                 .w(px(CLOSE_W))
-                .h(px(44.))
+                .h(px(HEAD_H))
                 .flex()
                 .items_center()
                 .justify_center()

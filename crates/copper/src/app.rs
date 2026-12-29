@@ -1079,7 +1079,8 @@ fn notify_with(title: &str, body: &str, icon: Option<&std::path::Path>) {
 
 impl Copper {
     pub fn new(tx: UnboundedSender<AppMsg>, rx: futures::channel::mpsc::UnboundedReceiver<AppMsg>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let theme = Rc::new(Theme::current());
+        let quick = QuickConfig::load();
+        let theme = Rc::new(Theme::of(&quick));
         let tray_tx = tx.clone();
         let composer = cx.new(Composer::new);
         let input = cx.new(Composer::new);
@@ -1154,10 +1155,8 @@ impl Copper {
             composer,
             input,
             quick: {
-                let q = QuickConfig::load();
-                CLOSE_QUITS.store(q.close_quits, std::sync::atomic::Ordering::Relaxed);
-                crate::ui::ROUNDED.store(q.corners == "rounded", std::sync::atomic::Ordering::Relaxed);
-                q
+                CLOSE_QUITS.store(quick.close_quits, std::sync::atomic::Ordering::Relaxed);
+                quick
             },
             quick_open: false,
             desk: Desk::default(),
@@ -1236,7 +1235,7 @@ impl Copper {
             sent_here: HashSet::new(),
             attachments: HashMap::new(),
             presence: Presence::start(),
-            tray: Tray::start(tray_tx, Look { status: crate::tray::Status::Offline, fg: copper_theme::current().foreground, unread: 0, invisible: false, start_at_login: false }),
+            tray: Tray::start(tray_tx, Look { status: crate::tray::Status::Offline, fg: 0xffffff, unread: 0, invisible: false, start_at_login: false }),
             narrow: false,
             narrow_chat: false,
             setup: SetupState::read(),
@@ -3119,10 +3118,98 @@ impl Copper {
         let stamp = copper_theme::stamp();
         if stamp != self.theme_stamp {
             self.theme_stamp = stamp;
-            self.theme = Rc::new(Theme::current());
-            self.configure_inputs(cx);
-            self.tell_theme();
-            cx.notify();
+            if self.quick.theme == copper_theme::DESKTOP {
+                self.restyle(cx);
+                self.tell_theme();
+            }
+        }
+    }
+
+    /// Take the colours, font and text size the settings ask for.
+    fn restyle(&mut self, cx: &mut Context<Self>) {
+        self.theme = Rc::new(Theme::of(&self.quick));
+        self.configure_inputs(cx);
+        cx.notify();
+    }
+
+    /// Settings → appearance, and `copper theme`: a theme by name, or the desktop's.
+    pub fn set_theme(&mut self, name: &str, cx: &mut Context<Self>) -> Result<(), String> {
+        if name != copper_theme::DESKTOP && copper_theme::named(name).is_none() {
+            return Err(format!("no theme {name}"));
+        }
+        self.quick.theme = name.to_owned();
+        self.save_quick(cx);
+        self.restyle(cx);
+        self.tell_theme();
+        Ok(())
+    }
+
+    /// Another accent ("#rrggbb"), or the theme's own (empty).
+    pub fn set_accent(&mut self, accent: &str, cx: &mut Context<Self>) -> Result<(), String> {
+        if !accent.is_empty() && copper_theme::colour(accent).is_none() {
+            return Err(format!("{accent} is not a colour (#rrggbb)"));
+        }
+        self.quick.accent = accent.to_owned();
+        self.save_quick(cx);
+        self.restyle(cx);
+        self.tell_theme();
+        Ok(())
+    }
+
+    pub fn set_font(&mut self, font: &str, cx: &mut Context<Self>) {
+        self.quick.font = if font == "terminal" { "terminal" } else { "copper" }.into();
+        self.save_quick(cx);
+        self.restyle(cx);
+    }
+
+    pub fn set_text_size(&mut self, size: &str, cx: &mut Context<Self>) {
+        self.quick.text_size = size.to_owned();
+        self.save_quick(cx);
+        self.restyle(cx);
+    }
+
+    /// Choose a theme file and use it: it is copied next to Copper's settings.
+    pub fn import_theme(&mut self, cx: &mut Context<Self>) {
+        let paths = cx.prompt_for_paths(gpui::PathPromptOptions { files: true, directories: false, multiple: false, prompt: Some("Import".into()) });
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(paths))) = paths.await else { return };
+            let Some(path) = paths.into_iter().next() else { return };
+            let _ = this.update(cx, |this, cx| {
+                if let Err(e) = this.import_theme_file(&path, cx) {
+                    this.show_flash(e, cx);
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn import_theme_file(&mut self, path: &std::path::Path, cx: &mut Context<Self>) -> Result<String, String> {
+        let name = copper_theme::import(path)?;
+        self.set_theme(&name, cx)?;
+        Ok(name)
+    }
+
+    /// `copper theme …`, `copper accent …`, `copper font …`, `copper text-size …`.
+    fn appearance(&mut self, what: &str, arg: &str, cx: &mut Context<Self>) -> Reply {
+        let done = |r: Result<(), String>| r.map_or_else(|message| Reply::Error { message }, |()| Reply::Done);
+        match (what, arg) {
+            ("theme", "") => {
+                let q = &self.quick;
+                let list = std::iter::once(copper_theme::DESKTOP.to_owned()).chain(copper_theme::names());
+                Reply::Text { text: list.map(|n| format!("{} {n}", if n == q.theme { "*" } else { " " })).collect::<Vec<_>>().join("\n") }
+            }
+            ("theme", a) => match a.strip_prefix("import ") {
+                Some(file) => match self.import_theme_file(std::path::Path::new(file), cx) {
+                    Ok(name) => Reply::Text { text: name },
+                    Err(message) => Reply::Error { message },
+                },
+                None => done(self.set_theme(a, cx)),
+            },
+            ("accent", "theme") => done(self.set_accent("", cx)),
+            ("accent", a) => done(self.set_accent(a, cx)),
+            ("font", "copper" | "terminal") => done(Ok(self.set_font(arg, cx))),
+            ("text-size", "small" | "normal" | "large") => done(Ok(self.set_text_size(arg, cx))),
+            _ => Reply::Error { message: format!("{what}: not {arg}") },
         }
     }
 
@@ -3133,13 +3220,13 @@ impl Copper {
             return;
         }
         self.theme_told = Some(Instant::now());
-        let Some(name) = copper_theme::name() else { return };
-        let mode = copper_theme::colors_path()
-            .and_then(|p| std::fs::read_to_string(p).ok())
-            .and_then(|t| t.lines().find_map(|l| l.trim().strip_prefix("mode").map(|v| v.trim_start_matches([' ', '=']).trim_matches('"').to_owned())))
-            .unwrap_or_else(|| "dark".into());
+        let name = if self.quick.theme == copper_theme::DESKTOP { copper_theme::name() } else { Some(self.quick.theme.clone()) };
+        let Some(name) = name else { return };
+        // The colours go too: a theme of the user's own is not on the phone.
+        let palette = crate::theme::palette(&self.quick);
+        let mode = if palette.dark { "dark" } else { "light" };
         let mut p = copper_jami::Details::new();
-        p.insert(THEME_MIME.into(), serde_json::json!({"name": name, "mode": mode, "corners": self.quick.corners}).to_string());
+        p.insert(THEME_MIME.into(), serde_json::json!({"name": name, "mode": mode, "colors": palette.to_map()}).to_string());
         let (acc, me) = (self.model.account.clone(), self.model.me.clone());
         if let Err(e) = copper_jami::send_account_message(&acc, &me, &p, false) {
             tracing::warn!(error = %e, "could not tell our devices the theme");
@@ -4218,7 +4305,7 @@ impl Copper {
         };
         self.tray.set(Look {
             status,
-            fg: copper_theme::current().foreground,
+            fg: 0xffffff,
             unread,
             invisible: self.quick.invisible,
             start_at_login: self.setup.start_at_login,
@@ -5553,15 +5640,6 @@ impl Copper {
         }
     }
 
-    /// Square or rounded corners, here and on the phone (it follows with the theme).
-    pub fn set_corners(&mut self, corners: &str, cx: &mut Context<Self>) {
-        self.quick.corners = if corners == "rounded" { "rounded".into() } else { "square".into() };
-        crate::ui::ROUNDED.store(corners == "rounded", std::sync::atomic::Ordering::Relaxed);
-        self.save_quick(cx);
-        self.tell_theme();
-        cx.notify();
-    }
-
     pub fn set_close_quits(&mut self, on: bool, cx: &mut Context<Self>) {
         self.quick.close_quits = on;
         CLOSE_QUITS.store(on, std::sync::atomic::Ordering::Relaxed);
@@ -5809,7 +5887,10 @@ impl Copper {
             // The window's ✕, and its setting.
             "window-close" => self.close_window(cx),
             "close-quits:on" | "close-quits:off" => self.set_close_quits(what.ends_with("on"), cx),
-            "corners:square" | "corners:rounded" => self.set_corners(&what[8..], cx),
+            s if s.starts_with("look:") => {
+                let (what, arg) = s[5..].split_once(':').unwrap_or((&s[5..], ""));
+                return self.appearance(what, arg, cx);
+            }
             "viewer" => self.viewer = self.pictures().pop().map(|(p, _)| p),
             // The actions of the newest text message of the open conversation.
             "msg" => {
@@ -7846,6 +7927,7 @@ impl Copper {
             }
             Request::Open { to } => match self.target(&to) {
                 Ok(conv) => {
+                    self.settings = None;
                     if self.mode != Mode::Chat {
                         self.set_mode(Mode::Chat, window, cx);
                     }

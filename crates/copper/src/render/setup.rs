@@ -43,7 +43,7 @@ impl Copper {
     }
 
     pub(super) fn heading(t: &Theme, text: &str) -> gpui::Div {
-        div().pt(px(S2)).text_size(px(t.size - 2.5)).text_color(t.muted).child(text.to_uppercase())
+        caption(t, text).pt(px(S2))
     }
 
     /// Asked for by the account or device section (a username, a password, a code…).
@@ -67,7 +67,7 @@ impl Copper {
             list = list.child(
                 self.pick_row(t, SharedString::from(format!("set-acc-{id}")), id.clone(), pick == id, cx)
                     .child(avatar(t, picture, &key, &title, 24., None))
-                    .child(div().flex_1().min_w(px(0.)).truncate().text_color(if pick == id { t.accent } else { t.text }).child(title))
+                    .child(div().flex_1().min_w(px(0.)).truncate().text_color(if pick == id { t.accent_text } else { t.text }).child(title))
                     .when(is_open, |d| d.child(div().text_size(px(t.size - 2.5)).text_color(t.muted).child("open"))),
             );
         }
@@ -150,7 +150,7 @@ impl Copper {
             div()
                 .child(div().text_color(t.bright).font_weight(FontWeight::BOLD).child(name))
                 .child(div().text_size(px(t.size - 2.)).text_color(t.muted).child("Another account on this machine. Open it to see its contacts and conversations, back it up or remove it."))
-                .child(div().flex().child(button("acc-open", G_EXCHANGE, "open this account", t, true).on_click(cx.listener(move |this, _, window, cx| {
+                .child(div().flex().child(primary("acc-open", G_EXCHANGE, "open this account", t).on_click(cx.listener(move |this, _, window, cx| {
                     this.switch_account(&p, window, cx);
                     if let Some(s) = this.settings.as_mut() {
                         s.pick = None;
@@ -200,7 +200,7 @@ impl Copper {
                         div()
                             .flex()
                             .gap(px(6.))
-                            .when(asking, |c| c.child(button("dev-yes", G_CHECK, "send", t, true).on_click(cx.listener(|this, _, _, cx| this.answer_device(true, cx)))))
+                            .when(asking, |c| c.child(primary("dev-yes", G_CHECK, "send", t).on_click(cx.listener(|this, _, _, cx| this.answer_device(true, cx)))))
                             .child(button("dev-no", G_TIMES, "cancel", t, false).on_click(cx.listener(|this, _, _, cx| this.answer_device(false, cx)))),
                     ),
             );
@@ -220,7 +220,7 @@ impl Copper {
                 self.pick_row(t, SharedString::from(format!("set-dev-{id}")), id.clone(), pick == *id, cx)
                     .child(div().flex_none().text_color(t.muted).child(G_LAPTOP))
                     .child(div().flex_none().size(px(7.)).rounded_full().when(dot != Dot::None, |d| d.bg(if dot == Dot::Active { t.green } else { t.green.opacity(0.3) })))
-                    .child(div().flex_1().min_w(px(0.)).truncate().text_color(if pick == *id { t.accent } else { t.text }).child(self.device_label(id)))
+                    .child(div().flex_1().min_w(px(0.)).truncate().text_color(if pick == *id { t.accent_text } else { t.text }).child(self.device_label(id)))
                     .when(*id == this_one, |d| d.child(div().text_size(px(t.size - 2.5)).text_color(t.muted).child("this one")))
                     .when(new, |d| d.child(div().text_size(px(t.size - 2.5)).text_color(t.yellow).child("new"))),
             );
@@ -228,7 +228,7 @@ impl Copper {
         list = list.child(
             self.pick_row(t, SharedString::from("set-dev-add"), "add".into(), pick == "add", cx)
                 .child(div().flex_none().text_color(t.muted).child(G_PLUS))
-                .child(div().flex_1().text_color(if pick == "add" { t.accent } else { t.text }).child("add a device")),
+                .child(div().flex_1().text_color(if pick == "add" { t.accent_text } else { t.text }).child("add a device")),
         );
         let details = if pick == "add" {
             div().children(self.section_input(t, cx)).child(self.link_steps(t, cx).mx(px(0.)).my(px(0.)))
@@ -268,7 +268,7 @@ impl Copper {
                             div()
                                 .flex()
                                 .gap(px(6.))
-                                .child(button(SharedString::from(format!("dev-keep-{id}")), G_CHECK, "keep", t, true).on_click(cx.listener(move |this, _, _, cx| this.keep_device(&k, cx)))),
+                                .child(primary(SharedString::from(format!("dev-keep-{id}")), G_CHECK, "keep", t).on_click(cx.listener(move |this, _, _, cx| this.keep_device(&k, cx)))),
                         )
                 })
                 .child(

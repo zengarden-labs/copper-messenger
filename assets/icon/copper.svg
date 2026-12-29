@@ -2,5 +2,5 @@
   <!-- Copper: the logo drawn in Copper (white, the dot in the status colour), on transparent. Made by scripts/icon.py. -->
   <path d="M106.67,42.67L341.33,42.67L341.33,128.00L128.00,128.00L128.00,341.33L42.67,341.33L42.67,106.67A64.00,64.00 0 0 1 106.67,42.67Z" fill="#ffffff"/>
   <path d="M384.00,42.67L405.33,42.67A64.00,64.00 0 0 1 469.33,106.67L469.33,405.33A64.00,64.00 0 0 1 405.33,469.33L106.67,469.33A64.00,64.00 0 0 1 42.67,405.33L42.67,384.00L384.00,384.00Z" fill="#ffffff"/>
-  <rect x="170.67" y="170.67" width="170.67" height="170.67" fill="#b193f7"/>
+  <rect x="170.67" y="170.67" width="170.67" height="170.67" fill="#4fc3aa"/>
 </svg>

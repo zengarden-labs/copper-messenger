@@ -28,16 +28,16 @@ impl Copper {
                 .items_center()
                 .justify_center()
                 .size(px(RAIL_CELL))
-                .text_color(if on { t.accent } else { t.bright })
+                .text_color(if on { t.accent_text } else { t.text })
                 .when(on, |d| d.bg(t.raised))
                 .cursor_pointer()
                 .hover(|d| d.bg(t.raised))
                 .tooltip(tip(t, format!("{title} · Ctrl+{n}")))
                 .child(g.sized(RAIL_ICON))
                 .when_some(count, |d, c| {
-                    d.child(div().absolute().top(px(3.)).right(px(3.)).text_size(px(t.size - 4.)).font_weight(FontWeight::BOLD).text_color(t.accent).child(c))
+                    d.child(div().absolute().top(px(3.)).right(px(3.)).text_size(px(t.size - 4.)).font_weight(FontWeight::BOLD).text_color(t.accent_text).child(c))
                 })
-                .when(dot, |d| d.child(div().absolute().top(px(6.)).right(px(6.)).size(px(6.)).rounded_full().bg(t.green)))
+                .when(dot, |d| d.child(div().absolute().top(px(6.)).right(px(6.)).size(px(7.)).rounded_full().bg(t.green)))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.settings = None;
                     this.set_tab(tab, window, cx)
@@ -58,7 +58,7 @@ impl Copper {
                 .items_center()
                 .justify_center()
                 .size(px(RAIL_CELL))
-                .text_color(if on { t.accent } else { t.bright })
+                .text_color(if on { t.accent_text } else { t.text })
                 .when(on, |d| d.bg(t.raised))
                 .cursor_pointer()
                 .hover(|d| d.bg(t.raised))
@@ -86,7 +86,7 @@ impl Copper {
                     .child(item(4, Tab::Files, G_FOLDER, "files", (!self.sync.store.offers.is_empty()).then(|| self.sync.store.offers.len().to_string()), false))
                     .child(
                         small("strip-settings", G_COG, self.settings.is_some() || self.tab.in_settings(), "settings · Ctrl+5".into())
-                            .when(self.device_op.is_some(), |d| d.relative().child(div().absolute().top(px(6.)).right(px(6.)).size(px(6.)).rounded_full().bg(t.green)))
+                            .when(self.device_op.is_some(), |d| d.relative().child(div().absolute().top(px(6.)).right(px(6.)).size(px(7.)).rounded_full().bg(t.green)))
                             .on_click(cx.listener(|this, _, _, cx| this.open_settings(cx))),
                     ),
             )
@@ -95,7 +95,7 @@ impl Copper {
                     .items_center()
                     .gap(px(2.))
                     .when_some(self.update.clone(), |d, v| {
-                        d.child(small("strip-update", G_DOWNLOAD, false, format!("update to {}", copper_quick::version::pretty(&v))).text_color(t.accent).on_click(cx.listener(|this, _, _, cx| {
+                        d.child(small("strip-update", G_DOWNLOAD, false, format!("update to {}", copper_quick::version::pretty(&v))).text_color(t.accent_text).on_click(cx.listener(|this, _, _, cx| {
                             // The About page says what happens and has the button.
                             this.settings = None;
                             this.open_settings(cx);
@@ -265,8 +265,7 @@ impl Copper {
                         .bg(t.raised)
                         .border_1()
                         .border_color(t.border)
-                        .rounded(px(radius()))
-                        .shadow_md()
+                        
                         .text_size(px(t.size - 1.))
                         .text_color(t.yellow)
                         .child(text.clone()),
@@ -275,26 +274,33 @@ impl Copper {
         )
     }
 
-    /// Every key, in one overlay (F1).
-    pub(super) fn keys_overlay(&self, t: &Theme, cx: &mut Context<Self>) -> Option<AnyElement> {
-        if !self.keys_open {
-            return None;
-        }
+    /// Every key, in groups: settings → keys, and the F1 overlay.
+    pub(super) fn keys_body(&self, t: &Theme) -> gpui::Div {
         const KEYS: &[(&str, &[(&str, &str)])] = &[
-            ("move", &[("ctrl+1…6", "tabs"), ("alt+j / alt+k", "next, previous chat"), ("ctrl+k", "find"), ("ctrl+n", "add a contact"), ("ctrl+shift+k", "contacts"), ("esc", "back, close")]),
+            ("move", &[("ctrl+1…5", "chats, feed, contacts, files, settings"), ("alt+j / alt+k", "next, previous chat"), ("ctrl+k", "find"), ("ctrl+n", "add a contact"), ("ctrl+shift+k", "contacts"), ("esc", "back, close")]),
             ("conversation", &[("enter", "send"), ("shift+enter", "new line"), ("ctrl+v", "paste text or files"), ("ctrl+.", "quick messages"), ("alt+1…9", "send a quick message"), ("ctrl+shift+f", "star"), ("ctrl+enter", "accept a request"), ("ctrl+backspace", "decline a request")]),
             ("calls and sharing", &[("ctrl+shift+c", "call"), ("ctrl+shift+v", "video call"), ("ctrl+shift+a", "answer"), ("ctrl+shift+e", "hang up"), ("ctrl+shift+m", "mute"), ("ctrl+shift+o", "camera"), ("ctrl+shift+s", "share the desktop")]),
             ("stage", &[("f11", "full screen"), ("ctrl+shift+enter", "stage takes the window"), ("ctrl+= / ctrl+-", "zoom"), ("ctrl+0", "fit")]),
             ("copper", &[("f1", "this list"), ("super+alt+m", "the panel under the bar"), ("ctrl+q", "quit")]),
         ];
-        let mut body = div().id("keys-body").flex().flex_wrap().gap(px(20.)).p(px(16.)).max_h(px(560.)).overflow_y_scroll();
+        let mut body = div().flex().flex_wrap().gap(px(24.));
         for (group, keys) in KEYS {
-            let mut col = div().flex().flex_col().gap(px(3.)).w(px(300.)).child(caption(t, group).pb(px(S1)));
+            let mut col = div().flex().flex_col().gap(px(3.)).w(px(320.)).child(caption(t, group).pb(px(S1)));
             for (k, what) in *keys {
-                col = col.child(div().flex().gap(px(S2)).child(div().w(px(132.)).flex_none().text_color(t.bright).child(*k)).child(div().text_color(t.muted).child(*what)));
+                col = col.child(div().flex().gap(px(S2)).child(div().w(px(150.)).flex_none().text_color(t.bright).child(*k)).child(div().text_color(t.muted).child(*what)));
             }
             body = body.child(col);
         }
+        body
+    }
+
+    /// Every key, in one overlay (F1).
+    pub(super) fn keys_overlay(&self, t: &Theme, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if !self.keys_open {
+            return None;
+        }
+        let body = self.keys_body(t).p(px(16.));
+        let body = div().id("keys-body").max_h(px(560.)).overflow_y_scroll().child(body);
         Some(
             div()
                 .id("keys-overlay")
@@ -309,7 +315,7 @@ impl Copper {
                     this.keys_open = false;
                     cx.notify();
                 }))
-                .child(div().flex().flex_col().w(px(690.)).max_w_full().m(px(16.)).bg(t.bg).border_1().border_color(t.border).rounded(px(radius())).child(
+                .child(div().flex().flex_col().w(px(760.)).max_w_full().m(px(16.)).bg(t.bg).border_1().border_color(t.edge).child(
                     div().px(px(S3)).py(px(S2)).border_b_1().border_color(t.border).text_color(t.bright).font_weight(FontWeight::BOLD).child("Keys"),
                 ).child(body))
                 .into_any_element(),
@@ -349,7 +355,7 @@ impl Copper {
                         .id("setup-close")
                         .text_color(t.muted)
                         .cursor_pointer()
-                        .hover(|d| d.text_color(t.accent))
+                        .hover(|d| d.text_color(t.accent_text))
                         .child(G_TIMES)
                         .on_click(cx.listener(|this, _, _, cx| this.dismiss_setup(cx))),
                 )
@@ -358,21 +364,21 @@ impl Copper {
     }
 
     pub(super) fn gate_screen(&self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
-        let card = div().flex().flex_col().gap(px(12.)).w(px(520.)).max_w_full().p(px(24.)).bg(t.panel);
+        let card = div().flex().flex_col().gap(px(14.)).w(px(480.)).max_w_full().p(px(28.)).bg(t.card);
         let card = match &self.gate {
             Gate::QtRunning => card
-                .child(div().text_color(t.bright).font_weight(FontWeight::BOLD).child("Jami is open"))
+                .child(title(t, "Jami is open", 20.))
                 .child(div().child("Copper uses the same accounts and history as the Jami app, and only one of them can run at a time. Jami keeps running in the tray after its window is closed: quit it from its tray icon (or run `pkill -x jami`). Copper comes back by itself once it quits."))
-                .child(button("retry", G_CHECK, "retry", t, true).on_click(cx.listener(|this, _, _, cx| this.boot(cx)))),
+                .child(primary("retry", G_CHECK, "retry", t).on_click(cx.listener(|this, _, _, cx| this.boot(cx)))),
             Gate::Onboarding if self.linking.is_some() => self.link_card(card, t, cx),
             Gate::Onboarding if self.restoring.is_some() || self.password_ask.is_some() => self.restore_card(card, t, cx),
             Gate::Onboarding if self.adding_account.is_some() => card
-                .child(div().text_color(t.bright).font_weight(FontWeight::BOLD).child("Another account"))
+                .child(title(t, "Another account", 20.))
                 .child(div().child("A second Jami identity on this machine, with its own contacts and history. Switch between them in Contacts."))
                 .child(self.onboarding_body(t, cx))
                 .child(div().flex().child(button("account-back", G_BACK, "back", t, false).on_click(cx.listener(|this, _, window, cx| this.cancel_new_account(window, cx))))),
             Gate::Onboarding => card
-                .child(div().text_color(t.bright).font_weight(FontWeight::BOLD).child("Welcome to Copper"))
+                .child(title(t, "Welcome to Copper", 20.))
                 .child(div().child("Copper is a Jami client for Omarchy. Create a Jami account to start: it lives on this machine, no server and no phone number."))
                 .child(self.onboarding_body(t, cx)),
             Gate::Failed(e) => card.child(div().text_color(t.red).child(format!("The Jami daemon failed to start: {e}"))),
@@ -384,13 +390,13 @@ impl Copper {
     /// Signing in with the Copper GitHub App: the code to type on GitHub.
     pub(super) fn github_signin_card(&self, t: &Theme, cx: &mut Context<Self>) -> Option<gpui::Div> {
         let s = self.gh_signin.as_ref()?;
-        let mut card = div().flex().flex_col().gap(px(8.)).p(px(10.)).bg(t.raised).child(div().text_color(t.bright).font_weight(FontWeight::BOLD).child("Sign in with GitHub"));
+        let mut card = div().flex().flex_col().gap(px(8.)).p(px(10.)).bg(t.raised).child(title(t, "Sign in with GitHub", 20.));
         if let Some(e) = &s.error {
             card = card.child(div().text_color(t.red).child(e.clone())).child(
                 div()
                     .flex()
                     .gap(px(6.))
-                    .child(button("gh-signin-again", G_UNDO, "try again", t, true).on_click(cx.listener({
+                    .child(primary("gh-signin-again", G_UNDO, "try again", t).on_click(cx.listener({
                         let after = s.after;
                         move |this, _, _, cx| {
                             this.gh_signin = None;
@@ -416,7 +422,7 @@ impl Copper {
                         .flex()
                         .flex_wrap()
                         .gap(px(6.))
-                        .child(button("gh-signin-open", G_LINK, "copy the code and open GitHub", t, true).on_click(cx.listener(move |_, _, _, cx| {
+                        .child(primary("gh-signin-open", G_LINK, "copy the code and open GitHub", t).on_click(cx.listener(move |_, _, _, cx| {
                             cx.write_to_clipboard(gpui::ClipboardItem::new_string(user_code.clone()));
                             cx.open_url(&url);
                         })))
@@ -431,7 +437,7 @@ impl Copper {
         let v = self.restoring.clone().unwrap_or_default();
         let asking = self.password_ask.is_some();
         let card = card
-            .child(div().text_color(t.bright).font_weight(FontWeight::BOLD).child("Restore from your backup"))
+            .child(title(t, "Restore from your backup", 20.))
             .child(div().text_color(t.muted).child(
                 "Your accounts come back with the same Jami ID, contacts and username; messages return from your contacts and other devices. If an account still runs elsewhere, this machine joins it as a new device.",
             ));
@@ -461,7 +467,7 @@ impl Copper {
                     div()
                         .flex()
                         .gap(px(6.))
-                        .child(button("restore-signin", G_LINK, "sign in with GitHub", t, true).on_click(cx.listener(|this, _, _, cx| this.github_signin(crate::signin::After::Restore, cx))))
+                        .child(primary("restore-signin", G_LINK, "sign in with GitHub", t).on_click(cx.listener(|this, _, _, cx| this.github_signin(crate::signin::After::Restore, cx))))
                         .child(button("restore-retry", G_UNDO, "try again", t, false).on_click(cx.listener(|this, _, _, cx| this.start_restore(cx)))),
                 )
         } else {
@@ -480,8 +486,8 @@ impl Copper {
                         .py(px(6.))
                         .when(on, |d| d.bg(t.raised))
                         .when(!present && !asking, |d| d.cursor_pointer().hover(|d| d.bg(t.raised)))
-                        .child(div().flex_none().w(px(14.)).text_color(if on { t.accent } else { t.muted }).child(if present { "·" } else if on { "✓" } else { "○" }))
-                        .child(div().flex_1().min_w(px(0.)).truncate().text_color(if on { t.accent } else { t.text }).child(e.label.clone()))
+                        .child(div().flex_none().w(px(14.)).text_color(if on { t.accent_text } else { t.muted }).child(if present { "·" } else if on { "✓" } else { "○" }))
+                        .child(div().flex_1().min_w(px(0.)).truncate().text_color(if on { t.accent_text } else { t.text }).child(e.label.clone()))
                         .child(div().flex_none().text_color(t.muted).text_size(px(t.size - 2.)).child(if present { "already here".to_owned() } else { format!("{}…", &e.jami[..e.jami.len().min(8)]) }))
                         .when(!present && !asking, |d| d.on_click(cx.listener(move |this, _, _, cx| this.toggle_restore_pick(&j, cx)))),
                 );
@@ -493,7 +499,7 @@ impl Copper {
             if asking {
                 col = col.child(self.input.clone()).child(div().text_color(t.muted).text_size(px(t.size - 2.)).child("The password you chose for the backup (the same for all accounts)."));
             } else {
-                col = col.child(div().flex().child(button("restore-go", G_CHECK, "restore", t, true).on_click(cx.listener(|this, _, window, cx| this.restore_continue(window, cx)))));
+                col = col.child(div().flex().child(primary("restore-go", G_CHECK, "restore", t).on_click(cx.listener(|this, _, window, cx| this.restore_continue(window, cx)))));
             }
             col
         };

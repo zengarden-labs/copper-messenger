@@ -291,7 +291,7 @@ impl Copper {
             .w(px(160.))
             .h(px(90.))
             .border_1()
-            .border_color(t.yellow).rounded(px(radius()))
+            .border_color(t.yellow)
             .bg(t.bar)
             .when_some(preview, |d, image| {
                 d.child(
@@ -407,7 +407,7 @@ impl Copper {
                 .p(px(6.))
                 .gap(px(4.))
                 .border_1()
-                .border_color(accent).rounded(px(radius()))
+                .border_color(accent)
                 .bg(t.panel)
                 .cursor_pointer()
                 .hover(|d| d.border_color(t.accent).bg(t.raised))
@@ -441,7 +441,7 @@ impl Copper {
                         .flex()
                         .gap(px(6.))
                         .text_color(t.bright)
-                        .child(div().text_color(if s.focused { t.accent } else { t.muted }).child(glyph))
+                        .child(div().text_color(if s.focused { t.accent_text } else { t.muted }).child(glyph))
                         .child(div().flex_1().min_w(px(0.)).truncate().child(s.label.clone()))
                         .child(div().flex_none().text_size(px(t.size - 2.)).text_color(t.muted).child(format!("{}×{}", s.screen.width, s.screen.height))),
                 )
@@ -469,7 +469,7 @@ impl Copper {
                         .m(px(16.))
                         .bg(t.bg)
                         .border_1()
-                        .border_color(t.border).rounded(px(radius()))
+                        .border_color(t.border)
                         .child(
                             div()
                                 .flex()
@@ -527,7 +527,7 @@ impl Copper {
                 .flex()
                 .gap(px(6.))
                 .when(asked, |d| {
-                    d.child(button(SharedString::from(format!("watch-{key}")), G_EYE, "watch", t, true).on_click(cx.listener(move |this, _, _, cx| this.watch_direct(&k1, cx))))
+                    d.child(primary(SharedString::from(format!("watch-{key}")), G_EYE, "watch", t).on_click(cx.listener(move |this, _, _, cx| this.watch_direct(&k1, cx))))
                 })
                 .when(self.desk.viewer(&key).is_some(), |d| {
                     d.child(button(SharedString::from(format!("stage-{key}")), G_EXPAND, "", t, self.stage).on_click(cx.listener(|this, _, _, cx| {

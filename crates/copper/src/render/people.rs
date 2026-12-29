@@ -11,7 +11,7 @@ impl Copper {
             return None;
         }
         let small = |s: String, c| div().text_size(px(t.size - 2.)).text_color(c).child(s);
-        let mut panel = div().flex().flex_col().gap(px(3.)).mx(px(10.)).my(px(2.)).p(px(6.)).border_1().border_color(t.border).rounded(px(radius()));
+        let mut panel = div().flex().flex_col().gap(px(3.)).mx(px(10.)).my(px(2.)).p(px(6.)).border_1().border_color(t.border);
         let Some(rows) = rows else { return Some(panel.child(small("reading the connections…".into(), t.muted))) };
         let mine: Vec<&crate::conninfo::Row> = rows.iter().filter(|r| matches(r)).collect();
         if mine.is_empty() {
@@ -140,7 +140,7 @@ impl Copper {
                     div()
                         .flex()
                         .gap(px(8.))
-                        .child(button("link-retry", G_UNDO, "try again", t, true).on_click(cx.listener(|this, _, _, cx| {
+                        .child(primary("link-retry", G_UNDO, "try again", t).on_click(cx.listener(|this, _, _, cx| {
                             this.linking = None;
                             this.start_link(cx);
                         })))
@@ -286,7 +286,7 @@ impl Copper {
                         div()
                             .flex()
                             .gap(px(6.))
-                            .child(button(SharedString::from(format!("dev-keep-{id}")), G_CHECK, "keep", t, true).on_click(cx.listener(move |this, _, _, cx| this.keep_device(&k, cx))))
+                            .child(primary(SharedString::from(format!("dev-keep-{id}")), G_CHECK, "keep", t).on_click(cx.listener(move |this, _, _, cx| this.keep_device(&k, cx))))
                             .child(button(SharedString::from(format!("dev-new-revoke-{id}")), G_BAN, if self.is_armed(&format!("revoke:{id}")) { "revoke?" } else { "revoke" }, t, false).on_click(cx.listener(move |this, _, _, cx| this.revoke_device(&r, cx)))),
                     ),
             );
@@ -353,14 +353,14 @@ impl Copper {
                 .my(px(4.))
                 .p(px(6.))
                 .border_1()
-                .border_color(t.yellow).rounded(px(radius()))
+                .border_color(t.yellow)
                 .child(div().text_color(t.bright).child(format!("A device at {} asks for your account.", if d.peer.is_empty() { "?" } else { &d.peer })))
                 .child(div().text_color(t.muted).text_size(px(t.size - 2.)).child("Send it only if it is yours: it gets your account and history."))
                 .child(
                     div()
                         .flex()
                         .gap(px(6.))
-                        .child(button("dev-yes", G_CHECK, "send", t, true).on_click(cx.listener(|this, _, _, cx| this.answer_device(true, cx))))
+                        .child(primary("dev-yes", G_CHECK, "send", t).on_click(cx.listener(|this, _, _, cx| this.answer_device(true, cx))))
                         .child(button("dev-no", G_TIMES, "cancel", t, false).on_click(cx.listener(|this, _, _, cx| this.answer_device(false, cx)))),
                 ),
             Some(d) => div()
@@ -421,7 +421,7 @@ impl Copper {
 
     /// The Accounts tab: the open one, the others on this machine, adding one.
     pub(super) fn accounts_list(&self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
-        let small = |label: &str| div().px(px(10.)).pt(px(10.)).pb(px(4.)).text_size(px(t.size - 2.5)).text_color(t.muted).child(label.to_uppercase());
+        let small = |label: &str| div().px(px(10.)).pt(px(10.)).pb(px(4.)).text_size(px(t.size - 2.5)).text_color(t.muted).child(sentence(label));
         let mut list = div().id("accounts").flex().flex_col().flex_1().overflow_y_scroll().child(small("open")).child(self.account_card(t, cx));
         if self.model.username.is_empty() {
             list = list.child(
@@ -468,9 +468,9 @@ impl Copper {
                 .my(px(4.))
                 .p(px(8.))
                 .border_1()
-                .border_color(t.border).rounded(px(radius()))
+                .border_color(t.border)
                 .opacity(0.6)
-                .child(div().size(px(32.)).rounded(px(radius())).bg(t.accent_bg).text_color(t.accent).flex().items_center().justify_center().child(G_ROBOT))
+                .child(div().size(px(32.)).bg(t.accent_bg).text_color(t.accent_text).flex().items_center().justify_center().child(G_ROBOT))
                 .child(
                     div()
                         .flex()
@@ -531,7 +531,7 @@ impl Copper {
     /// their quick buttons, and the blocked ones at the bottom.
     pub(super) fn contacts_list(&self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
         let mut list = div().id("contacts").flex().flex_col().flex_1().overflow_y_scroll();
-        let small = |label: &str| div().px(px(10.)).pt(px(8.)).pb(px(2.)).text_size(px(t.size - 2.5)).text_color(t.muted).child(label.to_uppercase());
+        let small = |label: &str| div().px(px(10.)).pt(px(8.)).pb(px(2.)).text_size(px(t.size - 2.5)).text_color(t.muted).child(sentence(label));
         // Calls and shares running now (the calls tab folded into contacts, 2026-12-01).
         list = list.child(self.calls_list(t, true, cx));
         let requests: Vec<Conversation> = self.model.ordered().into_iter().filter(|c| c.request).cloned().collect();
@@ -552,7 +552,7 @@ impl Copper {
                             div()
                                 .flex()
                                 .gap(px(4.))
-                                .child(button(SharedString::from(format!("cr-ok-{}", c.id)), G_CHECK, "", t, true).on_click(cx.listener(move |this, _, _, cx| this.accept_request(a.clone(), true, cx))))
+                                .child(primary(SharedString::from(format!("cr-ok-{}", c.id)), Mark::None, "accept", t).on_click(cx.listener(move |this, _, _, cx| this.accept_request(a.clone(), true, cx))))
                                 .child(button(SharedString::from(format!("cr-no-{}", c.id)), G_TIMES, "", t, false).on_click(cx.listener(move |this, _, _, cx| this.accept_request(b.clone(), false, cx)))),
                         ),
                 );
@@ -632,7 +632,7 @@ impl Copper {
                                 Dot::None => None,
                             },
                         ))
-                        .child(div().flex_1().min_w(px(0.)).truncate().text_color(if selected || open { t.accent } else { t.text }).child(name.clone()))
+                        .child(div().flex_1().min_w(px(0.)).truncate().text_color(if selected || open { t.accent_text } else { t.text }).child(name.clone()))
                         .when(starred, |d| d.child(div().flex_none().text_size(px(t.size - 3.)).text_color(t.yellow).child(G_STAR)))
                         .when(waiting, |d| d.child(div().flex_none().text_color(t.yellow).text_size(px(t.size - 2.)).child("waiting")))
                         .when(texted, |d| d.child(div().flex_none().text_size(px(t.size - 3.)).text_color(t.muted).child(G_COMMENT)))

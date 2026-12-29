@@ -5,8 +5,8 @@ the whole install, and it works with any tray (Omarchy's bar, waybar, KDE).
 
 - **Icon** (`tray.rs`, `ksni`): a StatusNotifierItem with id `copper`. Its pixmaps (16 to
   64 px) are drawn from the logo (`assets/copper-logo-v3.png`, as
-  `scripts/icon.py`): the rounded white square cut by the spiral, on transparent, the dot lavender `#b193f7`
-  online, green `#39ff88` with unread, red `#f7768e` offline, grey `#7a7f8a` invisible.
+  `scripts/icon.py`): the rounded white square cut by the spiral, on transparent, the dot verdigris `#4fc3aa`
+  online, copper `#d8743a` with unread, red `#f7768e` offline, grey `#7a7f8a` invisible.
   `Tray::set` updates it from `tick`
   when the look changes. `COPPER_TRAY=0` leaves it out.
 - **Activate** (left click) sends `TrayAction::Toggle`; the menu: open, invisible, start

@@ -6,9 +6,16 @@ impl Copper {
     pub(super) fn sidebar(&self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
         let convs: Vec<Conversation> = self.visible_conversations().into_iter().cloned().collect();
         let mut list = div().id("conversations").flex().flex_col().flex_1().overflow_y_scroll();
+        // The groups: requests first, then the starred, then the rest.
+        let mut group = "";
+        let chats = self.mode != Mode::Removed && self.mode != Mode::Search;
         for c in convs {
+            let here = if c.request { "requests" } else if self.quick.favorites.contains(&c.id) { "starred" } else { "recent" };
+            if chats && here != group {
+                group = here;
+                list = list.child(caption(t, here).px(px(S3 + 2.)).pt(px(S3)).pb(px(S1)));
+            }
             let selected = self.selected.as_deref() == Some(c.id.as_str());
-            let fav = self.quick.favorites.contains(&c.id);
             let has_call = self.model.calls.values().any(|k| k.conversation.as_deref() == Some(&c.id));
             let dot = if c.request {
                 Dot::None
@@ -35,8 +42,8 @@ impl Copper {
                 Dot::None => None,
             };
             let stamp = c.last().map(|m| short_when(m.ts)).unwrap_or_default();
-            // One compact line: picture, name (the last message beside it, quiet), marks,
-            // time, unread.
+            // Two lines: the name with its marks and the time, the last message and what
+            // is unread.
             let row = div()
                     .id(SharedString::from(format!("conv-{}", c.id)))
                     .flex()
@@ -55,24 +62,43 @@ impl Copper {
                         div()
                             .flex()
                             .items_center()
-                            .gap(px(S2))
-                            .h(px(40.))
-                            .child(avatar(t, picture, &key, &c.title, 24., dot_color))
+                            .gap(px(S3 - 2.))
+                            .h(px(t.size * 2. + 28.))
+                            .child(avatar(t, picture, &key, &c.title, 30., dot_color))
                             .child(
                                 div()
-                                    .flex_none()
-                                    .max_w(px(150.))
-                                    .truncate()
-                                    .text_color(if selected { t.accent } else if c.unread > 0 { t.bright } else { t.text })
-                                    .when(c.unread > 0, |d| d.font_weight(FontWeight::BOLD))
-                                    .child(c.title.clone()),
+                                    .flex()
+                                    .flex_col()
+                                    .flex_1()
+                                    .min_w(px(0.))
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .items_center()
+                                            .gap(px(6.))
+                                            .child(
+                                                div()
+                                                    .min_w(px(0.))
+                                                    .truncate()
+                                                    .font_weight(FontWeight::SEMIBOLD)
+                                                    .text_color(if selected { t.accent_text } else { t.text })
+                                                    .child(c.title.clone()),
+                                            )
+                                            .when(self.is_agent_chat(&c), |d| d.child(chip(t, "agent")))
+                                            .when(has_call, |d| d.child(div().flex_none().text_size(px(t.size - 2.)).text_color(t.green).child(G_PHONE))),
+                                    )
+                                    .child(div().truncate().text_color(t.muted).text_size(px(t.size - 1.)).child(last)),
                             )
-                            .child(div().flex_1().min_w(px(0.)).truncate().text_color(t.muted).text_size(px(t.size - 2.)).child(last))
-                            .when(c.request, |d| d.child(div().flex_none().text_size(px(t.size - 2.)).text_color(t.yellow).child("request")))
-                            .when(fav, |d| d.child(div().flex_none().text_size(px(t.size - 3.)).text_color(t.yellow).child(G_STAR)))
-                            .when(has_call, |d| d.child(div().flex_none().text_size(px(t.size - 3.)).text_color(t.green).child(G_PHONE)))
-                            .when(c.unread == 0, |d| d.child(div().flex_none().text_size(px(t.size - 2.5)).text_color(t.muted).child(stamp)))
-                            .when(c.unread > 0, |d| d.child(badge(t, c.unread.min(99).to_string()))),
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .flex_none()
+                                    .items_end()
+                                    .gap(px(2.))
+                                    .child(div().text_size(px(t.size - 2.)).text_color(t.muted).child(stamp))
+                                    .when(c.unread > 0, |d| d.child(badge(t, c.unread.min(99).to_string()))),
+                            ),
                     )
                     .when(self.mode == Mode::Removed, |d| {
                         let (a, b) = (c.id.clone(), c.id.clone());
@@ -103,7 +129,7 @@ impl Copper {
         div()
             .flex()
             .flex_col()
-            .when(!self.narrow, |d| d.flex_none().w(px(290.)))
+            .when(!self.narrow, |d| d.flex_none().w(px(LIST_W)))
             .when(self.narrow, |d| d.flex_1().min_w(px(0.)))
             .h_full()
             .overflow_hidden()
@@ -115,7 +141,7 @@ impl Copper {
                     .justify_between()
                     .flex_none()
                     .pr(px(S1))
-                    .h(px(44.))
+                    .h(px(HEAD_H))
                     .border_b_1()
                     .border_color(t.hair)
                     // Chats and contacts: a search line (a click searches); elsewhere the
@@ -252,7 +278,7 @@ impl Copper {
                             .items_center()
                             .gap(px(6.))
                             .child(div().flex_1().min_w(px(0.)).truncate().child(format!("{label} · {}…", &a.jami[..a.jami.len().min(8)])))
-                            .child(button(SharedString::from(format!("gh-add-{}", a.jami)), G_USER_PLUS, "add", t, true).on_click(cx.listener(move |this, _, window, cx| this.add_github(&l, id, &j, window, cx)))),
+                            .child(primary(SharedString::from(format!("gh-add-{}", a.jami)), G_USER_PLUS, "add", t).on_click(cx.listener(move |this, _, window, cx| this.add_github(&l, id, &j, window, cx)))),
                     );
                 }
                 d.child(card)

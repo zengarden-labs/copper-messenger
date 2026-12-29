@@ -47,9 +47,14 @@ const USAGE: &str = "usage: copper [--hidden]           open Copper (or raise it
        copper close                what the window's ✕ does: hide the window (Copper stays in the
                                  bar), or quit when settings say so
        copper close-quits on|off   the ✕ quits Copper (on) or hides the window (off, the default)
-       copper corners square|rounded
-                                 square corners (Copper's look) or rounded ones, here and on
-                                 the phone
+       copper theme [desktop|<name>]
+                                 the colours: the desktop's theme, or one of Copper's; alone,
+                                 lists them (* the one in use)
+       copper theme import <file>  use a theme file with the keys of Omarchy's colors.toml
+       copper accent <#rrggbb>|theme
+                                 another accent for the theme, or its own
+       copper font copper|terminal
+       copper text-size small|normal|large
        copper quick --json         the bar widget's contacts and quick messages, as JSON
        copper send <to> <text…>    send a message (to: a conversation, a name or an ID)
        copper send-quick <to> <n>  send quick message n (1-9)
@@ -226,7 +231,12 @@ fn cli(args: &[String]) -> Option<i32> {
             let p = if p.is_absolute() { p.to_path_buf() } else { std::env::current_dir().unwrap_or_default().join(p) };
             Request::Ui { what: format!("draw-save:{}", p.display()) }
         }
-        Some("corners") if matches!(args.get(1).map(String::as_str), Some("square" | "rounded")) && args.len() == 2 => Request::Ui { what: format!("corners:{}", args[1]) },
+        Some("theme") if args.len() == 3 && args[1] == "import" => {
+            let file = std::fs::canonicalize(&args[2]).map_or_else(|_| args[2].clone(), |c| c.to_string_lossy().into_owned());
+            Request::Ui { what: format!("look:theme:import {file}") }
+        }
+        Some("theme") if args.len() <= 2 => Request::Ui { what: format!("look:theme:{}", args.get(1).map_or("", String::as_str)) },
+        Some(w @ ("accent" | "font" | "text-size")) if args.len() == 2 => Request::Ui { what: format!("look:{w}:{}", args[1]) },
         Some("close-quits") if matches!(args.get(1).map(String::as_str), Some("on" | "off")) && args.len() == 2 => Request::Ui { what: format!("close-quits:{}", args[1]) },
         Some("github") if matches!(args.get(1).map(String::as_str), Some("publish" | "unpublish" | "find" | "add")) => {
             let what = args[1].clone();
@@ -615,6 +625,9 @@ fn main() {
         eprintln!("copper: {e}");
     }
     Application::new().with_assets(ui::Assets).run(move |cx: &mut App| {
+        if let Err(e) = cx.text_system().add_fonts(theme::FONTS.iter().map(|f| std::borrow::Cow::Borrowed(*f)).collect()) {
+            tracing::warn!("Copper's fonts did not load: {e}");
+        }
         cx.bind_keys([
             KeyBinding::new("ctrl-q", Quit, None),
             KeyBinding::new("f1", ShowKeys, None),

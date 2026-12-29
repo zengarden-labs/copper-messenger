@@ -3,20 +3,33 @@
 use super::*;
 
 impl Copper {
-    /// Settings, as a page in place of the list and the conversation: sections on the
-    /// left (interface, audio, video, desktop share, about), the chosen one on the right.
+    /// Settings, as a page in place of the list and the conversation: the sections on the
+    /// left, the chosen one on the right, one line for each setting.
     pub(super) fn settings_page(&self, t: &Theme, cx: &mut Context<Self>) -> Option<AnyElement> {
         let v = self.settings.clone()?;
-        let title = |text: &str| div().pb(px(S2)).text_size(px(t.size + 2.)).text_color(t.bright).font_weight(FontWeight::BOLD).child(text.to_owned());
-        let note = |text: &str| div().pt(px(10.)).text_size(px(t.size - 2.)).text_color(t.muted).child(text.to_owned());
-        let label = |text: &str| div().w(px(if self.narrow { 96. } else { 130. })).flex_none().pt(px(4.)).text_color(t.text).child(text.to_owned());
-        let row = |l: gpui::Div, chips: gpui::Div| div().flex().gap(px(10.)).py(px(3.)).child(l).child(chips.flex().flex_wrap().gap(px(4.)).flex_1().min_w(px(0.)));
+        let title = |text: &str| super::title(t, text.to_owned(), 22.).pb(px(S3));
+        let note = |text: &str| div().max_w(px(680.)).pt(px(10.)).text_size(px(t.size - 1.)).text_color(t.muted).child(text.to_owned());
+        let narrow = self.narrow;
+        let label = |text: &str| div().when(!narrow, |d| d.w(px(170.))).flex_none().text_color(t.text).child(sentence(text));
+        let row = |l: gpui::Div, chips: gpui::Div| {
+            div()
+                .flex()
+                .when(narrow, |d| d.flex_col())
+                .when(!narrow, |d| d.items_center())
+                .gap(px(if narrow { S1 } else { S3 }))
+                .min_h(px(48.))
+                .py(px(6.))
+                .border_b_1()
+                .border_color(t.hair)
+                .child(l)
+                .child(chips.flex().flex_wrap().gap(px(6.)).flex_1().min_w(px(0.)))
+        };
         // A row of choices; `pick` runs with the chosen value.
         fn chips(t: &Theme, cx: &mut Context<Copper>, id: &str, options: Vec<(String, String)>, current: &str, pick: fn(&mut Copper, &str, &mut Context<Copper>)) -> gpui::Div {
             let mut d = div();
             for (i, (value, text)) in options.into_iter().enumerate() {
                 let on = value == current;
-                d = d.child(button(SharedString::from(format!("{id}-{i}")), "", &text, t, on).on_click(cx.listener(move |this, _, _, cx| pick(this, &value, cx))));
+                d = d.child(choice(SharedString::from(format!("{id}-{i}")), &text, t, on).on_click(cx.listener(move |this, _, _, cx| pick(this, &value, cx))));
             }
             d
         }
@@ -33,9 +46,11 @@ impl Copper {
             .unwrap_or_default();
         let page = div().flex().flex_col();
         let content = match v.section {
-            5 => page.child(title("Accounts")).child(self.settings_accounts(t, &v, cx)),
+            8 => page.child(title("Appearance")).child(self.settings_appearance(t, cx)),
+            9 => page.child(title("Keys")).child(self.keys_body(t)),
+            5 => page.child(title("Account")).child(self.settings_accounts(t, &v, cx)),
             6 => page.child(title("Devices")).child(self.settings_devices(t, &v, cx)),
-            7 => page.child(title("@copper")).child(self.settings_copper(t, cx)),
+            7 => page.child(title("Agents")).child(self.settings_copper(t, cx)),
             1 => page
                 .child(title("Audio"))
                 .child(row(label("microphone"), chips(t, cx, "ain", devices(&v.inputs), &idx(1), |j, x, cx| j.set_audio("input", x.parse().unwrap_or(0), cx))))
@@ -140,7 +155,7 @@ impl Copper {
                 .child(row(
                     label("Copper"),
                     div().items_center().child(div().text_color(t.bright).child(format!("v{}", copper_quick::version::pretty(env!("CARGO_PKG_VERSION"))))).when(!self.update_note.is_empty(), |d| {
-                        d.child(div().text_color(if self.update.is_some() { t.accent } else { t.muted }).child(format!("· {}", self.update_note)))
+                        d.child(div().text_color(if self.update.is_some() { t.accent_text } else { t.muted }).child(format!("· {}", self.update_note)))
                     }),
                 ))
                 .child(row(
@@ -148,7 +163,7 @@ impl Copper {
                     div()
                         .when_some(self.update.clone(), |d, v| {
                             d.child(
-                                button("about-update", G_DOWNLOAD, &if self.updating { "installing…".to_owned() } else { format!("update to {} and restart", copper_quick::version::pretty(&v)) }, t, true)
+                                primary("about-update", G_DOWNLOAD, &if self.updating { "installing…".to_owned() } else { format!("update to {} and restart", copper_quick::version::pretty(&v)) }, t)
                                     .on_click(cx.listener(|this, _, _, cx| this.update_now(cx))),
                             )
                         })
@@ -161,20 +176,12 @@ impl Copper {
                     }),
                 ))
                 .child(row(
-                    label("corners"),
-                    chips(t, cx, "corners", vec![("square".into(), "square, Copper's look".into()), ("rounded".into(), "rounded, to try".into())], &self.quick.corners, |j, x, cx| j.set_corners(x, cx)),
-                ))
-                .child(row(
                     label("window ✕"),
                     chips(t, cx, "closeq", vec![("off".into(), "hides it, Copper stays in the bar".into()), ("on".into(), "quits Copper".into())], if self.quick.close_quits { "on" } else { "off" }, |j, x, cx| {
                         j.set_close_quits(x == "on", cx)
                     }),
                 ))
                 .child(row(label("account"), div().child(div().pt(px(4.)).child(format!("{} · libjami {}", if self.model.my_name.is_empty() { "jami" } else { &self.model.my_name }, self.model.account)))))
-                .child(row(label("keys"), div().child(button("about-keys", G_BOLT, "show the keys · F1", t, false).on_click(cx.listener(|this, _, _, cx| {
-                    this.keys_open = true;
-                    cx.notify();
-                })))))
                 .child(note(if Copper::installed_with_mise() {
                     "Copper looks for releases on GitHub every six hours. An update is installed with mise, then Copper restarts."
                 } else {
@@ -188,11 +195,10 @@ impl Copper {
                 .id(SharedString::from(format!("set-nav-{i}")))
                 .flex()
                 .items_center()
-                .gap(px(S2))
-                .h(px(30.))
-                .px(px(S2))
-                .rounded(px(radius()))
-                .text_color(if on { t.accent } else { t.text })
+                .gap(px(S3))
+                .h(px(44.))
+                .px(px(S3 + 2.))
+                .text_color(if on { t.accent_text } else { t.text })
                 .when(on, |d| d.bg(t.raised))
                 .cursor_pointer()
                 .hover(|d| d.bg(t.raised))
@@ -215,21 +221,22 @@ impl Copper {
                 .child(
                     tile(t, false)
                         .flex_none()
-                        .w(px(if self.narrow { 44. } else { 200. }))
+                        .w(px(if self.narrow { 48. } else { LIST_W }))
                         .bg(t.panel)
-                        .pt(px(S2))
+                        .when(!self.narrow, |d| d.child(div().flex().flex_none().items_center().h(px(HEAD_H)).px(px(S3 + 2.)).border_b_1().border_color(t.hair).child(super::title(t, "Settings", t.size + 2.))))
                         .child(
                             div()
                                 .flex()
                                 .flex_col()
-                                .child(nav_item(5, G_USER_CIRCLE, "accounts"))
-                                .child(nav_item(6, G_LAPTOP, "devices"))
-                                .child(nav_item(7, G_FEED, "@copper"))
-                                .child(div().h(px(1.)).mx(px(S2)).my(px(S1)).bg(t.hair))
-                                .child(nav_item(1, G_MIC, "audio"))
-                                .child(nav_item(2, G_VIDEO, "video"))
-                                .child(nav_item(3, G_DESKTOP, "desktop share"))
-                                .child(nav_item(4, G_BOLT, "about")),
+                                .child(nav_item(5, G_USER_CIRCLE, "Account"))
+                                .child(nav_item(6, G_LAPTOP, "Devices"))
+                                .child(nav_item(7, G_ROBOT, "Agents"))
+                                .child(nav_item(8, G_FILL, "Appearance"))
+                                .child(nav_item(1, G_MIC, "Audio"))
+                                .child(nav_item(2, G_VIDEO, "Video"))
+                                .child(nav_item(3, G_DESKTOP, "Desktop share"))
+                                .child(nav_item(9, G_BOLT, "Keys"))
+                                .child(nav_item(4, G_DOWNLOAD, "About")),
                         ),
                 )
                 .child(
@@ -242,17 +249,155 @@ impl Copper {
                                 .flex_none()
                                 .items_center()
                                 .justify_end()
-                                .h(px(38.))
+                                .h(px(HEAD_H))
                                 .pr(px(if self.narrow { S1 } else { S1 + CLOSE_W }))
                                 .child(button("set-close", G_BACK, "back", t, false).on_click(cx.listener(|this, _, _, cx| {
                                     this.settings = None;
                                     cx.notify();
                                 }))),
                         )
-                        .child(div().id("settings-body").flex().flex_col().flex_1().min_h(px(0.)).overflow_y_scroll().px(px(20.)).pb(px(20.)).child(content)),
+                        .child(div().id("settings-body").flex().flex_col().flex_1().min_h(px(0.)).overflow_y_scroll().px(px(if self.narrow { S3 } else { 24. })).pb(px(24.)).child(content.max_w(px(860.)))),
                 )
                 .into_any_element(),
         )
+    }
+
+    /// Settings → appearance: the theme, its accent, the font, the text size.
+    fn settings_appearance(&self, t: &Theme, cx: &mut Context<Self>) -> gpui::Div {
+        let q = &self.quick;
+        let narrow = self.narrow;
+        let label = |text: &str| div().when(!narrow, |d| d.w(px(170.))).flex_none().text_color(t.text).child(text.to_owned());
+        let row = |l: gpui::Div, what: gpui::Div| {
+            div()
+                .flex()
+                .when(narrow, |d| d.flex_col())
+                .when(!narrow, |d| d.items_center())
+                .gap(px(if narrow { S1 } else { S3 }))
+                .min_h(px(48.))
+                .py(px(6.))
+                .border_b_1()
+                .border_color(t.hair)
+                .child(l)
+                .child(what.flex().flex_wrap().items_center().gap(px(6.)).flex_1().min_w(px(0.)))
+        };
+        let desktop = q.theme == copper_theme::DESKTOP;
+        let on_omarchy = copper_theme::name();
+        // A theme shows itself: a small window in its own colours.
+        let tile = |name: String, note: String, cx: &mut Context<Self>| {
+            let r = copper_theme::Roles::of(&copper_theme::named(&name).unwrap_or_default());
+            let c = |v: u32| -> Hsla { gpui::rgb(v).into() };
+            let on = !desktop && q.theme == name;
+            let pick = name.clone();
+            div()
+                .id(SharedString::from(format!("theme-{name}")))
+                .flex()
+                .flex_col()
+                .w(px(152.))
+                .border_2()
+                .border_color(if on { t.accent } else { t.hair })
+                .cursor_pointer()
+                .hover(|d| d.opacity(0.88))
+                .child(
+                    div()
+                        .flex()
+                        .h(px(66.))
+                        .bg(c(r.ground))
+                        .child(div().w(px(12.)).h_full().bg(c(r.rail)))
+                        .child(div().w(px(30.)).h_full().bg(c(r.list)))
+                        .child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .flex_1()
+                                .gap(px(4.))
+                                .p(px(7.))
+                                .child(div().w(px(52.)).h(px(10.)).bg(c(r.card)))
+                                .child(div().flex().justify_end().child(div().w(px(46.)).h(px(10.)).bg(c(r.mine))))
+                                .child(div().w(px(60.)).h(px(10.)).bg(c(r.agent)))
+                                .child(div().flex().gap(px(4.)).children([r.accent, r.good, r.attention, r.information].map(|v| div().size(px(7.)).bg(c(v))))),
+                        ),
+                )
+                .child(
+                    div()
+                        .px(px(S2))
+                        .py(px(6.))
+                        .bg(t.card)
+                        .child(div().truncate().font_weight(FontWeight::SEMIBOLD).text_color(if on { t.accent_text } else { t.text }).child(copper_theme::title(&name)))
+                        .child(div().truncate().text_size(px(t.size - 2.)).text_color(t.muted).child(note)),
+                )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if let Err(e) = this.set_theme(&pick, cx) {
+                        this.show_flash(e, cx);
+                    }
+                }))
+        };
+        let mut tiles = div().flex().flex_wrap().gap(px(S3)).py(px(S3));
+        for name in copper_theme::names() {
+            let light = copper_theme::named(&name).is_some_and(|p| !p.dark);
+            let note = match name.as_str() {
+                copper_theme::COPPER => "graphite and copper",
+                "cupric" => "blue",
+                n if on_omarchy.as_deref() == Some(n) => "your desktop now",
+                _ if light => "light",
+                _ => "dark",
+            };
+            tiles = tiles.child(tile(name.clone(), note.to_owned(), cx));
+        }
+        const ACCENTS: [&str; 8] = ["#d8743a", "#4fc3aa", "#7db4ee", "#e0a0c8", "#f2b84b", "#ef7f72", "#9b8cf0", "#8fbf5a"];
+        let swatches = ACCENTS.into_iter().map(|a| {
+            let on = q.accent.eq_ignore_ascii_case(a);
+            div()
+                .id(SharedString::from(format!("accent-{a}")))
+                .size(px(t.size + 18.))
+                .p(px(3.))
+                .border_2()
+                .border_color(if on { t.text } else { t.bg })
+                .cursor_pointer()
+                .hover(|d| d.opacity(0.8))
+                .tooltip(tip(t, a))
+                .child(div().size_full().bg(gpui::rgb(copper_theme::colour(a).unwrap_or(0))))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    let _ = this.set_accent(a, cx);
+                }))
+        });
+        div()
+            .when(on_omarchy.is_some(), |d| {
+                d.child(row(
+                    label("Theme"),
+                    div()
+                        .child(choice("theme-desktop", "same as the desktop", t, desktop).on_click(cx.listener(|this, _, _, cx| {
+                            let _ = this.set_theme(copper_theme::DESKTOP, cx);
+                        })))
+                        .child(choice("theme-here", "choose here", t, !desktop).on_click(cx.listener(|this, _, _, cx| {
+                            if this.quick.theme == copper_theme::DESKTOP {
+                                let _ = this.set_theme(copper_theme::COPPER, cx);
+                            }
+                        }))),
+                ))
+            })
+            .child(row(
+                label("Accent"),
+                div()
+                    .child(choice("accent-theme", "the theme's", t, q.accent.is_empty()).on_click(cx.listener(|this, _, _, cx| {
+                        let _ = this.set_accent("", cx);
+                    })))
+                    .children(swatches),
+            ))
+            .child(row(
+                label("Font"),
+                div()
+                    .child(choice("font-copper", "Copper's", t, q.font != "terminal").on_click(cx.listener(|this, _, _, cx| this.set_font("copper", cx))))
+                    .child(choice("font-terminal", "the terminal's", t, q.font == "terminal").on_click(cx.listener(|this, _, _, cx| this.set_font("terminal", cx)))),
+            ))
+            .child(row(
+                label("Text size"),
+                div().children(["small", "normal", "large"].map(|s| choice(SharedString::from(format!("size-{s}")), s, t, q.text_size == s).on_click(cx.listener(move |this, _, _, cx| this.set_text_size(s, cx))))),
+            ))
+            .child(tiles)
+            .child(div().flex().items_center().gap(px(S3)).pb(px(S3)).child(button("theme-import", G_FILE, "import a theme file", t, false).on_click(cx.listener(|this, _, _, cx| this.import_theme(cx)))).child(
+                div().flex_1().min_w(px(0.)).text_size(px(t.size - 1.)).text_color(t.muted).child("With the keys of Omarchy's colors.toml."),
+            ))
+            .child(div().pt(px(10.)).text_size(px(t.size - 1.)).text_color(t.muted).child("Your phones set to “same as my desktop” take this theme too."))
     }
 
     /// A picture of the conversation, as large as the window allows: before and after,
@@ -356,7 +501,7 @@ impl Copper {
                         .m(px(16.))
                         .bg(t.bg)
                         .border_1()
-                        .border_color(t.border).rounded(px(radius()))
+                        .border_color(t.border)
                         .child(
                             div()
                                 .flex()
@@ -542,7 +687,7 @@ impl Copper {
             Some(tt) => self.turtle_panel(t, tt, cx),
             None => self.paint_panel(t, p, cx),
         };
-        let preview = div().size(px(56.)).rounded(px(radius())).overflow_hidden().child({
+        let preview = div().size(px(56.)).overflow_hidden().child({
             let a = art.clone();
             canvas(
                 |_, _, _| {},
@@ -592,7 +737,7 @@ impl Copper {
                         cx.notify();
                     })))
                     .child(button("pt-export", G_DOWNLOAD, "save image", t, false).on_click(cx.listener(|this, _, _, cx| this.export_drawing(cx))))
-                    .child(button("pt-save", G_CHECK, "use as avatar", t, true).on_click(cx.listener(|this, _, _, cx| this.save_drawing(cx)))),
+                    .child(primary("pt-save", G_CHECK, "use as avatar", t).on_click(cx.listener(|this, _, _, cx| this.save_drawing(cx)))),
             )
             .into_any_element()
     }
@@ -678,7 +823,6 @@ impl Copper {
                             .items_center()
                             .justify_end()
                             .gap(px(2.))
-                            .rounded(px(radius()))
                             .border_1()
                             .border_color(if on { t.accent } else { t.hair })
                             .when(on, |d| d.bg(t.accent.opacity(0.18)))
@@ -769,7 +913,7 @@ impl Copper {
                 .pr(px(8.))
                 .h(px(14.))
                 .text_size(px(t.size - 3.))
-                .text_color(t.accent)
+                .text_color(t.accent_text)
                 .child("▸")
                 .child(div().flex_1().h(px(1.)).bg(t.accent.opacity(0.6)))
                 .into_any_element()
@@ -848,7 +992,7 @@ impl Copper {
                     .child(if running {
                         button("tb-stop", G_STOP, "finish", t, false).on_click(cx.listener(|this, _, _, cx| this.turtle_stop(cx)))
                     } else {
-                        button("tb-run", G_PLAY, "run", t, true).on_click(cx.listener(|this, _, _, cx| this.turtle_run(cx)))
+                        primary("tb-run", G_PLAY, "run", t).on_click(cx.listener(|this, _, _, cx| this.turtle_run(cx)))
                     })
                     .child(speed("tb-slow", "slow", 20))
                     .child(speed("tb-norm", "normal", 240))
@@ -934,7 +1078,7 @@ impl Copper {
                     .id(SharedString::from(format!("{id}-{field}")))
                     .px(px(6.))
                     .bg(t.bar)
-                    .text_color(t.accent)
+                    .text_color(t.accent_text)
                     .cursor_text()
                     .child(if value.is_empty() { "…".to_owned() } else { value })
                     .on_click(cx.listener(move |this, _, window, cx| {

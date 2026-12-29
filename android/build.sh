@@ -94,10 +94,10 @@ prepare() {
     # vector (drawable/ic_ring_logo_white.xml): the notifications showed Jami's logo.
     rm -f "$WORK"/jami-android/app/src/main/res/drawable-*dpi/ic_ring_logo_white.png
     python3 -I "$HERE/tools/svg2vd.py" "$REPO/assets/icons" "$WORK/jami-android/copper/res/drawable" >/dev/null
-    # The phone is built in Copper's own theme (android/themes/copper.toml, discussion
+    # The phone is built in Copper's own theme (android/themes/cupric.toml, discussion
     # 2026-12-12-phone-shapes); COPPER_ANDROID_THEME=<colors.toml> builds in another
     # (the desktop's: ~/.local/state/omarchy/current/theme/colors.toml), =default the fallback.
-    local theme="${COPPER_ANDROID_THEME:-$HERE/themes/copper.toml}"
+    local theme="${COPPER_ANDROID_THEME:-$HERE/themes/cupric.toml}"
     python3 -I "$HERE/tools/brand.py" "$REPO/crates/copper-theme/src/lib.rs" "$WORK/jami-android/copper/res" "$theme"
     python3 -I "$HERE/tools/square.py" "$WORK/jami-android/app/src/main/res" "$WORK/jami-android/copper/res"
     local theme_name

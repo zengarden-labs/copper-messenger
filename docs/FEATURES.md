@@ -1,11 +1,9 @@
 # Features
 
 ## Layout
-A rail of four icons (on the left, or along the bottom in the compact panel): **chats**
-(Ctrl+1), **contacts** (Ctrl+2: the people you were last in touch with, and the calls
-and shares running now), **files** (Ctrl+3) and **settings** (Ctrl+4). Settings lists
-accounts (Ctrl+5), devices (Ctrl+6) and agents (Ctrl+7), then audio, video, desktop
-share and about; accounts, devices and agents have two columns: the list with adding and
+A rail of five icons (on the left, or along the bottom in the compact panel): **chats**
+(Ctrl+1), **feed** (Ctrl+2), **contacts** (Ctrl+3: the people you were last in touch with, and the calls
+and shares running now), **files** (Ctrl+4) and **settings** (Ctrl+5). In settings, account, devices and agents have two columns: the list with adding and
 removing, and the chosen one's details and actions (backup, GitHub, username; a device's
 name, connection, revoke, sync; adding a device step by step). The open one is in the
 accent. At its end: an update when there is one, the panel/window switch (back to the
@@ -15,8 +13,10 @@ settings (change avatar, rename, choose a username, become invisible, GitHub, ba
 What is chosen anywhere (a tab, a conversation, a contact, a section, a button that is on)
 shows like the rail: the accent on a lighter fill.
 
-Below, two panels like tiled windows: the list and the conversation, the one in use
-bordered in the accent. Messages are bubbles, yours on the right. The conversation's
+Beside it the list (names in bold, the last message under them; requests, starred and
+recent apart) and the conversation. Messages are boxes: yours on the right in blue, other
+people's quiet, an agent's in the accent's tint; one that could not be sent has a red
+line. Avatars and the one main button of a screen are slanted, everything else is square. The conversation's
 header has call, video call and share; **⋯** holds star, quick messages, send a file and
 remove from the list. Attach, emoji, YouTube, voice and video messages are inside the
 message field. Notes that used to be in the status line pass at the bottom of the
@@ -43,12 +43,23 @@ account from this machine: two clicks when your other devices keep it, else typi
 `delete`, since an account no other device has is lost for good.
 
 ## Settings
-The sliders icon at the bottom of the rail opens a page in place of the list and the
-conversation (the icon again, ✕ or Esc closes it), with sections on the left:
-**audio**, **video**, **desktop share**, **about** (version, account, keys, corners).
-Colours, the font and the window's corners come from Omarchy, so there is no interface
-section; **corners** in about makes Copper's own panels, buttons and cards rounded to try
-that look (square is Copper's; the phone follows it; `copper corners square|rounded`). Audio and video: microphone, speakers and the device that rings;
+The sliders icon on the rail (Ctrl+5) opens a page in place of the list and the
+conversation (the icon again, ✕ or Esc closes it), with sections on the left: **account**,
+**devices**, **agents**, **appearance**, **audio**, **video**, **desktop share**, **keys**
+(every key, as F1) and **about**. A chosen option is filled with the accent.
+
+**Appearance**: the **theme** is the desktop's (Omarchy's, followed live), or one of
+Copper's: Copper (graphite and copper, where a new install starts), Cupric (blue) and
+Omarchy's themes, built in. **Import a theme file** takes any file with the keys of
+Omarchy's `colors.toml`; it is kept in `~/.config/copper/themes/`. The **accent** is the
+theme's or another colour. Whatever the theme, Copper lifts its colours until every text
+can be read on every fill (contrast 4.5). The **font** is Copper's (Inter, titles in Space
+Grotesk) or the terminal's; the **text size** small, normal or large. Phones set to "same
+as my desktop" follow. From a script: `copper theme` (lists them), `copper theme
+desktop|<name>`, `copper theme import <file>`, `copper accent <#rrggbb>|theme`, `copper
+font copper|terminal`, `copper text-size small|normal|large`.
+
+Audio and video: microphone, speakers and the device that rings;
 noise and echo removal (auto, Jami's, the system's, off) and automatic gain; the camera,
 its resolution and frame rate; call quality (auto lets Jami adapt; low, medium, high
 fix the video bitrate at 0.5, 1.5 or 4 Mb/s, applied again at every start since the
@@ -449,7 +460,7 @@ larger (they could not be downloaded at all before).
 
 ## In the bar
 Copper lives in the system tray, which the Omarchy bar shows: the j in the theme's
-colour, its dot lavender online, green with unread messages, red offline, grey invisible.
+colour, its dot verdigris online, copper with unread messages, red offline, grey invisible.
 - **Click the icon, or Super+Alt+M (`copper toggle`):** the compact panel drops down under
   the bar at the right: the list, then one conversation at a time (Esc goes back).
   Again: it hides.
@@ -806,6 +817,11 @@ and **Decline**; an accepted one becomes a chat.
   against your ear, and the call goes on when the phone locks.
 
 ## Log
+- dev (2026-12-29): a new look, on the branch `dev` ("Copper, screen by screen"): Copper's
+  own theme and fonts, themes chosen in Copper (settings → appearance, `copper theme`,
+  `accent`, `font`, `text-size`), text boxes by who wrote, slanted avatars and main
+  buttons, settings in nine sections. The icon's dot is verdigris. The setting for rounded
+  corners is gone.
 - 0.6.0.dev12 (2026-12-17): your newest picture and name stay on every device of an
   account. Jami took the copy written last on disk, and a device that had just received
   an old picture sent it back as the newest (a phone's new picture came back old after a

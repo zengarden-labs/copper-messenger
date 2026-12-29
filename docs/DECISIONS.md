@@ -2,6 +2,11 @@
 
 ## Proposed
 
+- D-37 The interface follows the page "Copper, screen by screen" (user's answers,
+  2026-12-29): fifteen colour roles worked out from a theme's palette with a contrast of at
+  least 4.5, Copper's own theme for new installs (the desktop's stays for who had it),
+  Inter and Space Grotesk, square areas with slanted avatars and main buttons, no rounded
+  option. Built on the branch `dev`; it becomes a pull request once the user has tried it.
 - D-36 The desktop links Copper's own libjami (the phones' commit and patches) instead of
   Arch's `jami-daemon`; D-1 then no longer shares files with the Jami app on the same
   machine. (Diego, 2026-12-17; discussion 2026-12-17-desktop-libjami, needs dzanaga.)

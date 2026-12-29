@@ -16,7 +16,7 @@ fn small(t: &Theme, s: impl Into<SharedString>, c: Hsla) -> gpui::Div {
 }
 
 fn head(t: &Theme, s: &str) -> gpui::Div {
-    div().px(px(10.)).pt(px(10.)).pb(px(4.)).text_size(px(t.size - 2.5)).text_color(t.muted).child(s.to_uppercase())
+    div().px(px(10.)).pt(px(10.)).pb(px(4.)).text_size(px(t.size - 2.5)).text_color(t.muted).child(sentence(s))
 }
 
 impl Copper {
@@ -37,7 +37,7 @@ impl Copper {
                         .px(px(10.))
                         .child(small(t, if self.sync.starting { "starting Syncthing…" } else { "Folders sync with your devices and, when you share them, with people and conversations." }, t.muted))
                         .when_some(self.sync.error.clone(), |d, e| d.child(small(t, e, t.red)))
-                        .when(!self.sync.starting, |d| d.child(div().flex().child(button("files-sync-on", G_EXCHANGE, "turn sync on", t, true).on_click(cx.listener(|this, _, _, cx| this.sync_switch(true, cx)))))),
+                        .when(!self.sync.starting, |d| d.child(div().flex().child(primary("files-sync-on", G_EXCHANGE, "turn sync on", t).on_click(cx.listener(|this, _, _, cx| this.sync_switch(true, cx)))))),
                 )
                 .child(self.files_conv_list(t, cx))
                 .into_any_element();
@@ -70,7 +70,7 @@ impl Copper {
                             div()
                                 .flex()
                                 .gap(px(6.))
-                                .child(button(SharedString::from(format!("offer-join-{}", o.folder)), G_CHECK, "join", t, true).on_click(cx.listener(move |this, _, _, cx| this.join_share_ui(&j, cx))))
+                                .child(primary(SharedString::from(format!("offer-join-{}", o.folder)), G_CHECK, "join", t).on_click(cx.listener(move |this, _, _, cx| this.join_share_ui(&j, cx))))
                                 .child(button(SharedString::from(format!("offer-no-{}", o.folder)), G_TIMES, "not now", t, false).on_click(cx.listener(move |this, _, _, cx| this.decline_share(&d, cx)))),
                         ),
                 );
@@ -90,8 +90,8 @@ impl Copper {
                 .cursor_pointer()
                 .when(on, |d| d.bg(t.raised))
                 .hover(|d| d.bg(t.raised))
-                .child(div().flex_none().text_color(if on { t.accent } else { t.muted }).child(G_FOLDER))
-                .child(div().flex().flex_col().flex_1().min_w(px(0.)).child(div().truncate().text_color(if on { t.accent } else { t.bright }).child(label)).child(small(t, sub, if warn { t.yellow } else { t.muted }).truncate()))
+                .child(div().flex_none().text_color(if on { t.accent_text } else { t.muted }).child(G_FOLDER))
+                .child(div().flex().flex_col().flex_1().min_w(px(0.)).child(div().truncate().text_color(if on { t.accent_text } else { t.bright }).child(label)).child(small(t, sub, if warn { t.yellow } else { t.muted }).truncate()))
                 .on_click(cx.listener(move |this, _, _, cx| this.files_open(key.clone(), cx)))
         };
         let state = |f: &copper_sync::FolderStatus| {
@@ -139,7 +139,7 @@ impl Copper {
                 div()
                     .flex()
                     .gap(px(6.))
-                    .child(button("restored-yes", G_CHECK, "set them up again", t, true).on_click(cx.listener(|this, _, _, cx| this.restore_sync(true, cx))))
+                    .child(primary("restored-yes", G_CHECK, "set them up again", t).on_click(cx.listener(|this, _, _, cx| this.restore_sync(true, cx))))
                     .child(button("restored-no", G_TIMES, "not now", t, false).on_click(cx.listener(|this, _, _, cx| this.restore_sync(false, cx)))),
             )
     }
@@ -159,8 +159,8 @@ impl Copper {
                 .cursor_pointer()
                 .when(on, |d| d.bg(t.raised))
                 .hover(|d| d.bg(t.raised))
-                .child(div().flex_none().text_color(if on { t.accent } else { t.muted }).child(G_COMMENT))
-                .child(div().flex().flex_col().flex_1().min_w(px(0.)).child(div().truncate().text_color(if on { t.accent } else { t.bright }).child(label)).child(small(t, sub, t.muted).truncate()))
+                .child(div().flex_none().text_color(if on { t.accent_text } else { t.muted }).child(G_COMMENT))
+                .child(div().flex().flex_col().flex_1().min_w(px(0.)).child(div().truncate().text_color(if on { t.accent_text } else { t.bright }).child(label)).child(small(t, sub, t.muted).truncate()))
                 .on_click(cx.listener(move |this, _, _, cx| this.files_open(key.clone(), cx)))
         };
         // Conversations with files: Chat and the folders added next to it.
@@ -312,8 +312,8 @@ impl Copper {
             .cursor_pointer()
             .when(on, |d| d.bg(t.raised))
             .hover(|d| d.bg(t.raised))
-            .child(div().flex_none().text_color(if dir { t.accent } else { t.muted }).child(if dir { G_FOLDER } else { G_FILE }))
-            .child(div().flex_1().min_w(px(0.)).truncate().text_color(if on { t.accent } else { t.bright }).child(e.name.clone()))
+            .child(div().flex_none().text_color(if dir { t.accent_text } else { t.muted }).child(if dir { G_FOLDER } else { G_FILE }))
+            .child(div().flex_1().min_w(px(0.)).truncate().text_color(if on { t.accent_text } else { t.bright }).child(e.name.clone()))
             .child(div().flex_none().text_size(px(t.size - 2.)).text_color(t.muted).child(if dir { String::new() } else { crate::sync::size(e.size) }))
             .child(div().flex_none().w(px(90.)).text_size(px(t.size - 2.)).text_color(t.muted).child(when))
             .on_mouse_down(MouseButton::Left, cx.listener(move |this, ev: &MouseDownEvent, _, cx| {
@@ -472,7 +472,7 @@ impl Copper {
                 .truncate()
                 .text_color(if last { t.bright } else { t.muted })
                 .when(last, |d| d.font_weight(FontWeight::BOLD))
-                .when(!last, |d| d.cursor_pointer().hover(|d| d.text_color(t.accent)).on_click(cx.listener(move |this, _, _, cx| this.conv_files_go(at.clone(), cx))))
+                .when(!last, |d| d.cursor_pointer().hover(|d| d.text_color(t.accent_text)).on_click(cx.listener(move |this, _, _, cx| this.conv_files_go(at.clone(), cx))))
                 .child(label)
         };
         let sep = || div().flex_none().text_color(t.muted).child("›");
@@ -544,7 +544,7 @@ impl Copper {
                             .when(on, |d| d.bg(t.accent.opacity(0.15)))
                             .when(soon, |d| d.opacity(0.5))
                             .when(!soon, |d| d.cursor_pointer().hover(|d| d.border_color(t.bright)).on_click(cx.listener(move |this, _, window, cx| this.conv_folder_mode(m, window, cx))))
-                            .child(div().flex_none().text_color(if on { t.accent } else { t.muted }).child(if on { G_CHECK } else { G_CIRCLE }))
+                            .child(div().flex_none().text_color(if on { t.accent_text } else { t.muted }).child(if on { G_CHECK } else { G_CIRCLE }))
                             .child(div().flex_none().text_color(t.bright).child(name))
                             .child(small(t, if soon { format!("{what} (not built yet)") } else { what.to_owned() }, t.muted).truncate()),
                     );
@@ -557,7 +557,7 @@ impl Copper {
                         .flex()
                         .items_center()
                         .gap(px(6.))
-                        .child(button("cf-create", G_CHECK, "create", t, true).on_click(cx.listener(|this, _, window, cx| this.conv_folder_submit(window, cx))))
+                        .child(primary("cf-create", G_CHECK, "create", t).on_click(cx.listener(|this, _, window, cx| this.conv_folder_submit(window, cx))))
                         .child(button("cf-cancel", G_TIMES, "cancel", t, false).on_click(cx.listener(|this, _, window, cx| this.conv_folder_cancel(window, cx))))
                         .child(div().flex_1())
                         .child(small(t, "enter: create · esc: cancel", t.muted)),
@@ -592,7 +592,7 @@ impl Copper {
                             .py(px(7.))
                             .child(div().flex_none().text_color(t.muted).child(G_FOLDER))
                             .child(div().flex().flex_col().flex_1().min_w(px(0.)).child(div().truncate().text_color(t.text).child(o.label.clone())).child(small(t, format!("{mode} · {}'s · offered to you", self.model.name_of(&o.owner)), t.muted).truncate()))
-                            .child(button(SharedString::from(format!("cf-join-{}", o.folder)), G_CHECK, "join", t, true).on_click(cx.listener(move |this, _, _, cx| this.join_share_ui(&j, cx))))
+                            .child(primary(SharedString::from(format!("cf-join-{}", o.folder)), G_CHECK, "join", t).on_click(cx.listener(move |this, _, _, cx| this.join_share_ui(&j, cx))))
                             .child(button(SharedString::from(format!("cf-decline-{}", o.folder)), G_TIMES, "not now", t, false).on_click(cx.listener(move |this, _, _, cx| this.decline_share(&d, cx)))),
                     );
                 }
@@ -605,7 +605,7 @@ impl Copper {
                             .px(px(S3 + 4.))
                             .pt(px(10.))
                             .child(small(t, "Folders next to Chat are shared with the members and kept the same on their devices: they need sync.", t.muted))
-                            .child(div().flex().child(button("cf-sync-on", G_EXCHANGE, "turn sync on", t, true).on_click(cx.listener(|this, _, _, cx| this.sync_switch(true, cx))))),
+                            .child(div().flex().child(primary("cf-sync-on", G_EXCHANGE, "turn sync on", t).on_click(cx.listener(|this, _, _, cx| this.sync_switch(true, cx))))),
                     );
                 } else {
                     body = body.child(div().px(px(S3 + 4.)).pt(px(10.)).child(small(t, "new folder: a folder shared with the members, next to Chat. Files dropped here are sent in the chat.", t.muted)));
@@ -655,7 +655,7 @@ impl Copper {
             .py(px(7.))
             .cursor_pointer()
             .hover(|d| d.bg(t.raised))
-            .child(div().flex_none().text_color(t.accent).child(G_FOLDER))
+            .child(div().flex_none().text_color(t.accent_text).child(G_FOLDER))
             .child(div().flex().flex_col().flex_1().min_w(px(0.)).child(div().truncate().text_color(t.bright).child(label.to_owned())).child(small(t, sub, t.muted).truncate()))
             .on_click(cx.listener(move |this, _, _, cx| this.conv_files_go(at.clone(), cx)))
             .into_any_element()
@@ -671,10 +671,10 @@ impl Copper {
                 .when_some(w, |d, w| d.flex_none().w(px(w)))
                 .when(w.is_none(), |d| d.flex_1().min_w(px(0.)))
                 .text_size(px(t.size - 2.5))
-                .text_color(if on { t.accent } else { t.muted })
+                .text_color(if on { t.accent_text } else { t.muted })
                 .cursor_pointer()
                 .hover(|d| d.text_color(t.bright))
-                .child(format!("{}{arrow}", label.to_uppercase()))
+                .child(format!("{}{arrow}", sentence(label)))
                 .on_click(cx.listener(move |this, _, _, cx| this.conv_files_sort(by, cx)))
         };
         div()

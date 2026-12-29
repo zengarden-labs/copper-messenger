@@ -8,7 +8,7 @@ impl Copper {
     /// `now_only`: just what runs now, for the top of the contacts tab.
     pub(super) fn calls_list(&self, t: &Theme, now_only: bool, cx: &mut Context<Self>) -> AnyElement {
         let mut list = if now_only { div().id("calls-now").flex().flex_col() } else { div().id("calls").flex().flex_col().flex_1().overflow_y_scroll() };
-        let small = |label: &str| div().px(px(10.)).pt(px(10.)).pb(px(4.)).text_size(px(t.size - 2.5)).text_color(t.muted).child(label.to_uppercase());
+        let small = |label: &str| div().px(px(10.)).pt(px(10.)).pb(px(4.)).text_size(px(t.size - 2.5)).text_color(t.muted).child(sentence(label));
         let entry = |id: SharedString, glyph_str: Icon, color: Hsla, who: &str, key: &str, what: String, when: String| {
             div()
                 .id(id)
@@ -110,7 +110,7 @@ impl Copper {
                         div()
                             .flex()
                             .gap(px(4.))
-                            .child(button(SharedString::from(format!("ask-watch-{k1}")), G_EYE, "watch", t, true).on_click(cx.listener(move |this, _, _, cx| this.watch_direct(&k1, cx))))
+                            .child(primary(SharedString::from(format!("ask-watch-{k1}")), G_EYE, "watch", t).on_click(cx.listener(move |this, _, _, cx| this.watch_direct(&k1, cx))))
                             .child(button(SharedString::from(format!("ask-no-{k2}")), G_TIMES, "", t, false).on_click(cx.listener(move |this, _, _, cx| this.stop_direct(&k2, cx)))),
                     ),
             );
@@ -187,7 +187,6 @@ impl Copper {
             .bg(t.bar.opacity(0.92))
             .border_1()
             .border_color(t.border)
-            .rounded(px(radius()))
             .child(
                 button("mute", if call.muted_audio { G_MIC_OFF } else { G_MIC }, "", t, call.muted_audio)
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_mute(false, cx))),
@@ -221,7 +220,7 @@ impl Copper {
             .child(div().text_color(t.bright).child(name.clone()))
             .when(!here, |d| d.child(div().text_color(t.muted).child("(other conversation)")))
             .child(div().text_color(t.muted).child(format!("{}{elapsed}", call.state.label())))
-            .child(div().px(px(4.)).border_1().border_color(t.border).rounded(px(radius())).text_color(if call.peer_copper { t.accent } else { t.muted }).child(copper_badge))
+            .child(div().px(px(4.)).border_1().border_color(t.border).text_color(if call.peer_copper { t.accent_text } else { t.muted }).child(copper_badge))
             .when_some(sharing.filter(|_| !copper_sharing), |d, s| d.child(labelled(G_BOLT, s).text_color(t.yellow)));
 
         let stage = self.stage_source().filter(|_| self.viewing_key().is_none_or(|k| k == call.id));
@@ -270,7 +269,6 @@ impl Copper {
                 .gap(px(S2))
                 .h(px(36.))
                 .px(px(S3))
-                .rounded(px(radius()))
                 .border_1()
                 .border_color(color.opacity(0.6))
                 .bg(color.opacity(0.14))
@@ -303,7 +301,6 @@ impl Copper {
                         .bg(t.panel)
                         .border_1()
                         .border_color(t.border)
-                        .rounded(px(radius()))
                         .shadow_lg()
                         .child(avatar(t, picture, &key, &name, 72., None))
                         .child(div().text_size(px(t.size + 4.)).font_weight(FontWeight::BOLD).text_color(t.bright).child(name))

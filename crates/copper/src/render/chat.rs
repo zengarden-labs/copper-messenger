@@ -33,7 +33,7 @@ impl Copper {
                     .child(div().text_color(t.muted).child(G_FOLDER))
                     .child(div().flex_1().min_w(px(0.)).text_color(t.bright).child(text))
                     .child(div().text_size(px(t.size - 2.)).text_color(t.muted).child(if self.sync.st.is_some() { "you read it; it syncs into ~/copper-sync" } else { "turn sync on to join" }))
-                    .child(button(SharedString::from(format!("chat-join-{}", o.folder)), G_CHECK, "join", t, true).on_click(cx.listener(move |this, _, _, cx| this.join_share_ui(&j, cx))))
+                    .child(primary(SharedString::from(format!("chat-join-{}", o.folder)), G_CHECK, "join", t).on_click(cx.listener(move |this, _, _, cx| this.join_share_ui(&j, cx))))
                     .child(button(SharedString::from(format!("chat-nojoin-{}", o.folder)), G_TIMES, "not now", t, false).on_click(cx.listener(move |this, _, _, cx| this.decline_share(&d, cx)))),
             );
         }
@@ -67,7 +67,7 @@ impl Copper {
             let (login, id, jami) = (k.login.clone(), k.github_id, l.jami.clone());
             let label = if l.label.is_empty() { format!("{}…", &l.jami[..l.jami.len().min(8)]) } else { l.label.clone() };
             row = row.child(
-                button(SharedString::from(format!("gh-moved-{}", l.jami)), G_USER_PLUS, &format!("add {label}"), t, true)
+                primary(SharedString::from(format!("gh-moved-{}", l.jami)), G_USER_PLUS, &format!("add {label}"), t)
                     .on_click(cx.listener(move |this, _, window, cx| this.add_github(&login, id, &jami, window, cx))),
             );
         }
@@ -165,7 +165,7 @@ impl Copper {
                 tools
                     .child(button("send-file", G_CLIP, "", t, false).text_color(t.muted).on_click(cx.listener(move |this, _, _, cx| this.pick_and_send(conv.clone(), cx))))
                     // A card: title, links, text; reactions and comments make it a thread.
-                    .child(button("new-card", G_FEED, "", t, self.card_form.is_some()).text_color(if self.card_form.is_some() { t.accent } else { t.muted }).tooltip(tip(t, "a card: a link or a story, with its own comments")).on_click(cx.listener(|this, _, window, cx| this.card_form_open(window, cx))))
+                    .child(button("new-card", G_FEED, "", t, self.card_form.is_some()).text_color(if self.card_form.is_some() { t.accent_text } else { t.muted }).tooltip(tip(t, "a card: a link or a story, with its own comments")).on_click(cx.listener(|this, _, window, cx| this.card_form_open(window, cx))))
                     .child(button("emoji", G_SMILE, "", t, self.emoji_open).text_color(if self.emoji_open { t.bright } else { t.muted }).on_click(cx.listener(|this, _, _, cx| {
                         this.emoji_open = !this.emoji_open;
                         this.gifs = None;
@@ -184,7 +184,7 @@ impl Copper {
                     // Send (Enter does the same): quiet until there is something to send.
                     .child(
                         button("send", G_SEND, "", t, false)
-                            .text_color(if empty { t.muted } else { t.accent })
+                            .text_color(if empty { t.muted } else { t.accent_text })
                             .tooltip(tip(t, "send · Enter"))
                             .on_click(cx.listener(|this, _, _, cx| this.send_composed(cx))),
                     ),
@@ -207,14 +207,13 @@ impl Copper {
                     .items_center()
                     .justify_center()
                     .text_size(px(t.size + 5.))
-                    .rounded(px(radius()))
                     .cursor_pointer()
                     .hover(|d| d.bg(t.raised))
                     .child(e2)
                     .on_click(cx.listener(move |this, _, _, cx| this.insert_emoji(e2, cx))),
             );
         }
-        Some(div().mx(px(12.)).mt(px(6.)).p(px(6.)).border_1().border_color(t.border).rounded(px(radius())).bg(t.panel).max_h(px(200.)).child(div().id("emoji-scroll").overflow_y_scroll().max_h(px(188.)).child(grid)).into_any_element())
+        Some(div().mx(px(12.)).mt(px(6.)).p(px(6.)).border_1().border_color(t.border).bg(t.panel).max_h(px(200.)).child(div().id("emoji-scroll").overflow_y_scroll().max_h(px(188.)).child(grid)).into_any_element())
     }
 
     /// The GIF picker: the GIFs of the user's folder, filtered by what is typed in the
@@ -223,7 +222,7 @@ impl Copper {
         let all = self.gifs.as_ref()?;
         let filter = self.composer.read(cx).text().trim().to_lowercase();
         let shown: Vec<&std::path::PathBuf> = all.iter().filter(|p| filter.is_empty() || p.file_stem().is_some_and(|n| n.to_string_lossy().to_lowercase().contains(&filter))).take(36).collect();
-        let frame = div().flex_none().mx(px(S3)).mt(px(6.)).p(px(6.)).border_1().border_color(t.border).rounded(px(radius())).bg(t.panel);
+        let frame = div().flex_none().mx(px(S3)).mt(px(6.)).p(px(6.)).border_1().border_color(t.border).bg(t.panel);
         if shown.is_empty() {
             let dir = self.gif_dir();
             let why = if all.is_empty() { format!("no GIFs yet: put some in {} (or drop one on the conversation)", dir.display()) } else { format!("no GIF named “{filter}”") };
@@ -237,7 +236,6 @@ impl Copper {
                     .id(SharedString::from(format!("gif-{i}")))
                     .w(px(104.))
                     .h(px(78.))
-                    .rounded(px(radius()))
                     .overflow_hidden()
                     .cursor_pointer()
                     .hover(|d| d.opacity(0.8))
@@ -267,7 +265,7 @@ impl Copper {
             .max_w_full()
             .p(px(6.))
             .border_1()
-            .border_color(t.border).rounded(px(radius()))
+            .border_color(t.border)
             .border_l_2()
             .bg(t.panel)
             .cursor_pointer()
@@ -299,7 +297,7 @@ impl Copper {
                             .flex()
                             .items_center()
                             .gap(px(8.))
-                            .child(div().text_size(px(t.size - 2.)).text_color(t.accent).child("open in the browser"))
+                            .child(div().text_size(px(t.size - 2.)).text_color(t.accent_text).child("open in the browser"))
                             .child({
                                 let (u, title) = (url.clone(), p.title.clone());
                                 let (u2, title2) = (url.clone(), p.title.clone());
@@ -339,7 +337,7 @@ impl Copper {
                 .gap(px(6.))
                 .p(px(4.))
                 .border_1()
-                .border_color(t.border).rounded(px(radius()))
+                .border_color(t.border)
                 .bg(t.panel)
                 .child(if is_picture(path) {
                     div().size(px(56.)).child(gpui::img(path.clone()).size(px(56.)).object_fit(ObjectFit::Contain)).into_any_element()
@@ -391,7 +389,7 @@ impl Copper {
                         .items_center()
                         .gap(px(8.))
                         .child(div().flex_1().min_w(px(0.)).truncate().text_color(t.bright).child(format!("{leader} invites you to watch together: {}", w.current.title)))
-                        .child(button("w-join", G_PLAY, "join", t, true).on_click(cx.listener(move |this, _, _, cx| this.join_watch(&c1, cx))))
+                        .child(primary("w-join", G_PLAY, "join", t).on_click(cx.listener(move |this, _, _, cx| this.join_watch(&c1, cx))))
                         .child(button("w-no", G_TIMES, "no", t, false).on_click(cx.listener(move |this, _, _, cx| this.leave_watch(&c2, cx)))),
                 )
                 .into_any_element()];
@@ -438,7 +436,7 @@ impl Copper {
                         p.yes.len()
                     )))
                     .when(!voted, |d| {
-                        d.child(button(SharedString::from(format!("wy-{pid}")), G_CHECK, "yes", t, true).on_click(cx.listener(move |this, _, _, cx| this.vote_watch(&cy, pid, true, cx))))
+                        d.child(primary(SharedString::from(format!("wy-{pid}")), G_CHECK, "yes", t).on_click(cx.listener(move |this, _, _, cx| this.vote_watch(&cy, pid, true, cx))))
                             .child(button(SharedString::from(format!("wn-{pid}")), G_TIMES, "no", t, false).on_click(cx.listener(move |this, _, _, cx| this.vote_watch(&cn, pid, false, cx))))
                     }),
             );
@@ -464,7 +462,7 @@ impl Copper {
                     .gap(px(8.))
                     .p(px(4.))
                     .border_1()
-                    .border_color(t.border).rounded(px(radius()))
+                    .border_color(t.border)
                     .bg(t.panel)
                     .child(
                         div()
@@ -533,7 +531,7 @@ impl Copper {
             }
             let me = crate::model::bare_uri(&m.author) == self.model.me;
             let who = if me { "you".to_owned() } else { self.model.name_of(&m.author) };
-            let color = if me { t.accent } else { author_color(t, &m.author) };
+            let color = if me { t.accent_text } else { author_color(t, &m.author) };
             let file = m.file.clone();
             let bubbled = m.kind == MsgKind::Text || file.is_some();
             let repeat = bubbled && last_author == m.author;
@@ -554,7 +552,7 @@ impl Copper {
                         .items_center()
                         .gap(px(5.))
                         .text_size(px(t.size - 2.))
-                        .text_color(t.accent)
+                        .text_color(t.accent_text)
                         .cursor_pointer()
                         .hover(|d| d.text_color(t.bright))
                         .child(G_FOLDER)
@@ -579,7 +577,7 @@ impl Copper {
                                 .text_size(px(t.size - 2.5))
                                 .text_color(t.muted)
                                 .cursor_pointer()
-                                .hover(|d| d.text_color(t.accent))
+                                .hover(|d| d.text_color(t.accent_text))
                                 .child(p)
                                 .on_click(cx.listener(move |this, _, _, cx| this.open_notice_path(&c2, &p2, cx))),
                         );
@@ -601,11 +599,10 @@ impl Copper {
                 continue;
             }
             // GPUI measures text at its full width before the limit applies, so a bubble
-            // whose text will wrap gets the limit as its width (the font is monospace:
-            // the estimate holds).
-            let cells = m.text.lines().map(|l| l.chars().map(|c| if c.is_ascii() { 1. } else { 1.8 }).sum::<f32>()).fold(0., f32::max);
+            // whose text will wrap gets the limit as its width.
+            let widest = m.text.lines().map(|l| text_width(t, t.size, l, cx)).fold(0., f32::max);
             let inner = self.bubble_max - 22.;
-            let wraps = cells * t.size * 0.6 > inner - 8.;
+            let wraps = widest > inner - 4.;
             let (id_click, id_right) = (m.id.clone(), m.id.clone());
             let is_text = file.is_none();
             let bubble = div()
@@ -643,10 +640,12 @@ impl Copper {
                 })
                 .when(wraps, |d| d.w(px(self.bubble_max)))
                 .px(px(10.))
-                .py(px(5.))
-                // Flat: theirs on the list's fill, ours on a warm tint of it.
-                .map(|d| if me { d.bg(t.sent) } else { d.bg(t.panel) })
-                .when(group && !me && !repeat, |d| d.child(div().text_size(px(t.size - 2.)).font_weight(FontWeight::BOLD).text_color(color).child(who.clone())));
+                .py(px(7.))
+                // Theirs quiet, ours blue, an agent's in the accent's tint; one that was not
+                // sent has a red line round it.
+                .bg(if me { t.sent } else if self.is_agent(&m.author) { t.agent } else { t.card })
+                .when(me && self.model.ticks(m) == Some(Ticks::Failed), |d| d.border_1().border_color(t.red))
+                .when(group && !me && !repeat, |d| d.child(div().text_size(px(t.size - 1.)).text_color(color).child(who.clone())));
             let bubble = match file {
                 None => {
                     let results = crate::watch::parse_results(&m.text);
@@ -674,12 +673,11 @@ impl Copper {
                             // Sized from the file's header, so the list does not jump when
                             // the picture loads.
                             let (w, h) = picture_box(&path, inner.min(360.), 260.);
-                            div().w(px(w)).h(px(h)).rounded(px(radius())).overflow_hidden().child(gpui::img(path).w(px(w)).h(px(h)).object_fit(ObjectFit::Contain))
+                            div().w(px(w)).h(px(h)).overflow_hidden().child(gpui::img(path).w(px(w)).h(px(h)).object_fit(ObjectFit::Contain))
                         }
                         None => div()
                             .w(px(inner.min(360.)))
                             .h(px(160.))
-                            .rounded(px(radius()))
                             .bg(t.raised)
                             .flex()
                             .items_center()
@@ -717,7 +715,7 @@ impl Copper {
                             .flex_col()
                             .text_color(t.text)
                             .cursor_pointer()
-                            .hover(|d| d.text_color(t.accent))
+                            .hover(|d| d.text_color(t.accent_text))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.file_clicked(&conv_id, &msg_id, &file, cx);
                                 cx.notify();
@@ -728,7 +726,7 @@ impl Copper {
                                 // Sized from the file's header, so the list does not jump
                                 // when the picture loads.
                                 let (w, h) = picture_box(&path, inner.min(360.), 260.);
-                                d.child(div().mt(px(S1)).w(px(w)).h(px(h)).rounded(px(radius())).overflow_hidden().child(gpui::img(path).w(px(w)).h(px(h)).object_fit(ObjectFit::Contain)))
+                                d.child(div().mt(px(S1)).w(px(w)).h(px(h)).overflow_hidden().child(gpui::img(path).w(px(w)).h(px(h)).object_fit(ObjectFit::Contain)))
                             }),
                     )
                 }
@@ -746,7 +744,7 @@ impl Copper {
                     .flex()
                     .justify_end()
                     .gap(px(4.))
-                    .text_size(px(t.size - 3.5))
+                    .text_size(px(t.size - 2.))
                     .text_color(t.muted)
                     .child(if m.edited { format!("edited · {hm}") } else { hm })
                     .when_some(ticks, |d, (mark, color)| d.child(div().text_size(px(t.size - 2.)).text_color(color).child(mark))),
@@ -775,7 +773,7 @@ impl Copper {
                             .gap(px(3.))
                             .h(px(20.))
                             .px(px(6.))
-                            .bg(if ours { t.sel } else { t.panel })
+                            .bg(if ours { t.sent } else { t.card })
                             .text_size(px(t.size - 2.))
                             .cursor_pointer()
                             .hover(|d| d.bg(t.raised))
@@ -787,7 +785,7 @@ impl Copper {
                 row
             });
             let actions = (self.msg_actions.as_deref() == Some(m.id.as_str())).then(|| {
-                let mut row = div().flex().flex_wrap().items_center().gap(px(2.)).p(px(2.)).bg(t.panel).border_1().border_color(t.border).rounded(px(radius()));
+                let mut row = div().flex().flex_wrap().items_center().gap(px(2.)).p(px(2.)).bg(t.card).border_1().border_color(t.edge);
                 let mid = m.id.clone();
                 row = row.child(button(SharedString::from(format!("act-reply-{}", m.id)), G_REPLY, "reply", t, false).on_click(cx.listener(move |this, _, _, cx| this.reply_to(&mid, cx))));
                 for (i, e) in ["👍", "❤️", "😂", "😮", "😢", "🙏"].into_iter().enumerate() {
@@ -799,7 +797,6 @@ impl Copper {
                             .flex()
                             .items_center()
                             .justify_center()
-                            .rounded(px(radius()))
                             .cursor_pointer()
                             .hover(|d| d.bg(t.raised))
                             .child(e)
@@ -816,12 +813,28 @@ impl Copper {
                 row
             });
             let col = div().flex().flex_col().gap(px(3.)).when(me, |d| d.items_end()).child(bubble).children(reactions).children(actions);
-            list = list.child(div().flex().flex_none().w_full().mt(px(if repeat { 3. } else { S2 })).when(me, |d| d.justify_end()).child(col));
+            list = list.child(div().flex().flex_none().w_full().mt(px(if repeat { S1 } else { S2 })).when(me, |d| d.justify_end()).child(col));
         }
         if conv.composing {
             list = list.child(div().pt(px(S1)).text_size(px(t.size - 2.)).text_color(t.muted).child("typing…"));
         }
         list.into_any_element()
+    }
+
+    /// The picture of a conversation: its person's, or the group's initial.
+    fn conv_avatar(&self, t: &Theme, conv: &Conversation, side: f32) -> AnyElement {
+        let peer = conv.peers.first().filter(|_| conv.peers.len() == 1);
+        let picture = peer.and_then(|p| self.model.avatars.get(crate::model::bare_uri(p)).cloned());
+        avatar(t, picture, peer.unwrap_or(&conv.id), &conv.title, side, None)
+    }
+
+    /// Whether this is one of our agents (its messages have their own tint).
+    pub(super) fn is_agent(&self, uri: &str) -> bool {
+        self.feed.as_ref().is_some_and(|a| !a.state.agent_uri.is_empty() && crate::model::bare_uri(uri) == crate::model::bare_uri(&a.state.agent_uri))
+    }
+
+    pub(super) fn is_agent_chat(&self, conv: &Conversation) -> bool {
+        conv.peers.len() == 1 && self.is_agent(&conv.peers[0])
     }
 
     pub(super) fn chat(&mut self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
@@ -860,7 +873,7 @@ impl Copper {
             .flex_none()
             .items_center()
             .gap(px(10.))
-            .h(px(44.))
+            .h(px(HEAD_H))
             .pl(px(S3 + 4.))
             .pr(px(if self.narrow { S2 } else { S2 + CLOSE_W }))
             .border_b_1()
@@ -871,16 +884,18 @@ impl Copper {
                     cx.notify();
                 })))
             })
+            .child(self.conv_avatar(t, &conv, 30.))
             // One line: the name, then how they are (online, seen …) or who is in it.
             .child(
                 div()
                     .flex()
                     .flex_1()
                     .min_w(px(0.))
-                    .items_baseline()
+                    .items_center()
                     .gap(px(S2))
                     .overflow_hidden()
-                    .child(div().flex_none().max_w(px(260.)).truncate().text_color(t.bright).font_weight(FontWeight::BOLD).child(conv.title.clone()))
+                    .child(title(t, conv.title.clone(), t.size + 2.).flex_none().max_w(px(260.)).truncate())
+                    .when(self.is_agent_chat(&conv), |d| d.child(chip(t, "agent")))
                     .when(fav, |d| d.child(div().flex_none().text_size(px(t.size - 3.)).text_color(t.yellow).child(G_STAR)))
                     .child(div().flex_1().min_w(px(0.)).truncate().text_size(px(t.size - 2.)).text_color(t.muted).child({
                         let who = if peers == conv.title { peer_ids } else { format!("{peers} · {peer_ids}") };
@@ -912,7 +927,7 @@ impl Copper {
                     })
                     .when(!conv.request, |d| {
                         let open = self.conv_files_open(&conv.id);
-                        d.child(button("chat-files", G_FOLDER, "", t, open).text_color(if open { t.accent } else { t.text }).tooltip(tip(t, "files")).on_click(cx.listener(|this, _, _, cx| this.conv_files_toggle(cx))))
+                        d.child(button("chat-files", G_FOLDER, "", t, open).text_color(if open { t.accent_text } else { t.text }).tooltip(tip(t, "files")).on_click(cx.listener(|this, _, _, cx| this.conv_files_toggle(cx))))
                     })
                     .child(button("chat-more", G_MORE, "", t, self.menu == Some(Menu::Chat)).text_color(t.muted).on_click(cx.listener(|this, _, _, cx| this.toggle_menu(Menu::Chat, cx)))),
             );
@@ -932,7 +947,7 @@ impl Copper {
                     div()
                         .flex()
                         .gap(px(8.))
-                        .child(button("req-ok", G_CHECK, "accept", t, true).on_click(cx.listener(move |this, _, _, cx| this.accept_request(a.clone(), true, cx))))
+                        .child(primary("req-ok", G_CHECK, "accept", t).on_click(cx.listener(move |this, _, _, cx| this.accept_request(a.clone(), true, cx))))
                         .child(button("req-no", G_TIMES, "decline", t, false).on_click(cx.listener(move |this, _, _, cx| this.accept_request(b.clone(), false, cx)))),
                 )
                 .into_any_element()

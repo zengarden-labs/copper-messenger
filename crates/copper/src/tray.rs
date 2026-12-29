@@ -1,6 +1,6 @@
 //! Copper's icon in the system tray (StatusNotifierItem, as Signal and others use; the
 //! Omarchy bar shows it with its tray widget). The icon is the logo, white, with its dot
-//! in the status colour: lavender online, green with unread
+//! in the status colour: verdigris online, copper with unread
 //! messages, red offline, grey invisible. A click opens or closes the window; the menu
 //! has the rest.
 
@@ -30,8 +30,8 @@ pub enum Status {
 impl Status {
     pub fn rgb(self) -> u32 {
         match self {
-            Status::Online => 0xb193f7,
-            Status::Unread => 0x39ff88,
+            Status::Online => 0x4fc3aa,
+            Status::Unread => 0xd8743a,
             Status::Offline => 0xf7768e,
             Status::Invisible => 0x7a7f8a,
         }

@@ -3,12 +3,13 @@
 
 The drawing is 10 by 10 cells: a white square cut by a dark spiral, with a 4 by 4 dot in
 it. The white stays white, the dark goes (transparent), the dot takes the status colour
-(the icons here: lavender, online; the tray changes it; the phone app's: copper). The square's four outer corners
+(the icons here: verdigris, online; the tray changes it). The square's four outer corners
 are rounded, and the canvas is a cell wider on each side: 12 by 12.
 
 Writes assets/copper-logo-v3.png, assets/icon/copper.svg and copper-<size>.png, and the
 Android drawables that show the logo (android/overlay/copper/res/drawable*/) and the
-launcher PNGs Android falls back to (mipmap-*dpi/, replacing Jami's). The tray draws
+launcher PNGs Android falls back to (mipmap-*dpi/, replacing Jami's), and the Flutter
+app's icons for Android and iOS (mobile/). The tray draws
 the same shapes (tray.rs).
 
 Needs `rsvg-convert`. Run: python3 -I scripts/icon.py
@@ -21,9 +22,10 @@ REPO = Path(__file__).resolve().parent.parent
 OUT = REPO / "assets" / "icon"
 DRAWABLE = REPO / "android" / "overlay" / "copper" / "res"
 MARK = "#ffffff"
-DOT = "#b193f7"
-# The phone app's dot is copper, in the Copper theme (user, 2026-12-13); the desktop keeps lavender.
-ANDROID_DOT = "#d8743a"
+# Verdigris, the green of the Copper theme, on every device (user, 2026-12-29).
+DOT = "#4fc3aa"
+MOBILE = REPO / "mobile" / "android" / "app" / "src" / "main" / "res"
+IOS_ICON = REPO / "mobile" / "ios" / "Runner" / "Assets.xcassets" / "AppIcon.appiconset" / "Icon-1024.png"
 SIZES = [32, 48, 64, 128, 256, 512]
 N = 12  # cells across the canvas
 PAD = 1  # empty cells round the square
@@ -72,7 +74,7 @@ def path(rects):
     return "".join(f"M{x:.2f},{y:.2f}h{w:.2f}v{h:.2f}h{-w:.2f}z" for x, y, w, h in rects)
 
 
-def paths(indent, size=512, dot=ANDROID_DOT):
+def paths(indent, size=512, dot=DOT):
     """The pieces and the dot as Android vector paths on a `size` grid."""
     u = size / N
     sp = " " * indent
@@ -99,7 +101,7 @@ def legacy_svg(size):
     k = inner / 512
     return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" width="{size}" height="{size}">
   <rect width="{size}" height="{size}" rx="{size * 0.22:.2f}" fill="#000000"/>
-  <g transform="translate({off:.2f},{off:.2f}) scale({k:.5f})">{svg(512, ANDROID_DOT).split(">", 1)[1].rsplit("</svg>", 1)[0]}</g>
+  <g transform="translate({off:.2f},{off:.2f}) scale({k:.5f})">{svg(512, DOT).split(">", 1)[1].rsplit("</svg>", 1)[0]}</g>
 </svg>
 """
 
@@ -110,7 +112,7 @@ def android():
         out.parent.mkdir(parents=True, exist_ok=True)
         subprocess.run(["rsvg-convert", "-w", str(size), "-h", str(size), "-o", str(out)], input=legacy_svg(size).encode(), check=True)
     logo = f"""<?xml version="1.0" encoding="utf-8"?>
-<!-- copper: the logo (scripts/icon.py), white shapes and the copper dot. -->
+<!-- copper: the logo (scripts/icon.py), white shapes and the verdigris dot. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="100dp" android:height="100dp"
     android:viewportWidth="512" android:viewportHeight="512">
@@ -157,6 +159,28 @@ def android():
 """)
 
 
+def png(text, size, out):
+    out.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["rsvg-convert", "-w", str(size), "-h", str(size), "-o", str(out)], input=text.encode(), check=True)
+
+
+def flutter():
+    """The Flutter app: the launcher PNGs, the adaptive icon's foreground (the logo on the
+    72 of 108 it shows) and the iPhone's icon, on black (iOS takes no transparency)."""
+    def placed(size, share, ground):
+        inner = size * share
+        off = (size - inner) / 2
+        logo = svg(512).split(">", 1)[1].rsplit("</svg>", 1)[0]
+        return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" width="{size}" height="{size}">'
+                f'{ground}<g transform="translate({off:.2f},{off:.2f}) scale({inner / 512:.5f})">{logo}</g></svg>')
+
+    for d, size in LEGACY.items():
+        png(legacy_svg(size), size, MOBILE / f"mipmap-{d}" / "ic_launcher.png")
+        full = size * 108 // 48
+        png(placed(full, 72 / 108, ""), full, MOBILE / f"drawable-{d}" / "ic_launcher_foreground.png")
+    png(placed(1024, 0.72, '<rect width="1024" height="1024" fill="#000000"/>'), 1024, IOS_ICON)
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "copper.svg").write_text(svg(512))
@@ -164,6 +188,7 @@ def main():
         out = OUT / f"copper-{size}.png"
         subprocess.run(["rsvg-convert", "-w", str(size), "-h", str(size), "-o", str(out)], input=svg(size).encode(), check=True)
     android()
+    flutter()
     subprocess.run(["rsvg-convert", "-w", "1024", "-h", "1024", "-o", str(REPO / "assets" / "copper-logo-v3.png")], input=svg(1024).encode(), check=True)
 
 

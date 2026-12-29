@@ -159,52 +159,132 @@ pub fn labelled(icon: Icon, text: impl Into<SharedString>) -> gpui::Div {
     div().flex().items_center().gap(px(5.)).child(icon).child(div().child(text.into()))
 }
 
-/// A button: a mark, a label, or both; `on` marks it active. All share one height.
-/// Icon-only buttons are white and bare until hovered; labelled ones sit on a quiet fill.
+/// "clear first" → "Clear first": labels start with a capital.
+pub fn sentence(text: &str) -> String {
+    let mut c = text.chars();
+    c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
+}
+
+/// A button: a mark, a label, or both; `on` marks what is chosen: filled with the accent.
+/// Icon-only buttons are bare until hovered; labelled ones are a quiet fill.
 pub fn button(id: impl Into<SharedString>, mark: impl Into<Mark>, label: &str, t: &Theme, on: bool) -> gpui::Stateful<gpui::Div> {
     let id: SharedString = id.into();
     let mark = mark.into();
     let icon_only = label.is_empty();
-    let bare = matches!(mark, Mark::None);
+    let (raised, hover) = (t.raised, t.edge);
     div()
         .id(id)
         .flex()
         .flex_none()
         .items_center()
         .justify_center()
-        .gap(px(5.))
-        .h(px(t.size + 13.))
-        // White icons, a lighter fill when on; labelled buttons are a quiet fill, no frame.
-        .when(icon_only, |d| d.w(px(t.size + 13.)).text_color(if on { t.accent } else { t.text }).hover(|d| d.bg(t.raised)))
+        .gap(px(6.))
+        .h(px(t.size + 18.))
+        .when(icon_only, |d| d.w(px(t.size + 18.)).text_color(if on { t.accent_text } else { t.text }).when(on, |d| d.bg(raised)).hover(move |d| d.bg(raised)))
         .when(!icon_only, |d| {
-            d.pl(px(if bare { 9. } else { 6. }))
-                .pr(px(9.))
-                .bg(t.raised)
-                .text_color(if on { t.accent } else { t.muted })
-                .hover(move |d| { let d = d.bg(t.sel); if on { d } else { d.text_color(t.bright) } })
+            d.px(px(S3))
+                .bg(if on { t.accent } else { raised })
+                .text_color(if on { t.on_accent } else { t.text })
+                .when(on, |d| d.font_weight(gpui::FontWeight::SEMIBOLD))
+                .when(!on, |d| d.hover(move |d| d.bg(hover)))
         })
-        // Chosen: the accent on a lighter fill, like the rail (user, 2026-12-01).
-        .when(on, |d| d.bg(if icon_only { t.raised } else { t.sel }))
         .cursor_pointer()
         .map(|d| match mark {
             Mark::None => d,
             Mark::Icon(i) => d.child(i),
             Mark::Text(s) => d.child(div().flex_none().child(s)),
         })
-        .when(!icon_only, |d| d.child(div().whitespace_nowrap().child(label.to_owned())))
+        .when(!icon_only, |d| d.child(div().whitespace_nowrap().child(sentence(label))))
 }
 
-/// No corners inside Copper: Hyprland rounds the window when Omarchy says so.
-pub fn radius() -> f32 {
-    if ROUNDED.load(std::sync::atomic::Ordering::Relaxed) {
-        6.
-    } else {
-        0.
-    }
+/// How far the top of a slanted shape leans to the right, for its height.
+pub const LEAN: f32 = 0.14;
+
+/// A slanted fill behind the element's content: main buttons and avatars.
+pub fn slant(fill: gpui::Hsla) -> impl IntoElement {
+    gpui::canvas(
+        |_, _, _| {},
+        move |b: Bounds<Pixels>, _, window, _| {
+            let lean = b.size.height * LEAN;
+            let (l, r, top, bottom) = (b.origin.x, b.origin.x + b.size.width, b.origin.y, b.origin.y + b.size.height);
+            let mut p = gpui::PathBuilder::fill();
+            p.move_to(gpui::point(l + lean, top));
+            p.line_to(gpui::point(r, top));
+            p.line_to(gpui::point(r - lean, bottom));
+            p.line_to(gpui::point(l, bottom));
+            p.close();
+            if let Ok(path) = p.build() {
+                window.paint_path(path, fill);
+            }
+        },
+    )
+    .absolute()
+    .inset_0()
+    .size_full()
 }
 
-/// Corners are rounded (settings → about → corners); square by default.
-pub static ROUNDED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// The main button of a screen or a panel: slanted, on the accent. One for each.
+pub fn primary(id: impl Into<SharedString>, mark: impl Into<Mark>, label: &str, t: &Theme) -> gpui::Stateful<gpui::Div> {
+    let id: SharedString = id.into();
+    div()
+        .id(id)
+        .relative()
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .gap(px(6.))
+        .h(px(t.size + 22.))
+        .px(px(S3 + 8.))
+        .text_color(t.on_accent)
+        .font_weight(gpui::FontWeight::SEMIBOLD)
+        .cursor_pointer()
+        .hover(|d| d.opacity(0.88))
+        .child(slant(t.accent))
+        .map(|d| match mark.into() {
+            Mark::None => d,
+            Mark::Icon(i) => d.child(div().relative().child(i)),
+            Mark::Text(s) => d.child(div().relative().flex_none().child(s)),
+        })
+        .child(div().relative().whitespace_nowrap().child(sentence(label)))
+}
+
+/// A word that acts: no fill, in the accent (Delete: `red`).
+#[allow(dead_code)]
+pub fn text_button(id: impl Into<SharedString>, label: &str, color: gpui::Hsla) -> gpui::Stateful<gpui::Div> {
+    let id: SharedString = id.into();
+    div().id(id).flex_none().py(px(4.)).text_color(color).font_weight(gpui::FontWeight::SEMIBOLD).cursor_pointer().hover(|d| d.opacity(0.75)).child(sentence(label))
+}
+
+/// One of a row of choices: outlined, the chosen one on the accent.
+pub fn choice(id: impl Into<SharedString>, label: &str, t: &Theme, on: bool) -> gpui::Stateful<gpui::Div> {
+    let id: SharedString = id.into();
+    let raised = t.raised;
+    div()
+        .id(id)
+        .flex()
+        .flex_none()
+        .items_center()
+        .h(px(t.size + 18.))
+        .px(px(S3))
+        .border_1()
+        .border_color(if on { t.accent } else { t.edge })
+        .text_color(if on { t.on_accent } else { t.text })
+        .when(on, |d| d.bg(t.accent).font_weight(gpui::FontWeight::SEMIBOLD))
+        .when(!on, |d| d.hover(move |d| d.bg(raised)))
+        .cursor_pointer()
+        .child(div().whitespace_nowrap().child(sentence(label)))
+}
+
+/// A small outlined word after a name: "agent".
+pub fn chip(t: &Theme, text: impl Into<SharedString>) -> gpui::Div {
+    div().flex_none().px(px(5.)).border_1().border_color(t.edge).text_size(px(t.size - 2.)).text_color(t.muted).child(text.into())
+}
+
+/// The title of a screen or a panel.
+pub fn title(t: &Theme, text: impl Into<SharedString>, size: f32) -> gpui::Div {
+    div().font_family(t.title.clone()).text_size(px(size)).line_height(px((size * 1.25).round())).font_weight(gpui::FontWeight::BOLD).text_color(t.text).child(text.into())
+}
 
 /// Spacing steps.
 pub const S1: f32 = 4.;
@@ -222,23 +302,22 @@ pub fn tile(_t: &Theme, _focused: bool) -> gpui::Div {
 pub fn badge(t: &Theme, text: impl Into<SharedString>) -> gpui::Div {
     div()
         .flex_none()
-        .min_w(px(16.))
-        .h(px(15.))
+        .min_w(px(18.))
+        .h(px(18.))
         .px(px(4.))
-        .rounded(px(radius()))
         .flex()
         .items_center()
         .justify_center()
         .bg(t.accent)
-        .text_color(t.bar)
-        .text_size(px(t.size - 3.))
+        .text_color(t.on_accent)
+        .text_size(px(t.size - 2.))
         .font_weight(gpui::FontWeight::BOLD)
         .child(text.into())
 }
 
-/// A small caps label over a group.
+/// A quiet label over a group.
 pub fn caption(t: &Theme, text: &str) -> gpui::Div {
-    div().text_size(px(t.size - 2.5)).text_color(t.muted).child(text.to_uppercase())
+    div().text_size(px(t.size - 1.)).text_color(t.muted).child(sentence(text))
 }
 
 /// One line of a menu: an icon, a label, and what it does on click.
@@ -248,9 +327,8 @@ pub fn menu_item(id: impl Into<SharedString>, icon: Icon, label: impl Into<Share
         .flex()
         .items_center()
         .gap(px(S2))
-        .h(px(28.))
+        .h(px(36.))
         .px(px(S2))
-        .rounded(px(radius()))
         .text_color(t.text)
         .cursor_pointer()
         .hover(|d| d.bg(t.raised).text_color(t.bright))
@@ -260,7 +338,7 @@ pub fn menu_item(id: impl Into<SharedString>, icon: Icon, label: impl Into<Share
 
 /// The box of a menu, to be placed by its caller.
 pub fn menu_box(t: &Theme) -> gpui::Div {
-    div().flex().flex_col().p(px(S1)).min_w(px(190.)).bg(t.panel).border_1().border_color(t.border).rounded(px(radius())).shadow_lg().occlude()
+    div().flex().flex_col().p(px(S1)).min_w(px(190.)).bg(t.card).border_1().border_color(t.edge).occlude()
 }
 
 /// A tooltip: a short line on the panel's fill.
@@ -284,3 +362,13 @@ pub fn tip(t: &Theme, text: impl Into<SharedString>) -> impl Fn(&mut Window, &mu
     move |_, cx| cx.new(|_| Tip { text: text.clone(), bg, fg, font: font.clone(), size }).into()
 }
 
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn labels_start_with_a_capital() {
+        assert_eq!(super::sentence("clear first"), "Clear first");
+        assert_eq!(super::sentence("👍"), "👍");
+        assert_eq!(super::sentence(""), "");
+    }
+}

@@ -77,7 +77,7 @@ impl Copper {
             let (d, label) = day_label(it.ts);
             if last != Some(d) {
                 last = Some(d);
-                out.push(div().flex().flex_none().items_center().gap(px(8.)).pt(px(if out.is_empty() { 0. } else { S2 })).text_size(px(t.size - 3.)).text_color(t.muted).child(label.to_uppercase()).child(div().flex_1().h(px(1.)).bg(t.hair)).into_any_element());
+                out.push(div().flex().flex_none().items_center().gap(px(8.)).pt(px(if out.is_empty() { 0. } else { S2 })).text_size(px(t.size - 3.)).text_color(t.muted).child(sentence(&label)).child(div().flex_1().h(px(1.)).bg(t.hair)).into_any_element());
             }
             let sel = thread.as_ref().is_some_and(|(c, m)| *c == it.conv && (*m == it.msg || it.versions.contains(m)));
             out.push(if it.card.is_story() { self.story_card(t, it, sel, cx) } else { self.feed_card_as(t, it, false, side, sel, cx) });
@@ -150,7 +150,6 @@ impl Copper {
             .gap(px(S3))
             .p(px(12.))
             .bg(t.bar)
-            .rounded(px(radius()))
             .border_1()
             .border_color(if sel { t.accent } else if unread { t.green } else { t.hair })
             .cursor_pointer()
@@ -169,7 +168,7 @@ impl Copper {
                 .justify_center()
                 .child(div().text_color(t.bright).font_weight(FontWeight::BOLD).child("All caught up"))
                 .child(div().text_color(t.muted).text_size(px(t.size - 2.)).child("Every card has your 👍, 👎 or a comment. Back to Now for the whole timeline."))
-                .child(button("deck-done", Mark::None, "back to now", t, true).on_click(cx.listener(|this, _, _, cx| {
+                .child(primary("deck-done", Mark::None, "back to now", t).on_click(cx.listener(|this, _, _, cx| {
                     this.feed_ui.catchup = false;
                     cx.notify()
                 })))
@@ -189,7 +188,7 @@ impl Copper {
                 .gap(px(S2))
                 .child(button("deck-no", G_TIMES, "not for me", t, false).on_click(cx.listener(move |this, _, _, cx| this.feed_not_for_me(&cv, &m, cx))))
                 .child(button("deck-later", Mark::None, "later", t, false).on_click(cx.listener(move |this, _, _, cx| this.feed_react(&cv2, &m2, "👀", cx))))
-                .child(button("deck-dive", G_FORWARD, "dive in", t, true).on_click(cx.listener(move |this, _, window, cx| this.feed_dive(&dive, window, cx)))),
+                .child(primary("deck-dive", G_FORWARD, "dive in", t).on_click(cx.listener(move |this, _, window, cx| this.feed_dive(&dive, window, cx)))),
         );
         col.into_any_element()
     }
@@ -224,7 +223,7 @@ impl Copper {
             if v.is_empty() {
                 continue;
             }
-            out.push(div().pt(px(S1)).text_size(px(t.size - 3.)).text_color(t.muted).child(group.to_uppercase()).into_any_element());
+            out.push(div().pt(px(S1)).text_size(px(t.size - 3.)).text_color(t.muted).child(sentence(group)).into_any_element());
             for it in v {
                 out.push(self.story_card(t, it, sel.as_deref() == Some(it.card.story.as_str()), cx));
             }
@@ -244,7 +243,7 @@ impl Copper {
         let every = self.feed.as_ref().and_then(|a| a.state.story(id)).map(|s| s.every.clone()).unwrap_or_default();
         let researching = self.feed.as_ref().is_some_and(|a| a.researching.contains(id));
         let mut p = div().id("story-panel").flex().flex_col().flex_1().min_h(px(0.)).overflow_y_scroll().gap(px(S2)).p(px(S3)).text_size(px(t.size - 1.));
-        let h = |name: &str| div().pt(px(S2)).text_size(px(t.size - 3.)).text_color(t.muted).child(name.to_uppercase());
+        let h = |name: &str| div().pt(px(S2)).text_size(px(t.size - 3.)).text_color(t.muted).child(sentence(name));
         p = p.child(div().text_size(px(t.size - 3.)).text_color(t.green).child(format!("◇ {}{}", origin_name(&c.origin), if c.channel.is_empty() { String::new() } else { format!(" · {}", c.channel) })));
         p = p.child(div().text_color(t.bright).font_weight(FontWeight::BOLD).text_size(px(t.size + 2.)).child(c.title.clone()));
         p = p.child(div().text_size(px(t.size - 2.)).text_color(t.muted).child(c.when()));
@@ -258,7 +257,7 @@ impl Copper {
         };
         if !log.is_empty() {
             let counts = |g: char| log.iter().filter(|l| l.starts_with(g)).count();
-            let mut b = div().flex().flex_col().gap(px(2.)).p(px(S2)).bg(t.raised).rounded(px(radius())).border_l_2().border_color(t.yellow);
+            let mut b = div().flex().flex_col().gap(px(2.)).p(px(S2)).bg(t.raised).border_l_2().border_color(t.yellow);
             b = b.child(div().text_size(px(t.size - 2.)).text_color(t.bright).child(format!(
                 "{} · ★ {} new · ◷ {} found late · ✎ {} corrected",
                 if read > 0 && !since.is_empty() { "Since you read it" } else { "This update" },
@@ -298,7 +297,7 @@ impl Copper {
                         .text_size(px(t.size - 3.))
                         .text_color(t.cyan)
                         .cursor_pointer()
-                        .hover(|d| d.text_color(t.accent))
+                        .hover(|d| d.text_color(t.accent_text))
                         .child(div().flex_1().min_w(px(0.)).truncate().child(l.title.clone()))
                         .when(l.date > 0, |d| d.child(div().flex_none().text_color(t.muted).child(day(l.date))))
                         .on_click(cx.listener(move |this, _, _, cx| this.feed_open(&u, cx))),
@@ -439,7 +438,7 @@ pub(super) fn act(id: String, icon: Icon, label: String, on: bool, t: &Theme) ->
         .items_center()
         .gap(px(4.))
         .cursor_pointer()
-        .text_color(if on { t.accent } else { t.muted })
+        .text_color(if on { t.accent_text } else { t.muted })
         .hover(|d| d.text_color(t.bright))
         .child(icon.sized(14.))
         .when(!label.is_empty(), |d| d.child(label))

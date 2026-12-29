@@ -1,5 +1,19 @@
 # Interface
 
+**The look since 2026-12-29** (D-37). What a screen draws with is a *role*, never a theme's
+colour: `copper_theme::Roles::of(palette)` works out rail, list, ground, card, raised, well,
+hair, edge, text, quiet, accent (as a fill, as text, and the text on it), your message
+(ground + 22 % blue), an agent's (ground + 17 % accent; orange when the accent is a blue),
+good, attention, information, new ground and danger. Each text colour is moved toward the
+text's end until it has a contrast of 4.5 on every fill; a test does this for all built-in
+themes. `crates/copper-theme/roles.txt` holds the results, and the phone's Dart copy
+(`mobile/lib/theme/palette.dart`) is tested against it. `theme.rs` maps the roles to
+GPUI, `ui.rs` has the parts: `primary` (the one slanted main button), `button`, `choice`
+(one of a row; the chosen one filled), `chip`, `title`, `caption`. GPUI clips only to
+rectangles, so a slanted picture is a masked copy in `~/.cache/copper/avatars`.
+
+What follows is older; where it differs, the above holds.
+
 Omarchy's look: flat and square, thin borders, the terminal font (Alacritty's family),
 the current theme's palette (`colors.toml`, followed live), the accent for focus and
 selection, a status line that teaches the keys. Keyboard first; every action has a key.

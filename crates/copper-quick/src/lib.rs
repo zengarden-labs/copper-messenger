@@ -44,10 +44,16 @@ pub struct QuickConfig {
     pub share_fps: u32,
     /// Video calls: "auto" (Jami adapts the bitrate), or "low", "medium", "high".
     pub video_quality: String,
-    /// Corners of panels, buttons, cards and bubbles: "square" (Copper's look, the
-    /// default) or "rounded" (6 px), to try (discussion 2026-12-08-timeline, question
-    /// 15). The phone follows it.
-    pub corners: String,
+    /// The colours: "desktop" follows Omarchy's theme, else a theme's name (built in, or
+    /// a file in `~/.config/copper/themes/`). Empty in an old config: "desktop"; a new
+    /// install starts with "copper".
+    pub theme: String,
+    /// Another accent for the theme ("#rrggbb"); empty: the theme's.
+    pub accent: String,
+    /// "copper" (Inter and Space Grotesk) or "terminal" (the terminal's font).
+    pub font: String,
+    /// "small", "normal" or "large".
+    pub text_size: String,
     /// Show Copper's version in the tab strip.
     pub show_version: bool,
     /// Offer pre-releases (0.5.2.dev3, 0.6.0-rc.1) as updates too; off: stable only.
@@ -94,7 +100,10 @@ impl Default for QuickConfig {
             account: String::new(),
             share_fps: 60,
             video_quality: "auto".into(),
-            corners: "square".into(),
+            theme: String::new(),
+            accent: String::new(),
+            font: "copper".into(),
+            text_size: "normal".into(),
             show_version: true,
             prereleases: false,
             close_quits: false,
@@ -187,7 +196,17 @@ pub fn config_path() -> Option<PathBuf> {
 impl QuickConfig {
     /// The saved config, or the defaults when there is none (or it does not parse).
     pub fn load() -> QuickConfig {
-        config_path().and_then(|p| std::fs::read_to_string(p).ok()).and_then(|t| toml::from_str(&t).ok()).unwrap_or_default()
+        QuickConfig::read(config_path().and_then(|p| std::fs::read_to_string(p).ok()).as_deref())
+    }
+
+    /// A config's text, `None` when there is no file yet: a new install starts with
+    /// Copper's theme, one from before themes keeps following the desktop.
+    pub fn read(text: Option<&str>) -> QuickConfig {
+        let mut q: QuickConfig = text.and_then(|t| toml::from_str(t).ok()).unwrap_or_default();
+        if q.theme.is_empty() {
+            q.theme = if text.is_some() { "desktop" } else { "copper" }.into();
+        }
+        q
     }
 
     pub fn save(&self) -> anyhow::Result<()> {
@@ -277,6 +296,13 @@ pub fn drop_on(stars: &mut Vec<String>, rest: Option<&mut Vec<String>>, item: &s
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_new_install_has_coppers_theme_an_old_one_the_desktops() {
+        assert_eq!(QuickConfig::read(None).theme, "copper");
+        assert_eq!(QuickConfig::read(Some("recent = 3")).theme, "desktop");
+        assert_eq!(QuickConfig::read(Some("theme = \"nord\"")).theme, "nord");
+    }
 
     #[test]
     fn favourites_come_first_and_must_exist() {
