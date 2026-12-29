@@ -77,6 +77,8 @@ actions!(
 
 /// Everything that reaches the window from other threads.
 pub enum AppMsg {
+    /// The name server on a username being chosen: which check, its answer, free ones near.
+    NameState(u64, crate::onboard::NameState, Vec<String>),
     Jami(Event),
     Share(String, ShareEvent),
     /// A viewer has a new picture.
@@ -827,9 +829,11 @@ pub struct Copper {
     /// Add-contact lookups in flight: the typed name.
     adding: Option<String>,
     /// Creating an account: the name typed in the first step.
-    pub onboard_name: Option<String>,
+    pub onboard: crate::onboard::Onboard,
+    /// The first start's second field: the display name.
+    pub display: Entity<Composer>,
     /// A username to register once the new account is online.
-    pending_username: Option<String>,
+    pub pending_username: Option<String>,
     /// A step that asks twice ("delete for good" on a conversation id, "block:<uri>",
     /// "remove:<uri>") was clicked once, at this time.
     pub confirm_delete: Option<(String, Instant)>,
@@ -1086,6 +1090,7 @@ impl Copper {
         let tray_tx = tx.clone();
         let composer = cx.new(Composer::new);
         let input = cx.new(Composer::new);
+        let display = cx.new(Composer::new);
         cx.subscribe(&composer, |this, _, _: &Submit, cx| this.send_composed(cx)).detach();
         // Coming back to the window with a conversation open reads what came meanwhile
         // (and tells the others: their ticks turn).
@@ -1105,9 +1110,12 @@ impl Copper {
         cx.subscribe_in(&input, window, |this, _, _: &Submit, window, cx| this.submit_input(window, cx)).detach();
         cx.subscribe(&input, |this, input, _: &Edited, cx| {
             this.search = input.read(cx).text();
+            this.username_typed(cx);
             cx.notify();
         })
         .detach();
+        cx.subscribe(&display, |this, _, _: &Edited, cx| this.display_typed(cx)).detach();
+        cx.subscribe(&display, |this, _, _: &Submit, cx| this.create_account(cx)).detach();
 
         // Events from the daemon, the share threads, the viewer and the socket.
         cx.spawn_in(window, async move |this, cx| {
@@ -1226,7 +1234,8 @@ impl Copper {
             pinned_bottom: true,
             focus_composer: false,
             adding: None,
-            onboard_name: None,
+            onboard: Default::default(),
+            display,
             pending_username: None,
             confirm_delete: None,
             repaint_queued: Arc::new(AtomicBool::new(false)),
@@ -1404,6 +1413,11 @@ impl Copper {
         }
         for r in copper_jami::conversation_requests(&self.model.account).unwrap_or_default() {
             if let Some(id) = r.get("id") {
+                // A device that asked to join (`copper_jami::join`), not a person.
+                if r.get("title").is_some_and(|t| copper_jami::join::is_join(t)) {
+                    let _ = copper_jami::decline_request(&self.model.account, id);
+                    continue;
+                }
                 self.model.add_request(id, &r);
                 self.lookup(r.get("from").map(String::as_str).unwrap_or(""));
             }
@@ -2555,8 +2569,16 @@ impl Copper {
     fn password_entered(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {
         self.input.update(cx, |c, cx| c.clear(cx));
         let Some(ask) = self.password_ask.as_mut() else { return };
-        if text.is_empty() {
+        if text.is_empty() && (ask.restore || ask.remember) {
             return;
+        }
+        // No password: Enter twice, so a slip does not leave a backup open.
+        if text.is_empty() && ask.first.is_none() {
+            ask.first = Some(text);
+            return self.show_flash("no password: anyone who gets into your GitHub can open the backup. Enter again to go on, or type one", cx);
+        }
+        if ask.first.as_deref() == Some("") && !text.is_empty() {
+            ask.first = None;
         }
         if !ask.restore {
             if ask.first.is_none() {
@@ -2574,6 +2596,11 @@ impl Copper {
                 return self.show_flash("the two passwords differ: type it again", cx);
             }
         }
+        self.password_go(text, window, cx);
+    }
+
+    /// The backup or restore waiting for its password, with it.
+    fn password_go(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {
         let Some(ask) = self.password_ask.take() else { return };
         self.set_mode(Mode::Chat, window, cx);
         if let Some(r) = self.restoring.as_mut() {
@@ -2838,6 +2865,7 @@ impl Copper {
             After::Backup => self.backup_now(false, window, cx),
             After::Auto => self.backup_now(true, window, cx),
             After::Publish(on) => self.github_publish(on, cx),
+            After::First => self.onboard_linked(window, cx),
         }
     }
 
@@ -2979,8 +3007,12 @@ impl Copper {
             return self.show_flash("pick an account to restore", cx);
         }
         let wanted: Vec<String> = v.entries.iter().filter(|e| v.picked.contains(&e.jami)).map(|e| e.jami.clone()).collect();
+        let open = v.entries.iter().filter(|e| v.picked.contains(&e.jami)).all(|e| e.open);
         let (reply, _) = std::sync::mpsc::channel();
         self.password_ask = Some(PasswordAsk { restore: true, accounts: Vec::new(), wanted, file: None, first: None, remember: false, reply });
+        if open {
+            return self.password_go(String::new(), window, cx);
+        }
         self.set_mode(Mode::Password, window, cx);
     }
 
@@ -3083,13 +3115,13 @@ impl Copper {
             (_, Mode::Password) => match &self.password_ask {
                 Some(a) if a.restore => ("password", "The backup's password, then Enter"),
                 Some(a) if a.first.is_some() => ("password-again", "The same password again, then Enter"),
-                _ => ("password", "A password for the backup (the same for all accounts), then Enter"),
+                _ => ("password", "An encryption password (optional), then Enter"),
             },
             (Gate::Onboarding, _) if self.linking.as_ref().is_some_and(|l| l.password_scheme.is_some()) => {
                 ("link-password", "The account's password, then Enter")
             }
-            (Gate::Onboarding, _) if self.onboard_name.is_none() => ("onboarding", "Your name (shown to your contacts)"),
-            (Gate::Onboarding, _) => ("onboarding-user", "A username, so contacts can find you (Enter alone skips)"),
+            (Gate::Onboarding, _) => ("onboarding-user", "@username"),
+            (Gate::Ready, _) if self.onboard.step == crate::onboard::Step::Backup => ("first-password", "Leave empty for no password"),
             (_, Mode::Username) => ("username", "Your username, then Enter"),
             (_, Mode::Add) => ("add", "Jami username, 40-digit ID or gh:<GitHub name>, then Enter"),
             (_, Mode::Search) => ("search", "Filter conversations"),
@@ -3107,8 +3139,14 @@ impl Copper {
         self.input.update(cx, |c, _| {
             c.configure(key.into(), theme, true);
             c.set_placeholder(placeholder);
-            c.set_allow_empty(key == "onboarding-user");
-            c.set_masked(matches!(key, "password" | "password-again" | "link-password"));
+            c.set_allow_empty(matches!(key, "first-password" | "password"));
+            c.set_masked(matches!(key, "password" | "password-again" | "link-password" | "first-password"));
+        });
+        let theme = self.theme.clone();
+        self.display.update(cx, |c, _| {
+            c.configure("display".into(), theme, true);
+            c.set_placeholder("Your name");
+            c.set_allow_empty(true);
         });
     }
 
@@ -3594,6 +3632,7 @@ impl Copper {
                 }
                 cx.notify();
             }
+            AppMsg::NameState(n, state, near) => self.on_name_state(n, state, near, cx),
             AppMsg::RestoreList(r) => {
                 if let Some(v) = self.restoring.as_mut() {
                     v.loading = false;
@@ -3811,6 +3850,7 @@ impl Copper {
                 let had = self.adding_account.as_ref().map(|(_, had)| had.clone()).unwrap_or_default();
                 if let Some(a) = crate::feed::user_accounts().into_iter().find(|a| !had.contains(a)) {
                     self.open_account(a, cx);
+                    self.onboard_opened();
                 }
             }
             cx.notify();
@@ -5784,6 +5824,18 @@ impl Copper {
                     v.section = n;
                 }
             }
+            // A screen of the first start.
+            s if s.starts_with("first:") => {
+                use crate::onboard::Step;
+                self.onboard.step = match &s[6..] {
+                    "create" => Step::Create,
+                    "existing" => Step::Existing,
+                    "github" => Step::GitHub,
+                    "backup" => Step::Backup,
+                    _ => Step::Welcome,
+                };
+                self.configure_inputs(cx);
+            }
             // The Feed tab; `feed:<channel>` a channel's page, `feed:<post id>` a post's comments.
             s if s == "feed" || s.starts_with("feed:") => {
                 self.settings = None;
@@ -6924,6 +6976,7 @@ impl Copper {
                 let acc = l.account.clone();
                 self.linking = None;
                 self.open_account(acc, cx);
+                self.onboard_opened();
                 self.show_flash("this device is linked to your account", cx);
             }
             copper_jami::AUTH_DONE => {
@@ -6949,6 +7002,11 @@ impl Copper {
         let code = copper_jami::join::Code::new(&self.model.me).map_err(|e| e.to_string())?;
         let text = code.to_string();
         self.invite = Some((code, Instant::now()));
+        // The code shows in Settings › Devices, wherever it was asked for.
+        self.open_settings_at(6, cx);
+        if let Some(s) = self.settings.as_mut() {
+            s.pick = Some("add".into());
+        }
         // The countdown.
         let mine = text.clone();
         cx.spawn(async move |this, cx| loop {
@@ -7010,7 +7068,7 @@ impl Copper {
             self.device_op = None;
             self.last_link = Some(Instant::now());
             let error = detail.get("error").cloned().unwrap_or_default();
-            self.show_flash(if error.is_empty() { "the new device is linked".to_owned() } else { format!("linking failed ({error})") }, cx);
+            self.show_flash(if error.is_empty() { "the new device has your account; its chats follow".to_owned() } else { format!("linking failed ({error})") }, cx);
             self.model.devices = copper_jami::known_devices(&self.model.account).unwrap_or_default().into_iter().collect();
         }
         cx.notify();
@@ -7104,7 +7162,7 @@ impl Copper {
         let had = copper_jami::accounts().unwrap_or_default();
         self.adding_account = Some((self.model.account.clone(), had));
         self.model = Model::default();
-        self.onboard_name = None;
+        self.onboard = Default::default();
         self.gate = Gate::Onboarding;
         self.input.update(cx, |c, cx| c.clear(cx));
         self.configure_inputs(cx);
@@ -7116,7 +7174,7 @@ impl Copper {
     pub fn cancel_new_account(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some((back, _)) = self.adding_account.take() else { return };
         self.cancel_link(cx);
-        self.onboard_name = None;
+        self.onboard = Default::default();
         self.open_account(back, cx);
         window.focus(&self.composer.focus_handle(cx));
     }
@@ -7154,7 +7212,7 @@ impl Copper {
             }
             None => {
                 self.accounts.clear();
-                self.onboard_name = None;
+                self.onboard = Default::default();
                 self.gate = Gate::Onboarding;
                 self.configure_inputs(cx);
                 window.focus(&self.input.focus_handle(cx));
@@ -7210,32 +7268,14 @@ impl Copper {
             return;
         }
         if self.gate == Gate::Onboarding {
-            // Two steps: the name contacts see, then an optional username.
-            let Some(name) = self.onboard_name.clone() else {
-                if text.is_empty() {
-                    self.show_flash("type your name first", cx);
-                    return;
-                }
-                self.onboard_name = Some(text);
-                self.input.update(cx, |c, cx| c.clear(cx));
-                self.configure_inputs(cx);
-                cx.notify();
-                return;
-            };
-            if !text.is_empty() {
-                match valid_username(&text) {
-                    Some(u) => self.pending_username = Some(u),
-                    None => {
-                        self.show_flash(format!("a username has {USERNAME_RULE}"), cx);
-                        return;
-                    }
-                }
-            }
-            match copper_jami::create_account(&name) {
-                Ok(_) => self.show_flash("creating your account…", cx),
-                Err(e) => self.show_flash(format!("could not create the account: {e}"), cx),
+            // Enter in the username goes on to the display name.
+            if self.onboard.step == crate::onboard::Step::Create {
+                window.focus(&self.display.focus_handle(cx));
             }
             return;
+        }
+        if self.gate == Gate::Ready && self.onboard.step == crate::onboard::Step::Backup {
+            return self.onboard_backup(window, cx);
         }
         match self.mode {
             Mode::Add => {

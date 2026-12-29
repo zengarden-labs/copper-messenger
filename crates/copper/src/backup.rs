@@ -73,7 +73,8 @@ fn sealed(a: &Account, password: &str) -> Result<Vec<u8>> {
 /// Back up `accounts`: into `file` (a file for one account, or a folder), else into the
 /// GitHub repo through gh. Returns what to tell the user.
 pub fn backup(accounts: &[Account], password: &str, file: Option<&Path>) -> Result<String> {
-    if let Some(why) = copper_backup::weak(password) {
+    // An empty one is a choice (the first start's "optional"); a weak one is a mistake.
+    if let Some(why) = copper_backup::weak(password).filter(|_| !password.is_empty()) {
         bail!("password too weak: {why}");
     }
     if let Some(target) = file {
@@ -113,7 +114,7 @@ pub fn backup(accounts: &[Account], password: &str, file: Option<&Path>) -> Resu
         if let Some(state) = crate::sync::saved(&a.id) {
             gh::put(&login, &sync_name(&a.uri), &copper_backup::seal(&state, password, &a.uri, "sync", now())?, &format!("synced folders of {}", a.label))?;
         }
-        index.upsert(Entry { jami: a.uri.clone(), label: a.label.clone(), file: name, created: now(), size: data.len() as u64 });
+        index.upsert(Entry { jami: a.uri.clone(), label: a.label.clone(), file: name, created: now(), size: data.len() as u64, open: password.is_empty() });
         done.push(a.label.clone());
     }
     gh::put(&login, "index.json", serde_json::to_string_pretty(&index)?.as_bytes(), "update the index")?;

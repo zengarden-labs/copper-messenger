@@ -683,6 +683,21 @@ USB. It is Copper's own SwiftUI app (not Jami iOS reskinned), id `io.github.zeng
 after installing, and messages arrive only while it is open (no Apple push). Design:
 `docs/design/08-ios.md`.
 
+## First start and new devices (2026-12-29, branch `dev`)
+- **Create an account:** a username (checked while you type; two free ones near a taken
+  one; for good), and a display name that starts the same. Then GitHub, offered once:
+  the badge on your profile and a first backup, its encryption password optional (the ⓘ
+  says what it changes). "Not now" leaves both in Settings › Account.
+- **I already have an account:** **Continue with GitHub** opens the backup (no question
+  when it has no password), or **Use another device** shows a code: scan it with Copper on
+  your phone (Settings › Devices › Add a computer), or paste it in Copper on a computer.
+- **Add a device** (Settings › Devices): a code for a new phone to scan, good once and for
+  2 minutes. From a terminal: `copper device-code` (prints it, and shows it in the window).
+- With nobody in Chats yet, it offers three things: add a contact, create an agent, start
+  your feed.
+- A backup without a password (Enter twice when asked, or empty at the first start) is
+  marked in the index and opens without asking.
+
 ## The Flutter app (D-29, started)
 
 **Since 2026-12-29 (branch `dev`)** the phone has the desktop's look: the same fifteen

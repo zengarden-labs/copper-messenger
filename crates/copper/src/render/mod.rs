@@ -211,6 +211,7 @@ fn draggable(row: gpui::Stateful<gpui::Div>, dragged: Dragged, t: &Theme, cx: &m
         .on_drop(cx.listener(move |this, d: &Dragged, _, cx| this.drop_row(d, &target, cx)))
 }
 
+mod onboard;
 mod setup;
 mod shell;
 mod sidebar;
@@ -378,10 +379,12 @@ impl Render for Copper {
         }
         // Settings and the files view take the conversation's place: the composer is not
         // there, and keys (Ctrl+1…7) must reach the window again.
-        let composer_shown = self.gate == Gate::Ready && conv.is_some_and(|c| !c.request) && !self.stage && !self.fullscreen && self.picker.is_none() && self.settings.is_none() && self.tab != Tab::Files && self.tab != Tab::Feed;
-        let input_shown = self.gate == Gate::Onboarding || (self.gate == Gate::Ready && !matches!(self.mode, Mode::Chat | Mode::Removed));
+        let composer_shown = self.gate == Gate::Ready && !self.onboarding() && conv.is_some_and(|c| !c.request) && !self.stage && !self.fullscreen && self.picker.is_none() && self.settings.is_none() && self.tab != Tab::Files && self.tab != Tab::Feed;
+        let onboarding = self.onboarding();
+        let input_shown = onboarding || (self.gate == Gate::Ready && !matches!(self.mode, Mode::Chat | Mode::Removed));
         let lost = (!composer_shown && self.composer.focus_handle(cx).is_focused(window))
             || (!input_shown && self.input.focus_handle(cx).is_focused(window))
+            || (!onboarding && self.display.focus_handle(cx).is_focused(window))
             || window.focused(cx).is_none();
         if composer_shown && std::mem::take(&mut self.focus_composer) {
             window.focus(&self.composer.focus_handle(cx));
@@ -403,6 +406,8 @@ impl Render for Copper {
         let settings = if self.gate == Gate::Ready && !self.fullscreen { self.settings_page(&t, cx) } else { None };
         let body = if let Some(full) = full {
             full
+        } else if onboarding {
+            self.gate_screen(&t, cx)
         } else if let Some(page) = settings {
             page
         } else if self.gate == Gate::Ready && self.narrow && self.tab == Tab::Feed {

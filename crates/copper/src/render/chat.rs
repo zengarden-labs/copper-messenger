@@ -858,8 +858,7 @@ impl Copper {
                         .items_center()
                         .justify_center()
                         .p(px(24.))
-                        .text_color(t.muted)
-                        .child("No conversation yet · + or Ctrl+N to add a contact"),
+                        .child(self.first_chats(t, cx)),
                 )
                 .into_any_element();
         };

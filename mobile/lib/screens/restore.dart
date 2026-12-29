@@ -82,7 +82,7 @@ class _RestoreScreenState extends State<RestoreScreen> {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: Text(widget.adding ? 'Add an account' : 'Restore from your backup')),
+      appBar: AppBar(title: Text('Continue with GitHub')),
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: [
@@ -122,16 +122,16 @@ class _RestoreScreenState extends State<RestoreScreen> {
               ]),
             ),
             const SizedBox(height: 12),
-            TextField(
+            if (picked?.open ?? false) const Text('This backup has no password.') else TextField(
               controller: password,
               obscureText: true,
               enabled: !busy,
-              decoration: const InputDecoration(labelText: "The backup's password"),
+              decoration: const InputDecoration(labelText: 'Encryption password'),
               onSubmitted: (_) => picked == null || busy ? null : _restore(),
             ),
             const SizedBox(height: 16),
             FilledButton(
-                onPressed: picked == null || busy ? null : _restore, child: const Text('Restore')),
+                onPressed: picked == null || busy ? null : _restore, child: const Text('Open my account')),
             if (busy) const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator()),
           ],
           if (error != null)

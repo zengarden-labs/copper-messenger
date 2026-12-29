@@ -9,6 +9,7 @@ import '../model.dart';
 import '../src/rust/api/copper.dart' as copper;
 import '../theme/look.dart' show titleFont;
 import '../theme/shape.dart';
+import 'backup.dart';
 import 'restore.dart';
 import 'scan.dart';
 
@@ -165,7 +166,9 @@ class _CreateScreenState extends State<CreateScreen> {
     final e = await widget.model.createAccount(user.text, shown.text.trim().isEmpty ? user.text : shown.text.trim());
     if (!mounted) return;
     if (e == null) {
-      Navigator.of(context).popUntil((r) => r.isFirst);
+      final nav = Navigator.of(context);
+      nav.popUntil((r) => r.isFirst);
+      nav.push(MaterialPageRoute<void>(builder: (_) => BackupScreen(model: widget.model, fresh: user.text)));
     } else {
       setState(() {
         busy = false;

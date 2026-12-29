@@ -372,17 +372,9 @@ impl Copper {
                 .child(primary("retry", G_CHECK, "retry", t).on_click(cx.listener(|this, _, _, cx| this.boot(cx)))),
             Gate::Onboarding if self.linking.is_some() => self.link_card(card, t, cx),
             Gate::Onboarding if self.restoring.is_some() || self.password_ask.is_some() => self.restore_card(card, t, cx),
-            Gate::Onboarding if self.adding_account.is_some() => card
-                .child(title(t, "Another account", 20.))
-                .child(div().child("A second Jami identity on this machine, with its own contacts and history. Switch between them in Contacts."))
-                .child(self.onboarding_body(t, cx))
-                .child(div().flex().child(button("account-back", G_BACK, "back", t, false).on_click(cx.listener(|this, _, window, cx| this.cancel_new_account(window, cx))))),
-            Gate::Onboarding => card
-                .child(title(t, "Welcome to Copper", 20.))
-                .child(div().child("Copper is a Jami client for Omarchy. Create a Jami account to start: it lives on this machine, no server and no phone number."))
-                .child(self.onboarding_body(t, cx)),
+            Gate::Onboarding => self.onboard_screen(card, t, cx),
             Gate::Failed(e) => card.child(div().text_color(t.red).child(format!("The Jami daemon failed to start: {e}"))),
-            Gate::Ready => card,
+            Gate::Ready => self.onboard_screen(card, t, cx),
         };
         div().flex().flex_1().items_center().justify_center().child(card).into_any_element()
     }
@@ -437,10 +429,11 @@ impl Copper {
         let v = self.restoring.clone().unwrap_or_default();
         let asking = self.password_ask.is_some();
         let card = card
-            .child(title(t, "Restore from your backup", 20.))
-            .child(div().text_color(t.muted).child(
-                "Your accounts come back with the same Jami ID, contacts and username; messages return from your contacts and other devices. If an account still runs elsewhere, this machine joins it as a new device.",
-            ));
+            .child(title(t, match v.entries.as_slice() {
+                [one] => format!("Welcome back, {}", one.label),
+                [] => "Your backup".to_owned(),
+                _ => "Welcome back".to_owned(),
+            }, 24.));
         let here: Vec<String> = self.accounts.iter().filter_map(|(id, _)| copper_jami::account_uri(id).ok()).collect();
         let body = if let Some(card) = self.github_signin_card(t, cx) {
             card
@@ -451,11 +444,11 @@ impl Copper {
                 .gap(px(8.))
                 .child(div().text_color(t.muted).text_size(px(t.size - 2.)).child(format!("copper restore: from {from}")))
                 .when(asking, |d| d.child(self.input.clone()))
-                .when(v.working, |d| d.child(div().text_color(t.muted).child("restoring… the account opens by itself")))
+                .when(v.working, |d| d.child(div().text_color(t.muted).child("opening your account…")))
         } else if v.loading {
             div().text_color(t.muted).child("reading github.com/…/copper-backup")
         } else if v.working {
-            div().text_color(t.muted).child("restoring… the account opens by itself")
+            div().text_color(t.muted).child("opening your account…")
         } else if v.entries.is_empty() && !asking {
             div()
                 .flex()
@@ -492,50 +485,17 @@ impl Copper {
                         .when(!present && !asking, |d| d.on_click(cx.listener(move |this, _, _, cx| this.toggle_restore_pick(&j, cx)))),
                 );
             }
-            let mut col = div().flex().flex_col().gap(px(8.)).child(div().text_color(t.muted).text_size(px(t.size - 2.)).child(format!("github.com/{}/copper-backup", v.login))).child(list);
+            let mut col = div().flex().flex_col().gap(px(8.)).child(div().text_color(t.muted).text_size(px(t.size - 1.)).child(format!("github.com/{}/copper-backup{}", v.login, v.entries.iter().map(|e| e.created).max().map(|at| format!(" · last backup {}", crate::feed::day(at as i64))).unwrap_or_default()))).child(list);
             if !v.error.is_empty() {
                 col = col.child(div().text_color(t.red).child(v.error.clone()));
             }
             if asking {
-                col = col.child(self.input.clone()).child(div().text_color(t.muted).text_size(px(t.size - 2.)).child("The password you chose for the backup (the same for all accounts)."));
+                col = col.child(self.input.clone()).child(div().text_color(t.muted).text_size(px(t.size - 1.)).child("The backup's encryption password. Forgot it? On a device where you are signed in, open Settings › Account and back up with a new one, then continue here."));
             } else {
-                col = col.child(div().flex().child(primary("restore-go", G_CHECK, "restore", t).on_click(cx.listener(|this, _, window, cx| this.restore_continue(window, cx)))));
+                col = col.child(div().flex().child(primary("restore-go", G_CHECK, if v.picked.len() == 1 { "open my account" } else { "open my accounts" }, t).on_click(cx.listener(|this, _, window, cx| this.restore_continue(window, cx)))));
             }
             col
         };
         card.child(body).child(div().flex().child(button("restore-back", G_BACK, "back", t, false).on_click(cx.listener(|this, _, window, cx| this.cancel_restore(window, cx)))))
-    }
-
-    /// The name and username steps, and joining from another device.
-    pub(super) fn onboarding_body(&self, t: &Theme, cx: &mut Context<Self>) -> gpui::Div {
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(12.))
-                .child(self.input.clone())
-                .child(div().text_color(t.muted).text_size(px(t.size - 2.)).child(if self.onboard_name.is_none() {
-                    "Enter: next, a username".to_owned()
-                } else {
-                    format!("Enter creates the account. A username has {USERNAME_RULE}; without one, contacts see your 40-digit ID until they get your profile.")
-                }))
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(8.))
-                        .pt(px(6.))
-                        .border_t_1()
-                        .border_color(t.border)
-                        .child(div().flex_1().text_color(t.muted).child("Already on Jami on another device?"))
-                        .child(button("link-start", G_LINK, "link to your account", t, false).on_click(cx.listener(|this, _, _, cx| this.start_link(cx)))),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(8.))
-                        .child(div().flex_1().text_color(t.muted).child("Backed up on GitHub?"))
-                        .child(button("restore-start", G_DOWNLOAD, "restore from your backup", t, false).on_click(cx.listener(|this, _, _, cx| this.start_restore(cx)))),
-                )
     }
 }

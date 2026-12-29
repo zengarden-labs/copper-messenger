@@ -173,6 +173,9 @@ pub struct Entry {
     pub file: String,
     pub created: u64,
     pub size: u64,
+    /// Sealed with an empty password: it opens without asking.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub open: bool,
 }
 
 impl Index {
@@ -618,7 +621,7 @@ mod tests {
     #[test]
     fn index_upsert_and_pick() {
         let mut i = Index::default();
-        let e = |j: &str, l: &str| Entry { jami: j.into(), label: l.into(), file: format!("{j}.copperbk"), created: 1, size: 2 };
+        let e = |j: &str, l: &str| Entry { jami: j.into(), label: l.into(), file: format!("{j}.copperbk"), created: 1, size: 2, open: false };
         i.upsert(e("aaaaaaaa11", "work"));
         i.upsert(e("bbbbbbbb22", "home"));
         i.upsert(e("aaaaaaaa11", "work2"));

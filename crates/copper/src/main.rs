@@ -21,6 +21,7 @@ mod ipc;
 mod keyring;
 mod media;
 mod notify;
+mod onboard;
 mod model;
 mod player;
 mod presence;

@@ -40,6 +40,8 @@ pub enum After {
     /// Turn automatic backups on (asks the password, then keeps it).
     Auto,
     Publish(bool),
+    /// The first start: the badge, then the backup.
+    First,
 }
 
 /// The sign-in card: the code to type, or why it failed.

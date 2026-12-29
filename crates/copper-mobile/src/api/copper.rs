@@ -475,6 +475,19 @@ pub fn register_name(account: String, name: String) -> Result<bool> {
     copper_jami::register_name(&account, name.trim())
 }
 
+/// The account sealed for the backup (`copper-backup`'s format), with `password` or none.
+pub fn seal(account: String, label: String, password: String, scratch: String) -> Result<Vec<u8>> {
+    if let Some(why) = copper_backup::weak(&password).filter(|_| !password.is_empty()) {
+        bail!("password too weak: {why}, or leave it empty");
+    }
+    let uri = copper_jami::account_uri(&account)?;
+    let file = std::path::Path::new(&scratch).join(format!("{uri}.gz"));
+    let archive = copper_jami::export_archive(&account, &file.to_string_lossy()).and_then(|_| Ok(std::fs::read(&file)?));
+    let _ = std::fs::remove_file(&file);
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    copper_backup::seal(&archive?, &password, &uri, &label, now)
+}
+
 /// Copper's version.
 pub fn version() -> String {
     env!("CARGO_PKG_VERSION").to_owned()

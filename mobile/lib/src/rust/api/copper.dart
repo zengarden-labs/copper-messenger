@@ -31,6 +31,19 @@ Future<bool> registerName({required String account, required String name}) =>
       name: name,
     );
 
+/// The account sealed for the backup (`copper-backup`'s format), with `password` or none.
+Future<Uint8List> seal({
+  required String account,
+  required String label,
+  required String password,
+  required String scratch,
+}) => RustLib.instance.api.crateApiCopperSeal(
+  account: account,
+  label: label,
+  password: password,
+  scratch: scratch,
+);
+
 /// Copper's version.
 Future<String> version() => RustLib.instance.api.crateApiCopperVersion();
 

@@ -34,10 +34,13 @@ class DeviceCode {
 }
 
 class BackupEntry {
-  BackupEntry(this.jami, this.label, this.file);
+  BackupEntry(this.jami, this.label, this.file, {this.open = false});
   final String jami;
   final String label;
   final String file;
+
+  /// It has no password.
+  final bool open;
 }
 
 Future<Map<String, dynamic>> _post(String url, Map<String, String> form) async {
@@ -123,7 +126,7 @@ Future<(String, List<BackupEntry>)> backups(String token) async {
   final accounts = ((jsonDecode(utf8.decode(index)) as Map)['accounts'] as List? ?? [])
       .whereType<Map>()
       .where((a) => a['jami'] is String && a['file'] is String)
-      .map((a) => BackupEntry(a['jami'], a['label'] as String? ?? '', a['file']))
+      .map((a) => BackupEntry(a['jami'], a['label'] as String? ?? '', a['file'], open: a['open'] == true))
       .toList();
   return (login, accounts);
 }
@@ -133,4 +136,50 @@ Future<List<int>> backupFile(String login, String file, String token) async {
   final data = await api('repos/$login/$backupRepo/contents/$file', token, raw: true);
   if (data == null) throw GitHubFailure('$file is in the index but not in the repository');
   return data;
+}
+
+/// PUT a file in `<login>/copper-backup`.
+Future<void> _put(String login, String file, List<int> bytes, String token, String message) async {
+  final url = Uri.parse('https://api.github.com/repos/$login/$backupRepo/contents/$file');
+  final headers = {'Authorization': 'Bearer $token', 'Accept': 'application/vnd.github+json', 'User-Agent': _agent};
+  final old = await http.get(url, headers: headers);
+  final sha = old.statusCode == 200 ? (jsonDecode(old.body) as Map)['sha'] : null;
+  final r = await http.put(url,
+      headers: headers, body: jsonEncode({'message': message, 'content': base64Encode(bytes), 'sha': ?sha}));
+  if (r.statusCode >= 300) throw GitHubFailure('GitHub answered ${r.statusCode} saving $file');
+}
+
+/// Is the backup's repository there, seen by the App, and private?
+Future<String> backupLogin(String token) async {
+  final user = await api('user', token);
+  final login = user == null ? null : (jsonDecode(utf8.decode(user)) as Map)['login'];
+  if (login is! String) throw GitHubFailure('GitHub did not say who you are');
+  final repo = await api('repos/$login/$backupRepo', token);
+  if (repo == null) throw NoRepo(login);
+  if ((jsonDecode(utf8.decode(repo)) as Map)['private'] != true) {
+    throw GitHubFailure('github.com/$login/$backupRepo is public: Copper does not write there. Make it private.');
+  }
+  return login;
+}
+
+/// Save one account's sealed backup, and its line in index.json (`copper-backup`'s Index).
+Future<void> saveBackup(String login, String token, {required String jami, required String label, required List<int> sealed, required bool open}) async {
+  final old = await api('repos/$login/$backupRepo/contents/index.json', token, raw: true);
+  final index = old == null ? <String, dynamic>{} : jsonDecode(utf8.decode(old)) as Map<String, dynamic>;
+  final file = '$jami.copperbk';
+  await _put(login, file, sealed, token, 'backup of $label');
+  final accounts = [
+    for (final a in (index['accounts'] as List? ?? const []).whereType<Map>())
+      if (a['jami'] != jami) a,
+    {
+      'jami': jami,
+      'label': label,
+      'file': file,
+      'created': DateTime.now().millisecondsSinceEpoch ~/ 1000,
+      'size': sealed.length,
+      if (open) 'open': true,
+    },
+  ];
+  await _put(login, 'index.json', utf8.encode(const JsonEncoder.withIndent('  ').convert({'copper': 1, 'accounts': accounts})), token,
+      'update the index');
 }

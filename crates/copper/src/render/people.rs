@@ -130,47 +130,6 @@ impl Copper {
         )
     }
 
-    pub(super) fn link_card(&self, card: gpui::Div, t: &Theme, cx: &mut Context<Self>) -> gpui::Div {
-        let Some(l) = &self.linking else { return card };
-        let card = card.child(div().text_color(t.bright).font_weight(FontWeight::BOLD).child("Link this device to your account"));
-        if !l.error.is_empty() {
-            return card
-                .child(div().text_color(t.red).child(l.error.clone()))
-                .child(
-                    div()
-                        .flex()
-                        .gap(px(8.))
-                        .child(primary("link-retry", G_UNDO, "try again", t).on_click(cx.listener(|this, _, _, cx| {
-                            this.linking = None;
-                            this.start_link(cx);
-                        })))
-                        .child(button("link-back", G_BACK, "back", t, false).on_click(cx.listener(|this, _, _, cx| this.cancel_link(cx)))),
-                );
-        }
-        let token = l.token.clone();
-        card.child(div().child(
-            "On your other device: Copper → Devices → paste the code (or run copper link-device <code> there); or in the Jami app: Link device, and scan it.",
-        ))
-        .when(!token.is_empty(), |d| {
-            let copy = token.clone();
-            d.child(div().flex().justify_center().child(qr(&token)))
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(8.))
-                        .child(div().flex_1().min_w(px(0.)).text_color(t.bright).text_size(px(t.size - 1.5)).truncate().child(token))
-                        .child(button("link-copy", G_COPY, "copy", t, false).on_click(cx.listener(move |this, _, _, cx| {
-                            cx.write_to_clipboard(gpui::ClipboardItem::new_string(copy.clone()));
-                            this.show_flash("code copied", cx);
-                        }))),
-                )
-        })
-        .when(l.password_scheme.is_some(), |d| d.child(self.input.clone()))
-        .child(div().text_color(t.muted).child(l.status.clone()))
-        .child(div().flex().child(button("link-cancel", G_TIMES, "cancel", t, false).on_click(cx.listener(|this, _, _, cx| this.cancel_link(cx)))))
-    }
-
     /// The open account: picture, name, username, and removing it from this machine.
     pub(super) fn account_card(&self, t: &Theme, cx: &mut Context<Self>) -> gpui::Div {
         let armed = self.is_armed("remove-account");
@@ -373,50 +332,6 @@ impl Copper {
                 .child(button("dev-stop", G_TIMES, "", t, false).on_click(cx.listener(|this, _, _, cx| this.answer_device(false, cx)))),
             None => self.link_steps(t, cx),
         })
-    }
-
-    /// How to add a device to this account, step by step, with the commands to copy.
-    pub(super) fn link_steps(&self, t: &Theme, cx: &mut Context<Self>) -> gpui::Div {
-        let cmd = |id: &'static str, text: &str| {
-            let copy = text.to_owned();
-            div()
-                .flex()
-                .items_center()
-                .gap(px(6.))
-                .child(div().flex_1().min_w(px(0.)).px(px(6.)).py(px(3.)).bg(t.bar).text_color(t.bright).truncate().child(text.to_owned()))
-                .child(button(id, G_COPY, "", t, false).on_click(cx.listener(move |this, _, _, cx| {
-                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(copy.clone()));
-                    this.show_flash("copied", cx);
-                })))
-        };
-        let step = |n: &str, text: &str| {
-            div()
-                .flex()
-                .gap(px(8.))
-                .child(div().flex_none().size(px(18.)).rounded_full().bg(t.raised).text_color(t.bright).text_size(px(t.size - 3.)).flex().items_center().justify_center().child(n.to_owned()))
-                .child(div().flex_1().min_w(px(0.)).text_color(t.text).text_size(px(t.size - 1.)).child(text.to_owned()))
-        };
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(8.))
-            .mx(px(10.))
-            .my(px(8.))
-            .p(px(10.))
-            .bg(t.bg)
-            .child(div().text_color(t.bright).font_weight(FontWeight::BOLD).child("Add a device"))
-            .child(step("1", "On the new device, install Copper and run (or open Copper and choose “link to your account”):"))
-            .child(cmd("cp-link", "copper link"))
-            .child(step("2", "It shows a code starting with jami-auth://. Paste it here, or on this device run:"))
-            .child(cmd("cp-link-dev", "copper link-device jami-auth://…"))
-            .child(step("3", "Confirm here when the new device asks; it receives your account and history."))
-            .child(
-                div().flex().gap(px(6.)).child(
-                    button("dev-link", G_LINK, "paste the code", t, self.mode == Mode::LinkDevice)
-                        .on_click(cx.listener(|this, _, window, cx| this.set_mode(Mode::LinkDevice, window, cx))),
-                ),
-            )
-            .child(div().text_size(px(t.size - 2.)).text_color(t.muted).child("Install on a new machine: mise use -g --minimum-release-age 0s github:zengarden-labs/copper-messenger (and sudo pacman -S jami-daemon)."))
     }
 
     /// The Accounts tab: the open one, the others on this machine, adding one.

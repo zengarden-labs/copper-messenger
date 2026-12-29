@@ -12,6 +12,7 @@ import '../theme/palette.dart';
 import '../theme/palettes.g.dart';
 import '../theme/title.dart';
 import 'chats.dart' show Initial;
+import 'backup.dart';
 import 'crop.dart';
 import 'scan.dart';
 import 'welcome.dart';
@@ -198,6 +199,12 @@ class _AccountScreenState extends State<AccountScreen> {
             pair('Username', model.username.isEmpty ? 'none' : '@${model.username}', copy: model.username.isNotEmpty),
             pair('Jami ID', a.uri, copy: true),
             pair('State', stateWord(a.state)),
+            ListTile(
+              leading: Icon(Icons.cloud_upload_outlined, color: l.quiet),
+              title: const Text('Back up to GitHub'),
+              trailing: Icon(Icons.chevron_right, color: l.quiet),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => BackupScreen(model: model))),
+            ),
             groupLabel('Accounts on this phone', l),
             for (final x in model.accounts)
               ListTile(
