@@ -96,7 +96,9 @@ class _Item extends StatelessWidget {
         ..clearSnackBars()
         ..showSnackBar(SnackBar(
           content: const Text('Put away: less like this'),
-          action: SnackBarAction(label: 'Undo', onPressed: () => model.react(chat, _now() ?? message, '👎').catchError((_) {})),
+          persist: false,
+          duration: const Duration(seconds: 4),
+          action: SnackBarAction(label: 'Undo', textColor: l.accent, onPressed: () => model.react(chat, _now() ?? message, '👎').catchError((_) {})),
         ));
     }
 
