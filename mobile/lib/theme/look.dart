@@ -1,26 +1,21 @@
-// Flutter's theme from a Look: the Copper look (discussion 2026-12-12-phone-shapes: Google
-// Sans, buttons slanted and torn with the ink shadow, or round) on flat fills, with
-// Material's tints and elevation taken out.
+// Flutter's theme from a Look: Inter, titles in Space Grotesk, flat fills, square areas,
+// slanted main buttons; Material's tints and elevation taken out.
 import 'package:flutter/material.dart';
 
 import 'palette.dart';
 import 'shape.dart';
 
-const font = 'Google Sans';
+const font = 'Inter';
+const titleFont = 'Space Grotesk';
 
 ThemeData themeOf(Look l) {
-  final OutlinedBorder shape = l.slanted
-      ? CopperBorder(kind: Kind.button, slanted: true, seed: 7, ink: l.ink)
-      : const StadiumBorder();
-  final OutlinedBorder outline = l.slanted
-      ? CopperBorder(kind: Kind.button, slanted: true, seed: 11, torn: false, rim: l.hair)
-      : StadiumBorder(side: BorderSide(color: l.hair));
+  const square = RoundedRectangleBorder();
   final scheme = ColorScheme(
     brightness: l.p.dark ? Brightness.dark : Brightness.light,
-    primary: l.accent,
-    onPrimary: l.background,
-    secondary: l.accent,
-    onSecondary: l.background,
+    primary: l.fill,
+    onPrimary: l.onFill,
+    secondary: l.fill,
+    onSecondary: l.onFill,
     error: l.red,
     onError: l.background,
     surface: l.background,
@@ -36,8 +31,7 @@ ThemeData themeOf(Look l) {
     outlineVariant: l.hair,
     surfaceTint: Colors.transparent,
   );
-  final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(l.radius), borderSide: BorderSide(color: l.hair));
+  final border = OutlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide(color: l.hair));
   return ThemeData(
     colorScheme: scheme,
     fontFamily: font,
@@ -46,42 +40,50 @@ ThemeData themeOf(Look l) {
     dividerColor: l.hair,
     splashFactory: NoSplash.splashFactory,
     appBarTheme: AppBarTheme(
-      backgroundColor: l.bar,
+      backgroundColor: l.background,
       foregroundColor: l.bright,
       elevation: 0,
       scrolledUnderElevation: 0,
       surfaceTintColor: Colors.transparent,
-      titleTextStyle: TextStyle(fontFamily: font, fontSize: 19, fontWeight: FontWeight.w700, color: l.bright),
+      titleTextStyle: TextStyle(fontFamily: titleFont, fontSize: 20, fontWeight: FontWeight.w700, color: l.bright),
       shape: Border(bottom: BorderSide(color: l.hair)),
     ),
     dividerTheme: DividerThemeData(color: l.hair, thickness: 1, space: 1),
     listTileTheme: ListTileThemeData(
-      tileColor: l.panel,
+      minTileHeight: 56,
+      horizontalTitleGap: 14,
       textColor: l.foreground,
       iconColor: l.bright,
-      titleTextStyle: TextStyle(fontFamily: font, fontSize: 16, fontWeight: FontWeight.w500, color: l.bright),
+      titleTextStyle: TextStyle(fontFamily: font, fontSize: 16, color: l.bright),
       subtitleTextStyle: TextStyle(fontFamily: font, fontSize: 14, color: l.quiet),
-      leadingAndTrailingTextStyle: TextStyle(fontFamily: font, fontSize: 12, color: l.quiet),
+      leadingAndTrailingTextStyle: TextStyle(fontFamily: font, fontSize: 13, color: l.quiet),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
           backgroundColor: l.fill,
           foregroundColor: l.onFill,
-          shape: shape,
+          shape: const SlantBorder(),
           elevation: 0,
+          minimumSize: const Size(0, 44),
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
-          textStyle: const TextStyle(fontFamily: font, fontWeight: FontWeight.w700)),
+          textStyle: const TextStyle(fontFamily: font, fontSize: 16, fontWeight: FontWeight.w600)),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
+          backgroundColor: l.raised,
           foregroundColor: l.bright,
-          side: l.slanted ? BorderSide.none : BorderSide(color: l.hair),
-          shape: outline,
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10)),
+          side: BorderSide.none,
+          shape: square,
+          minimumSize: const Size(0, 44),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+          textStyle: const TextStyle(fontFamily: font, fontSize: 16)),
     ),
     textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-            foregroundColor: l.accent, textStyle: const TextStyle(fontFamily: font, fontWeight: FontWeight.w700))),
+            foregroundColor: l.accent,
+            shape: square,
+            minimumSize: const Size(44, 44),
+            textStyle: const TextStyle(fontFamily: font, fontSize: 16, fontWeight: FontWeight.w600))),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
       backgroundColor: l.fill,
       foregroundColor: l.onFill,
@@ -89,25 +91,52 @@ ThemeData themeOf(Look l) {
       focusElevation: 0,
       hoverElevation: 0,
       highlightElevation: 0,
-      shape: l.slanted ? CopperBorder(kind: Kind.button, slanted: true, seed: 3, ink: l.ink) : const CircleBorder(),
+      shape: const SlantBorder(),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: l.panel,
+      fillColor: l.well,
       hintStyle: TextStyle(color: l.quiet),
       border: border,
       enabledBorder: border,
       focusedBorder: border.copyWith(borderSide: BorderSide(color: l.accent)),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: l.card,
+      surfaceTintColor: Colors.transparent,
+      shape: square,
+      titleTextStyle: TextStyle(fontFamily: titleFont, fontSize: 20, fontWeight: FontWeight.w700, color: l.bright),
+      contentTextStyle: TextStyle(fontFamily: font, fontSize: 16, height: 1.45, color: l.bright),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(backgroundColor: l.card, surfaceTintColor: Colors.transparent, shape: square),
+    popupMenuTheme: PopupMenuThemeData(color: l.card, surfaceTintColor: Colors.transparent, shape: square),
+    checkboxTheme: CheckboxThemeData(
+      shape: square,
+      side: BorderSide(color: l.quiet, width: 1.5),
+      fillColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? l.fill : Colors.transparent),
+      checkColor: WidgetStatePropertyAll(l.onFill),
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: l.bar,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      height: 64,
+      indicatorColor: Colors.transparent,
+      overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+      iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(color: s.contains(WidgetState.selected) ? l.accent : l.quiet)),
+      labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(
+          fontFamily: font, fontSize: 12, fontWeight: FontWeight.w500, color: s.contains(WidgetState.selected) ? l.accent : l.quiet)),
     ),
     progressIndicatorTheme: ProgressIndicatorThemeData(color: l.accent, linearTrackColor: l.hair),
     radioTheme: RadioThemeData(fillColor: WidgetStatePropertyAll(l.accent)),
     switchTheme: SwitchThemeData(
-      thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? l.background : l.quiet),
-      trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? l.accent : l.raised),
+      thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? l.onFill : l.quiet),
+      trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? l.fill : l.raised),
+      trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
     ),
     snackBarTheme: SnackBarThemeData(
-        backgroundColor: l.raised, contentTextStyle: TextStyle(fontFamily: font, color: l.bright)),
+        behavior: SnackBarBehavior.floating, shape: square, backgroundColor: l.raised, contentTextStyle: TextStyle(fontFamily: font, color: l.bright)),
     iconTheme: IconThemeData(color: l.bright),
   );
 }

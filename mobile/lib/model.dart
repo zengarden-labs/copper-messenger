@@ -82,6 +82,18 @@ class Chat {
   }
 }
 
+/// One of your agents, as the desktop it runs on describes it.
+class AgentCard {
+  AgentCard(this.uri, this.name, this.description, this.state, this.device, this.where);
+  factory AgentCard.of(Map<String, dynamic> v, String device, String where) => AgentCard(
+      v['uri'] as String? ?? '', v['name'] as String? ?? '', v['description'] as String? ?? '', v['state'] as String? ?? '', device, where);
+
+  /// [where]: that device's name.
+  final String uri, name, description, state, device, where;
+  Map<String, dynamic> get json =>
+      {'uri': uri, 'name': name, 'description': description, 'state': state, 'device': device, 'where': where};
+}
+
 const transcriptMark = '📝 ';
 
 /// The ticks under a message of ours, as WhatsApp shows them (the desktop's model.rs): one
@@ -553,34 +565,78 @@ class CopperModel extends ChangeNotifier {
   }
 
   /// The theme: Copper's own (the default), "desktop" (the one your desktop Copper sends)
-  /// or one of Omarchy's by name.
+  /// or one of the built-in ones by name.
   String themeChoice = Palette.copper;
   String desktopTheme = '';
 
-  /// Square or rounded corners, as your desktop's option says ("square", "rounded").
-  String corners = 'square';
-
-  /// The shapes: "slant" (the default) or "round" (discussion 2026-12-12-phone-shapes, Q1).
-  String shape = 'slant';
+  /// Your desktop's palette as it last sent it (its theme may be one of its own).
+  bool _desktopDark = true;
+  Map<String, dynamic> _desktopColors = {};
   File? _settings;
 
+  /// The desktop's theme: its colours, else the built-in one of that name.
+  Palette? _desktop;
+  Palette? get desktopPalette => desktopTheme.isEmpty
+      ? null
+      : _desktop ??= Palette.sent(desktopTheme, _desktopDark, _desktopColors) ?? Palette.named(desktopTheme);
+
+  Look? _look;
   Look get look {
-    final wanted = themeChoice == 'desktop' ? desktopTheme : themeChoice;
-    return Look(Palette.named(wanted) ?? Palette.standard, rounded: corners == 'rounded', slanted: shape != 'round');
+    final p = (themeChoice == 'desktop' ? desktopPalette : Palette.named(themeChoice)) ?? Palette.standard;
+    final l = _look;
+    // The roles are worked out once for a palette.
+    return l != null && identical(l.p, p) ? l : _look = Look(p);
   }
+
+  /// @copper and the other agents of yours: their messages have their own tint.
+  bool isAgent(String uri) => _agents.contains(uri);
+  bool agentChat(Chat c) => c.live || (c.peers.length == 1 && isAgent(c.peers.first));
+  final Set<String> _agents = {};
+
+  /// The agents your desktops told this phone about ([agentsMime]), by Jami id.
+  final Map<String, AgentCard> _cards = {};
+  List<AgentCard> get agentCards => _cards.values.toList()..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  String get agentLine => _cards.isEmpty ? 'None yet' : agentCards.map((a) => a.name).join(', ');
+
+  /// Cards that came since the Feed was last looked at.
+  int newCards = 0;
 
   /// The account message your desktop Copper sends its devices (crates/copper: THEME_MIME).
   static const themeMime = 'application/x-copper-theme+json';
+
+  /// The agents a desktop of yours runs (crates/copper: agents.rs): all of that device's.
+  static const agentsMime = 'application/x-copper-agents+json';
+
+  void _heardAgents(String json) {
+    try {
+      final v = jsonDecode(json) as Map<String, dynamic>;
+      final device = v['device'] as String? ?? '';
+      _cards.removeWhere((_, a) => a.device == device);
+      for (final x in (v['agents'] as List).cast<Map<String, dynamic>>()) {
+        final a = AgentCard.of(x, device, v['name'] as String? ?? '');
+        if (a.uri.isEmpty) continue;
+        _cards[a.uri] = a;
+        _agents.add(a.uri);
+        names[a.uri] = a.name;
+      }
+      _saveSettings();
+    } catch (_) {}
+  }
 
   Future<void> _loadSettings(Directory support) async {
     _settings = File('${support.path}/copper-settings.json');
     try {
       final v = jsonDecode(await _settings!.readAsString()) as Map<String, dynamic>;
-      // Settings from before the Copper look (no shape yet) start in Copper's theme.
-      if (v.containsKey('shape')) themeChoice = v['theme'] as String? ?? themeChoice;
+      themeChoice = v['theme'] as String? ?? themeChoice;
       desktopTheme = v['desktopTheme'] as String? ?? desktopTheme;
-      corners = v['corners'] as String? ?? corners;
-      shape = v['shape'] as String? ?? shape;
+      _desktopDark = v['desktopDark'] as bool? ?? true;
+      _desktopColors = v['desktopColors'] as Map<String, dynamic>? ?? {};
+      _desktop = null;
+      for (final x in (v['agents'] as List? ?? const []).cast<Map<String, dynamic>>()) {
+        final a = AgentCard.of(x, x['device'] as String? ?? '', x['where'] as String? ?? '');
+        _cards[a.uri] = a;
+        _agents.add(a.uri);
+      }
       // Chat id → muted until (ms since the epoch; 0: until switched off). A list: the
       // first version's, muted until switched off.
       final mu = v['muted'];
@@ -592,7 +648,7 @@ class CopperModel extends ChangeNotifier {
 
   void _saveSettings() {
     _settings?.writeAsString(
-        jsonEncode({'theme': themeChoice, 'desktopTheme': desktopTheme, 'corners': corners, 'shape': shape, 'muted': muted, 'account': chosen}));
+        jsonEncode({'theme': themeChoice, 'desktopTheme': desktopTheme, 'desktopDark': _desktopDark, 'desktopColors': _desktopColors, 'muted': muted, 'agents': [for (final a in _cards.values) a.json], 'account': chosen}));
   }
 
   /// Chats whose messages make no notification (still counted as unread): until when
@@ -625,18 +681,6 @@ class CopperModel extends ChangeNotifier {
 
   void setTheme(String choice) {
     themeChoice = choice;
-    _saveSettings();
-    notifyListeners();
-  }
-
-  void setShape(String s) {
-    shape = s;
-    _saveSettings();
-    notifyListeners();
-  }
-
-  void setCorners(String c) {
-    corners = c;
     _saveSettings();
     notifyListeners();
   }
@@ -717,6 +761,8 @@ class CopperModel extends ChangeNotifier {
           ..peers = c.peers
           ..description = c.description
           ..unread = notifier.seen(c.id) ? 0 : c.unread;
+        // @copper is the other member of its live chat.
+        if (chat.live && c.peers.length == 1) _agents.add(c.peers.first);
         if (!chat.loaded) {
           chat.loaded = true;
           await copper.load(account: x.id, conversation: c.id, from: '', n: 30);
@@ -726,6 +772,80 @@ class CopperModel extends ChangeNotifier {
         }
       }
     }
+    notifyListeners();
+  }
+
+  /// A new account: made here, then its username asked for once it is online. Returns an
+  /// error to show, or null.
+  Future<String?> createAccount(String username, String display) async {
+    final String id;
+    try {
+      id = await copper.createAccount(name: display);
+    } catch (e) {
+      return 'The account was not made: $e';
+    }
+    _wantedName[id] = username;
+    await useAccount(id);
+    await refresh();
+    _askUsernames();
+    return null;
+  }
+
+  /// Accounts whose username is not asked for yet: libjami takes it once they are online.
+  final Map<String, String> _wantedName = {};
+
+  void _askUsernames() {
+    for (final a in accounts) {
+      final want = _wantedName[a.id];
+      if (want == null || a.state != 'REGISTERED') continue;
+      _wantedName.remove(a.id);
+      copper.registerName(account: a.id, name: want).then((_) {
+        if (a.id == account?.id) _ownName = want;
+        notifyListeners();
+      }).catchError((_) {
+        _wantedName[a.id] = want;
+      });
+    }
+  }
+
+  /// Joining with a scanned code: where it is, and why it failed.
+  copper.JoinStep joinStep = copper.JoinStep.finding;
+  String joinError = '';
+
+  Future<void> join(String code) async {
+    joinStep = copper.JoinStep.finding;
+    joinError = '';
+    try {
+      await copper.join(code: code);
+    } catch (e) {
+      joinStep = copper.JoinStep.failed;
+      joinError = '$e';
+      notifyListeners();
+    }
+  }
+
+  /// Sending the account to a new device: null while it goes on, '' done, else the error.
+  String? deviceAdded = '';
+
+  Future<String?> addDevice(String code) async {
+    final a = account;
+    if (a == null) return 'No account';
+    deviceAdded = null;
+    notifyListeners();
+    try {
+      await copper.addDevice(account: a.id, code: code);
+      return null;
+    } catch (e) {
+      deviceAdded = '$e';
+      notifyListeners();
+      return '$e';
+    }
+  }
+
+  /// The Feed was looked at.
+  void feedSeen() {
+    if (newCards == 0) return;
+    newCards = 0;
     notifyListeners();
   }
 
@@ -852,8 +972,17 @@ class CopperModel extends ChangeNotifier {
         refresh();
         return;
       case copper.CopperEvent_Registration():
-        refresh();
+        refresh().then((_) => _askUsernames());
         return;
+      case copper.CopperEvent_Joining(:final step, :final detail):
+        joinStep = step;
+        joinError = step == copper.JoinStep.failed ? detail : '';
+        if (step == copper.JoinStep.done) {
+          useAccount(detail).then((_) => refresh());
+          return;
+        }
+      case copper.CopperEvent_DeviceAdded(:final done, :final error):
+        if (done) deviceAdded = error;
       case copper.CopperEvent_ConversationRequest(:final conversation):
         refresh().then((_) {
           for (final r in requests.where((r) => r.conversation == conversation)) {
@@ -904,6 +1033,7 @@ class CopperModel extends ChangeNotifier {
             c.unread++;
             if (c.account == account?.id && notifier.seen(c.id)) _read(c);
           }
+          if (c.channel && me != null && message.author != me && cardOf(message.text) != null) newCards++;
           if (c.account == account?.id) _notify(c, message);
         }
       case copper.CopperEvent_Updated(:final conversation, :final message):
@@ -962,14 +1092,25 @@ class CopperModel extends ChangeNotifier {
       case copper.CopperEvent_CallState(:final call, :final state):
         _callState(call, state);
       case copper.CopperEvent_AccountMessage(:final from, :final payloads):
+        if (from != account?.uri) return;
+        final agents = payloads[agentsMime];
+        if (agents != null) {
+          _heardAgents(agents);
+          notifyListeners();
+          return;
+        }
         final json = payloads[themeMime];
-        if (from != account?.uri || json == null) return;
+        if (json == null) return;
         try {
           final v = jsonDecode(json) as Map<String, dynamic>;
           final name = v['name'];
-          if (name is String && Palette.named(name) != null) desktopTheme = name;
-          final c = v['corners'];
-          if (c is String && c.isNotEmpty) corners = c;
+          final colors = v['colors'];
+          if (name is String && (colors is Map || Palette.named(name) != null)) {
+            desktopTheme = name;
+            _desktopDark = v['mode'] != 'light';
+            _desktopColors = colors is Map<String, dynamic> ? colors : {};
+            _desktop = null;
+          }
           _saveSettings();
         } catch (_) {
           return;

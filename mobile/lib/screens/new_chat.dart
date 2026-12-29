@@ -88,7 +88,6 @@ class _NewChatScreenState extends State<NewChatScreen> {
     final l = model.look;
     final me = model.account;
     return Scaffold(
-      backgroundColor: l.panel,
       appBar: AppBar(title: const Text('New chat')),
       body: ListView(children: [
         Padding(
@@ -215,7 +214,6 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
     final l = model.look;
     final contacts = model.contacts;
     return Scaffold(
-      backgroundColor: l.panel,
       appBar: AppBar(
         title: const Text('New group'),
         actions: [
@@ -238,7 +236,7 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-          child: Text('MEMBERS', style: TextStyle(color: l.quiet, fontSize: 12, letterSpacing: 1)),
+          child: Text('Members', style: TextStyle(color: l.quiet, fontSize: 13)),
         ),
         if (contacts.isEmpty)
           Padding(

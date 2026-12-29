@@ -77,6 +77,8 @@ const USAGE: &str = "usage: copper [--hidden]           open Copper (or raise it
        copper link                 on a new Copper: join your account from another device;
                                  prints the code to give that device
        copper link-device <code>   send your account to the new device showing <code>
+       copper device-code          show a code here for a new phone or computer to scan; it
+                                 gets your account (good once, for 2 minutes)
        copper accounts             this machine's accounts (* the open one)
        copper devices [--json]     this account's devices (this one, new ones to keep or
                                  revoke in Copper's Devices tab)
@@ -471,6 +473,7 @@ fn cli(args: &[String]) -> Option<i32> {
         Some("add") if args.len() == 2 => Request::Contact { what: "add".into(), arg: Some(args[1].clone()) },
         Some("requests") if args.len() == 1 => Request::Contact { what: "requests".into(), arg: None },
         Some(w @ ("accept" | "decline")) if args.len() == 2 => Request::Contact { what: w.into(), arg: Some(args[1].clone()) },
+        Some("device-code") if args.len() == 1 => Request::DeviceCode,
         Some("link-device") if args.len() == 2 => Request::LinkDevice { token: args[1].clone() },
         Some(b @ ("block" | "unblock")) if args.len() == 2 => Request::Block { to: args[1].clone(), block: b == "block" },
         Some("send") if args.len() >= 3 => Request::Send { to: args[1].clone(), text: args[2..].join(" ") },

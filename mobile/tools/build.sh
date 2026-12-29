@@ -17,7 +17,8 @@
 # of the repository, $OUT/src; the generated glue comes back into the tree.
 # Flutter is the pinned version ($COPPER_FLUTTER, default ~/builds/flutter-tools/flutter-<v>,
 # cloned on first use). Usage: mobile/tools/build.sh [bridge|rust|apk] (default apk).
-# COPPER_MOBILE_MODE=debug|release (default debug).
+# COPPER_MOBILE_MODE=debug|release (default debug). COPPER_MOBILE_DEV=1: "Copper Dev", with
+# an app id of its own, installed next to the Copper in use.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -71,7 +72,8 @@ rust() {
 apk() {
     rust
     cd "$OUT/src/mobile"
-    nice flutter build apk "--$MODE" --target-platform android-arm64 -P "copperJniLibs=$OUT/jniLibs"
+    nice flutter build apk "--$MODE" --target-platform android-arm64 -P "copperJniLibs=$OUT/jniLibs" \
+        ${COPPER_MOBILE_DEV:+-P copperDev=1}
     cp "build/app/outputs/flutter-apk/app-$MODE.apk" "$OUT/copper-flutter.apk"
     echo "$OUT/copper-flutter.apk"
 }

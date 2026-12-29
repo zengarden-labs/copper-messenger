@@ -9,6 +9,8 @@ version.workspace = true
 crate-type = ["cdylib", "staticlib", "rlib"]
 
 [dependencies]
+# The code on another device's screen, read from the camera's pictures.
+rqrr = { version = "0.10", default-features = false }
 copper-jami = { path = "../copper-jami" }
 copper-backup = { path = "../copper-backup" }
 anyhow.workspace = true
@@ -17,3 +19,6 @@ base64 = "0.22"
 flutter_rust_bridge = "=2.13.0"
 # Photos turned upright before they go (JPEG in and out).
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+
+[dev-dependencies]
+qrcode = { version = "0.14", default-features = false }

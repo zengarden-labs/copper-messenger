@@ -859,6 +859,8 @@ pub struct Copper {
     pub linking: Option<Linking>,
     /// Sending the account to a new device.
     pub device_op: Option<DeviceOp>,
+    /// The code shown for a new device, and since when.
+    pub invite: Option<(copper_jami::join::Code, Instant)>,
     /// The connection-info view open under a contact (`peer:<uri>`) or a device
     /// (`device:<id>`), with the last rows read (None while reading).
     pub conn_info: Option<(String, Option<Vec<crate::conninfo::Row>>)>,
@@ -1241,6 +1243,7 @@ impl Copper {
             setup: SetupState::read(),
             linking: None,
             device_op: None,
+            invite: None,
             conn_info: None,
             sync: Default::default(),
             password_ask: None,
@@ -3853,6 +3856,14 @@ impl Copper {
                     }
                     self.after(after, cx);
                     cx.notify();
+                }
+                return;
+            }
+            Event::ConversationRequest { account, conversation, metadata } if metadata.get("title").is_some_and(|t| copper_jami::join::is_join(t)) => {
+                // A device joining with our code: never a request to show.
+                let _ = copper_jami::decline_request(account, conversation);
+                if *account == acc {
+                    self.on_join(&metadata["title"], cx);
                 }
                 return;
             }
@@ -6890,16 +6901,18 @@ impl Copper {
             }
             copper_jami::AUTH_CONNECTING => l.status = "your other device is connecting…".into(),
             copper_jami::AUTH_AUTHENTICATING => {
-                let scheme = detail.get("auth_scheme").cloned().unwrap_or_default();
-                if detail.get("auth_error").is_some_and(|e| !e.is_empty()) {
+                // Without a password first: the scheme the other side names is not to be
+                // trusted (`copper_jami::join`), a refusal is.
+                let refused = detail.get("auth_error").is_some_and(|e| !e.is_empty());
+                if refused && l.password_scheme.is_some() {
                     l.status = "wrong password, try again".into();
                 }
-                if scheme.is_empty() {
+                if !refused {
                     let acc = l.account.clone();
                     l.status = "receiving the account…".into();
                     let _ = copper_jami::provide_authentication(&acc, "", "");
                 } else {
-                    l.password_scheme = Some(scheme);
+                    l.password_scheme = Some("password".into());
                     if l.status.is_empty() || !l.status.starts_with("wrong") {
                         l.status = "the account has a password: type it".into();
                     }
@@ -6926,6 +6939,46 @@ impl Copper {
             }
             _ => {}
         }
+    }
+
+    /// Show a code for a new device to scan: it gets the account (`copper_jami::join`).
+    pub fn invite_device(&mut self, cx: &mut Context<Self>) -> Result<String, String> {
+        if self.gate != Gate::Ready || self.model.me.is_empty() {
+            return Err("Copper is not connected to Jami yet".into());
+        }
+        let code = copper_jami::join::Code::new(&self.model.me).map_err(|e| e.to_string())?;
+        let text = code.to_string();
+        self.invite = Some((code, Instant::now()));
+        // The countdown.
+        let mine = text.clone();
+        cx.spawn(async move |this, cx| loop {
+            cx.background_executor().timer(Duration::from_secs(1)).await;
+            let go = this.update(cx, |this, cx| {
+                cx.notify();
+                this.invite.as_ref().is_some_and(|(c, at)| c.to_string() == mine && at.elapsed() < copper_jami::join::GOOD_FOR)
+            });
+            if !matches!(go, Ok(true)) {
+                break;
+            }
+        })
+        .detach();
+        cx.notify();
+        Ok(text)
+    }
+
+    /// A new device scanned the code: once, while it is good, with its secret.
+    fn on_join(&mut self, title: &str, cx: &mut Context<Self>) {
+        let Some((code, at)) = &self.invite else { return };
+        if at.elapsed() > copper_jami::join::GOOD_FOR || self.device_op.is_some() {
+            return;
+        }
+        let Some(token) = code.token(title) else { return };
+        self.invite = None;
+        match copper_jami::add_device(&self.model.account, &token) {
+            Ok(op) => self.device_op = Some(DeviceOp { op, auto: true, state: 0, peer: String::new() }),
+            Err(e) => self.show_flash(format!("could not add the device: {e}"), cx),
+        }
+        cx.notify();
     }
 
     /// Our side of linking a new device: the code it shows starts it.
@@ -7730,6 +7783,10 @@ impl Copper {
                     _ => Reply::Error { message: "preparing the code: run `copper link` again in a few seconds".into() },
                 }
             }
+            Request::DeviceCode => match self.invite_device(cx) {
+                Ok(code) => Reply::Text { text: code },
+                Err(message) => Reply::Error { message },
+            },
             Request::LinkDevice { token } => {
                 if self.gate != Gate::Ready {
                     return Reply::Error { message: "Copper is not connected to Jami yet".into() };

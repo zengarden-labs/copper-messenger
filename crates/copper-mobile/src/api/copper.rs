@@ -122,6 +122,11 @@ fn saved_file(account: &str, conversation: &str, file_id: &str) -> Option<String
 /// libjami's signals the app uses; the rest are dropped here.
 pub enum CopperEvent {
     AccountsChanged,
+    /// Joining with a scanned code ([`join`]).
+    Joining { step: JoinStep, detail: String },
+    /// Sending the account to a new device ([`add_device`]): `done` with an empty `error`
+    /// when it has it.
+    DeviceAdded { account: String, done: bool, error: String },
     Registration { account: String, state: String },
     ConversationReady { account: String, conversation: String },
     /// Someone asks to talk (a contact request or an invitation to a group): see [`requests`].
@@ -167,6 +172,18 @@ fn event(e: Event) -> Option<CopperEvent> {
         Event::AccountsChanged | Event::KnownDevices { .. } => CopperEvent::AccountsChanged,
         Event::Registration { account, state } => CopperEvent::Registration { account, state },
         Event::ConversationReady { account, conversation } => CopperEvent::ConversationReady { account, conversation },
+        Event::AddDevice { account, op, state, detail } => {
+            // The person scanned that device's code: no second question.
+            if state == copper_jami::AUTH_AUTHENTICATING {
+                let _ = copper_jami::confirm_add_device(&account, op);
+            }
+            CopperEvent::DeviceAdded { account, done: state == copper_jami::AUTH_DONE, error: detail.get("error").cloned().unwrap_or_default() }
+        }
+        Event::ConversationRequest { account, conversation, metadata } if metadata.get("title").is_some_and(|t| copper_jami::join::is_join(t)) => {
+            // A device joining with the code another device of ours shows: its business.
+            let _ = (account, conversation);
+            return None;
+        }
         Event::ConversationRequest { account, conversation, metadata } => {
             let from = bare(metadata.get("from").map(String::as_str).unwrap_or("")).into();
             CopperEvent::ConversationRequest { account, conversation, from }
@@ -364,6 +381,7 @@ pub fn start(paths: AppPaths) -> Result<()> {
     #[cfg(any(target_os = "android", target_os = "ios"))]
     copper_jami::set_app_paths(&paths.files, &paths.config, &paths.cache, &paths.device)?;
     copper_jami::start(LOCAL_MEDIA, |e| {
+        joining(Some(&e));
         if let Event::MediaChangeRequested { account, call, media } = &e {
             answer_media_change(account, call, media);
             return;
@@ -446,9 +464,148 @@ pub struct Device {
     pub name: String,
 }
 
+/// A new account with this name (a new Jami id, its keys on this phone); returns its id.
+pub fn create_account(name: String) -> Result<String> {
+    copper_jami::create_account_with(name.trim(), &phone_details())
+}
+
+/// Ask for `name` as the account's username, for good; the answer comes with the
+/// account's details once the name server has it.
+pub fn register_name(account: String, name: String) -> Result<bool> {
+    copper_jami::register_name(&account, name.trim())
+}
+
+/// Copper's version.
+pub fn version() -> String {
+    env!("CARGO_PKG_VERSION").to_owned()
+}
+
+/// Where [`join`] is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum JoinStep {
+    Finding,
+    Receiving,
+    /// The account is here (`detail`: its id).
+    Done,
+    /// `detail` says why.
+    Failed,
+}
+
+static JOIN: Mutex<Option<copper_jami::join::Join>> = Mutex::new(None);
+
+/// Joining, moved on by an event or by time. Not from inside libjami's signal: it calls
+/// libjami, on a thread of its own.
+fn joining(e: Option<&Event>) {
+    static WAKE: std::sync::OnceLock<std::sync::mpsc::Sender<Option<Event>>> = std::sync::OnceLock::new();
+    let relevant = matches!(e, None | Some(Event::Registration { .. } | Event::DeviceAuth { .. }));
+    if !relevant {
+        return;
+    }
+    let tx = WAKE.get_or_init(|| {
+        let (tx, rx) = std::sync::mpsc::channel::<Option<Event>>();
+        std::thread::spawn(move || {
+            let mut last = None;
+            loop {
+                let e = match rx.recv_timeout(std::time::Duration::from_secs(1)) {
+                    Ok(e) => e,
+                    Err(std::sync::mpsc::RecvTimeoutError::Timeout) => None,
+                    Err(_) => return,
+                };
+                let mut slot = JOIN.lock().unwrap_or_else(|e| e.into_inner());
+                let Some(j) = slot.as_mut() else {
+                    last = None;
+                    continue;
+                };
+                match &e {
+                    Some(e) => j.on_event(e),
+                    None => j.tick(),
+                }
+                if last.as_ref() == Some(&j.step) {
+                    continue;
+                }
+                last = Some(j.step.clone());
+                use copper_jami::join::Step;
+                let (step, detail, over) = match &j.step {
+                    Step::Finding => (JoinStep::Finding, String::new(), false),
+                    Step::Receiving => (JoinStep::Receiving, String::new(), false),
+                    Step::Done(id) => (JoinStep::Done, id.clone(), true),
+                    Step::Failed(why) => (JoinStep::Failed, why.clone(), true),
+                };
+                if over {
+                    *slot = None;
+                }
+                drop(slot);
+                if let Some(sink) = EVENTS.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+                    let _ = sink.add(CopperEvent::Joining { step, detail });
+                }
+            }
+        });
+        tx
+    });
+    let _ = tx.send(e.cloned());
+}
+
+/// What a scanned code is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CodeKind {
+    /// A device with the account shows it: this phone can join ([`join`]).
+    Join,
+    /// A new device shows it: this phone can send it its account ([`add_device`]).
+    NewDevice,
+    Other,
+}
+
+pub fn code_kind(code: String) -> CodeKind {
+    if copper_jami::join::Code::parse(&code).is_some() {
+        CodeKind::Join
+    } else if code.trim().starts_with("jami-auth://") {
+        CodeKind::NewDevice
+    } else {
+        CodeKind::Other
+    }
+}
+
+/// Get the account of the device that shows `code`; [`CopperEvent::Joining`] tells the rest.
+pub fn join(code: String) -> Result<()> {
+    let code = copper_jami::join::Code::parse(&code).ok_or_else(|| anyhow!("this is not a Copper code"))?;
+    cancel_join();
+    let j = copper_jami::join::Join::start(code, &phone_details())?;
+    *JOIN.lock().unwrap_or_else(|e| e.into_inner()) = Some(j);
+    joining(None);
+    Ok(())
+}
+
+pub fn cancel_join() {
+    if let Some(j) = JOIN.lock().unwrap_or_else(|e| e.into_inner()).take() {
+        j.cancel();
+    }
+}
+
+/// Send this account to the new device whose code was scanned.
+pub fn add_device(account: String, code: String) -> Result<()> {
+    copper_jami::add_device(&account, &code).map(drop)
+}
+
+/// Take the account away from one of its devices.
+pub fn revoke_device(account: String, device: String) -> Result<()> {
+    copper_jami::revoke_device(&account, &device).map(drop)
+}
+
+/// The QR code in a camera picture: its brightness plane, `stride` bytes a row.
+pub fn read_code(luma: Vec<u8>, width: u32, height: u32, stride: u32) -> Option<String> {
+    let (w, h, s) = (width as usize, height as usize, stride as usize);
+    if s < w || w == 0 || luma.len() < s * h.saturating_sub(1) + w {
+        return None;
+    }
+    let mut img = rqrr::PreparedImage::prepare_from_greyscale(w, h, |x, y| luma[y * s + x]);
+    img.detect_grids().into_iter().find_map(|g| g.decode().ok()).map(|(_, text)| text)
+}
+
 pub fn accounts() -> Result<Vec<Account>> {
+    let busy = |id: &String| JOIN.lock().unwrap_or_else(|e| e.into_inner()).as_ref().is_some_and(|j| j.owns(id));
     copper_jami::accounts()?
         .into_iter()
+        .filter(|id| !busy(id))
         .map(|id| {
             let d = copper_jami::account_details(&id)?;
             let v = copper_jami::volatile_details(&id).unwrap_or_default();
@@ -664,7 +821,7 @@ impl Request {
 }
 
 pub fn requests(account: String) -> Result<Vec<Request>> {
-    Ok(copper_jami::conversation_requests(&account)?.iter().filter_map(Request::of).collect())
+    Ok(copper_jami::conversation_requests(&account)?.iter().filter_map(Request::of).filter(|r| !copper_jami::join::is_join(&r.title)).collect())
 }
 
 /// Take a request: the conversation comes as [`CopperEvent::ConversationReady`].
@@ -993,6 +1150,29 @@ mod tests {
         m.body.insert("author".into(), "abc".into());
         m.body.insert("timestamp".into(), "1765300000".into());
         m
+    }
+
+    #[test]
+    fn a_code_on_a_screen_is_read_and_told_apart() {
+        let text = format!("copper-join://{}/{}", "a".repeat(40), "b".repeat(32));
+        let code = qrcode::QrCode::new(&text).unwrap();
+        let (n, cell, edge) = (code.width(), 5, 20);
+        let (w, stride) = (n * cell + 2 * edge, n * cell + 2 * edge + 16);
+        let mut luma = vec![230u8; stride * w];
+        for (i, c) in code.to_colors().iter().enumerate() {
+            if *c == qrcode::Color::Dark {
+                for y in 0..cell {
+                    for x in 0..cell {
+                        luma[(edge + i / n * cell + y) * stride + edge + i % n * cell + x] = 25;
+                    }
+                }
+            }
+        }
+        assert_eq!(read_code(luma, w as u32, w as u32, stride as u32), Some(text.clone()));
+        assert_eq!(read_code(vec![128; 100], 100, 100, 100), None);
+        assert_eq!(code_kind(text), CodeKind::Join);
+        assert_eq!(code_kind("jami-auth://abc/123".into()), CodeKind::NewDevice);
+        assert_eq!(code_kind("https://example.org".into()), CodeKind::Other);
     }
 
     #[test]

@@ -8,6 +8,8 @@ environment:
 
 dependencies:
   audioplayers: ^6.8.1
+  # Reading a device's code (screens/scan.dart).
+  camera: ^0.11.0
   file_picker: ^13.6.1
   flutter:
     sdk: flutter
@@ -34,22 +36,17 @@ flutter:
   uses-material-design: true
   # The desktop's terminal font (links to Android's copies, OFL).
   fonts:
-    - family: Google Sans
+    # The desktop's (assets/fonts, THIRD_PARTY.md).
+    - family: Inter
       fonts:
-        - asset: fonts/google_sans_regular.ttf
-        - asset: fonts/google_sans_medium.ttf
+        - asset: fonts/Inter-Regular.ttf
+        - asset: fonts/Inter-Medium.ttf
           weight: 500
-        - asset: fonts/google_sans_bold.ttf
-          weight: 700
-        - asset: fonts/google_sans_bold_slant.ttf
-          weight: 700
-          style: italic
-    - family: JetBrains Mono
+        - asset: fonts/Inter-SemiBold.ttf
+          weight: 600
+    - family: Space Grotesk
       fonts:
-        - asset: fonts/jetbrains_mono_light.ttf
-          weight: 300
-        - asset: fonts/jetbrains_mono_regular.ttf
-        - asset: fonts/jetbrains_mono_medium.ttf
+        - asset: fonts/SpaceGrotesk-Medium.ttf
           weight: 500
-        - asset: fonts/jetbrains_mono_bold.ttf
+        - asset: fonts/SpaceGrotesk-Bold.ttf
           weight: 700

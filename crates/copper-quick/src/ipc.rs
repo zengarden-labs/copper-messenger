@@ -47,6 +47,8 @@ pub enum Request {
     Link,
     /// Send this account to the new device showing `token` (confirmed without asking).
     LinkDevice { token: String },
+    /// Show a code for a new device to scan; the reply is the code.
+    DeviceCode,
     /// This machine's accounts, the open one marked.
     Accounts,
     /// Open another account (by name, username or id).

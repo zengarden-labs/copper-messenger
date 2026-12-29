@@ -684,6 +684,25 @@ after installing, and messages arrive only while it is open (no Apple push). Des
 `docs/design/08-ios.md`.
 
 ## The Flutter app (D-29, started)
+
+**Since 2026-12-29 (branch `dev`)** the phone has the desktop's look: the same fifteen
+colour roles (tested against `crates/copper-theme/roles.txt`), Inter and Space Grotesk,
+square areas, slanted avatars and main buttons; the torn edges, the ink shadows and the
+round shape are gone. Four places at the bottom: **Chats**, **Feed**, **Contacts**,
+**Settings** (one line for each section: account, devices, agents, appearance,
+notifications, about). The theme is Copper's, one of the built-in ones, or your desktop's,
+with its real colours even when it is one of your own.
+
+**First start:** create an account (a username, checked while you type, for good; the
+display name starts the same), or bring one you have: **Continue with GitHub** (the
+backup), or **Use another device**: scan the code your computer shows, and the account
+comes from there, from any network. The other way round, Settings › Devices › **Add a
+computer** scans the code a new computer shows and sends it your account.
+
+`COPPER_MOBILE_DEV=1 COPPER_MOBILE_MODE=release mobile/tools/build.sh apk` makes **Copper
+Dev**, a build to try with an app id of its own, installed next to the Copper in use.
+
+What follows is older; where it differs, the above holds.
 `mobile/` is one app for both phones, Flutter screens on Copper's Rust crates with
 libjami, id `io.github.zengardenlabs.copper.flutter` (it sits beside the apps above). It
 restores your account from your GitHub backup (sign in shows a code; **Copy code and open
@@ -821,7 +840,9 @@ and **Decline**; an accepted one becomes a chat.
   own theme and fonts, themes chosen in Copper (settings → appearance, `copper theme`,
   `accent`, `font`, `text-size`), text boxes by who wrote, slanted avatars and main
   buttons, settings in nine sections. The icon's dot is verdigris. The setting for rounded
-  corners is gone.
+  corners is gone. The phone app has the same look and four places. A new device joins by
+  scanning the code another one shows (`copper device-code`; `copper_jami::join`), and a
+  phone adds a computer by scanning its code.
 - 0.6.0.dev12 (2026-12-17): your newest picture and name stay on every device of an
   account. Jami took the copy written last on disk, and a device that had just received
   an old picture sent it back as the newest (a phone's new picture came back old after a

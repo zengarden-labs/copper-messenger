@@ -9,8 +9,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'copper.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `answer_media_change`, `bare`, `call_media`, `camera_source`, `cameras`, `decode`, `download_path`, `event`, `is_video`, `keep_photo`, `of`, `of`, `of`, `of`, `phone_details`, `phone_settings`, `saved_file`, `sound`, `vcard_name`, `vcard_photo`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `eq`, `fmt`
+// These functions are ignored because they are not marked as `pub`: `answer_media_change`, `bare`, `call_media`, `camera_source`, `cameras`, `decode`, `download_path`, `event`, `is_video`, `joining`, `keep_photo`, `of`, `of`, `of`, `of`, `phone_details`, `phone_settings`, `saved_file`, `sound`, `vcard_name`, `vcard_photo`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`
 
 /// libjami's signals, from [`start`] on; replaces an earlier listener. Call before [`start`].
 Stream<CopperEvent> events() => RustLib.instance.api.crateApiCopperEvents();
@@ -18,6 +18,54 @@ Stream<CopperEvent> events() => RustLib.instance.api.crateApiCopperEvents();
 /// Start libjami with its folders; returns once it runs (at once when it already does).
 Future<void> start({required AppPaths paths}) =>
     RustLib.instance.api.crateApiCopperStart(paths: paths);
+
+/// A new account with this name (a new Jami id, its keys on this phone); returns its id.
+Future<String> createAccount({required String name}) =>
+    RustLib.instance.api.crateApiCopperCreateAccount(name: name);
+
+/// Ask for `name` as the account's username, for good; the answer comes with the
+/// account's details once the name server has it.
+Future<bool> registerName({required String account, required String name}) =>
+    RustLib.instance.api.crateApiCopperRegisterName(
+      account: account,
+      name: name,
+    );
+
+/// Copper's version.
+Future<String> version() => RustLib.instance.api.crateApiCopperVersion();
+
+Future<CodeKind> codeKind({required String code}) =>
+    RustLib.instance.api.crateApiCopperCodeKind(code: code);
+
+/// Get the account of the device that shows `code`; [`CopperEvent::Joining`] tells the rest.
+Future<void> join({required String code}) =>
+    RustLib.instance.api.crateApiCopperJoin(code: code);
+
+Future<void> cancelJoin() => RustLib.instance.api.crateApiCopperCancelJoin();
+
+/// Send this account to the new device whose code was scanned.
+Future<void> addDevice({required String account, required String code}) =>
+    RustLib.instance.api.crateApiCopperAddDevice(account: account, code: code);
+
+/// Take the account away from one of its devices.
+Future<void> revokeDevice({required String account, required String device}) =>
+    RustLib.instance.api.crateApiCopperRevokeDevice(
+      account: account,
+      device: device,
+    );
+
+/// The QR code in a camera picture: its brightness plane, `stride` bytes a row.
+Future<String?> readCode({
+  required List<int> luma,
+  required int width,
+  required int height,
+  required int stride,
+}) => RustLib.instance.api.crateApiCopperReadCode(
+  luma: luma,
+  width: width,
+  height: height,
+  stride: stride,
+);
 
 Future<List<Account>> accounts() =>
     RustLib.instance.api.crateApiCopperAccounts();
@@ -445,6 +493,16 @@ class BackupInfo {
           label == other.label;
 }
 
+/// What a scanned code is for.
+enum CodeKind {
+  /// A device with the account shows it: this phone can join ([`join`]).
+  join,
+
+  /// A new device shows it: this phone can send it its account ([`add_device`]).
+  newDevice,
+  other,
+}
+
 class Conversation {
   final String id;
 
@@ -493,6 +551,20 @@ sealed class CopperEvent with _$CopperEvent {
   const CopperEvent._();
 
   const factory CopperEvent.accountsChanged() = CopperEvent_AccountsChanged;
+
+  /// Joining with a scanned code ([`join`]).
+  const factory CopperEvent.joining({
+    required JoinStep step,
+    required String detail,
+  }) = CopperEvent_Joining;
+
+  /// Sending the account to a new device ([`add_device`]): `done` with an empty `error`
+  /// when it has it.
+  const factory CopperEvent.deviceAdded({
+    required String account,
+    required bool done,
+    required String error,
+  }) = CopperEvent_DeviceAdded;
   const factory CopperEvent.registration({
     required String account,
     required String state,
@@ -677,6 +749,18 @@ class FileRef {
           name == other.name &&
           size == other.size &&
           path == other.path;
+}
+
+/// Where [`join`] is.
+enum JoinStep {
+  finding,
+  receiving,
+
+  /// The account is here (`detail`: its id).
+  done,
+
+  /// `detail` says why.
+  failed,
 }
 
 class Message {

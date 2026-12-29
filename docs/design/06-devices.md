@@ -41,3 +41,22 @@ A Jami account lives on several devices (D-18). Copper uses Jami's linking and a
   welcome screen remembering the accounts there were: the new one is the one not among
   them. Removing calls `removeAccount` (local only; other devices keep the account, and
   this device stays in their list until revoked).
+
+## Joining by scanning (2026-12-29)
+
+Jami links one way: the new device shows `jami-auth://…`, one with the account enters it.
+Copper has both ways, so whichever screen is easier to point a camera at will do.
+
+- **The new device shows, the phone scans**: Jami's own way (`addDevice`), confirmed at once
+  because the person has just scanned that very screen.
+- **The device with the account shows, the new one scans** (`copper_jami::join`): the code is
+  `copper-join://<jami id>/<secret>`, good once and for 2 minutes. The new device starts
+  Jami's linking (which gives it a token) and sends token and secret to that Jami id from a
+  throw-away account. Account messages do not reach someone who is not a contact (tried:
+  they stay "sending"), so they travel as the name in a contact request, through the DHT,
+  encrypted for the account. The old device checks the secret, declines the request, enters
+  the token. Copper on every device drops such requests unseen. Measured between two
+  profiles: 4.8 s from the scan to the account.
+- libjami's exporting side names the archive's scheme through a dangling `string_view`, so
+  the new device may read any word there: Copper tries without a password first and asks for
+  one only when that is refused.

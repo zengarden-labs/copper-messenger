@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'theme/look.dart' show titleFont;
 import 'theme/palette.dart';
 
 const _mark = '⟦copper⟧';
@@ -124,11 +125,10 @@ class _CardViewState extends State<CardView> {
         .join(' · ');
     final title = c.title.isNotEmpty ? c.title : c.channel;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      Text(tag.toUpperCase(), style: TextStyle(color: l.accent, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.6)),
+      Text('${c.story.isNotEmpty ? '◇ ' : ''}${tag[0].toUpperCase()}${tag.substring(1)}', style: TextStyle(color: c.story.isNotEmpty ? l.good : l.information, fontSize: 13)),
       if (c.image.isNotEmpty) ...[
         const SizedBox(height: 6),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(l.rounded ? 8 : 0),
+        ClipRect(
           child: AspectRatio(
             aspectRatio: 16 / 9,
             child: Image.network(c.image,
@@ -140,7 +140,7 @@ class _CardViewState extends State<CardView> {
       GestureDetector(
         onTap: c.url.isEmpty ? null : () => openLink(c.url),
         child: Text(title,
-            style: TextStyle(color: l.bright, fontSize: 16, fontWeight: FontWeight.w700, height: 1.25)),
+            style: TextStyle(fontFamily: titleFont, color: l.bright, fontSize: 18, fontWeight: FontWeight.w700, height: 1.25)),
       ),
       if (c.summary.isNotEmpty) ...[
         const SizedBox(height: 4),
@@ -149,7 +149,7 @@ class _CardViewState extends State<CardView> {
           child: Text(c.summary,
               maxLines: more ? null : 4,
               overflow: more ? null : TextOverflow.ellipsis,
-              style: TextStyle(color: l.foreground, fontSize: 14, height: 1.3)),
+              style: TextStyle(color: l.foreground, fontSize: 16, height: 1.45)),
         ),
       ],
       for (final p in c.plus) Text('+ $p', style: TextStyle(color: l.foreground, fontSize: 14)),

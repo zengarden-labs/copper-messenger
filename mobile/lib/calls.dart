@@ -319,9 +319,9 @@ class _CallScreenState extends State<CallScreen> {
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [
         _Round(icon: Icons.call_end, label: 'Decline', color: l.red, onTap: m.declineCall),
-        _Round(icon: Icons.call, label: c.video ? 'Voice' : 'Answer', color: l.accent, onTap: m.answerCall),
+        _Round(icon: Icons.call, label: c.video ? 'Voice' : 'Answer', color: l.good, iconColor: l.background, onTap: m.answerCall),
         if (c.video && VideoBridge.supported)
-          _Round(icon: Icons.videocam, label: 'Video', color: l.accent, onTap: () => m.answerCall(video: true)),
+          _Round(icon: Icons.videocam, label: 'Video', color: l.good, iconColor: l.background, onTap: () => m.answerCall(video: true)),
       ],
     );
   }
@@ -381,8 +381,7 @@ class _PreviewView extends StatelessWidget {
     final sideways = p.turns.isOdd;
     final w = (sideways ? p.height : p.width).toDouble(), h = (sideways ? p.width : p.height).toDouble();
     const width = 110.0;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
+    return ClipRect(
       child: SizedBox(
         width: width,
         height: width * h / w,
@@ -425,9 +424,9 @@ class _Round extends StatelessWidget {
       children: [
         Material(
           color: color,
-          shape: const CircleBorder(),
+          shape: const RoundedRectangleBorder(),
           child: InkWell(
-            customBorder: const CircleBorder(),
+            customBorder: const RoundedRectangleBorder(),
             onTap: onTap,
             child: SizedBox(width: size, height: size, child: Icon(icon, size: size * 0.44, color: iconColor ?? Colors.white)),
           ),

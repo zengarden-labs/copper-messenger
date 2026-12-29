@@ -17,38 +17,41 @@ class FeedScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = model.look;
-    return Scaffold(
-      backgroundColor: l.panel,
-      appBar: AppBar(
-        title: CopperTitle('Feed', look: l),
-        actions: [
-          PopupMenuButton<Chat>(
-            tooltip: 'Channels',
-            icon: const Icon(Icons.list),
-            itemBuilder: (context) => [
-              for (final c in model.chats.values.where((c) => c.channel))
-                PopupMenuItem(value: c, child: Text(model.title(c))),
-            ],
-            onSelected: (c) => Navigator.of(context)
-                .push(MaterialPageRoute<void>(builder: (_) => ConversationScreen(model: model, chat: c))),
-          ),
-        ],
-      ),
-      body: ListenableBuilder(
-        listenable: model,
-        builder: (context, _) {
-          final cards = model.feed;
-          if (cards.isEmpty) {
-            return Center(child: Text('No cards yet', style: TextStyle(color: l.quiet)));
-          }
-          return ListView.separated(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
-            itemCount: cards.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 12),
-            itemBuilder: (context, i) => _Item(model: model, chat: cards[i].$1, message: cards[i].$2),
-          );
-        },
-      ),
+    final cards = model.feed;
+    return SafeArea(
+      bottom: false,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(child: CopperTitle('Feed', look: l)),
+          if (model.chats.values.any((c) => c.channel))
+            PopupMenuButton<Chat>(
+              tooltip: 'Topics',
+              icon: const Icon(Icons.list),
+              itemBuilder: (context) => [
+                for (final c in model.chats.values.where((c) => c.channel)) PopupMenuItem(value: c, child: Text(model.title(c))),
+              ],
+              onSelected: (c) => Navigator.of(context)
+                  .push(MaterialPageRoute<void>(builder: (_) => ConversationScreen(model: model, chat: c))),
+            ),
+          const SizedBox(width: 6),
+        ]),
+        Expanded(
+          child: cards.isEmpty
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(32),
+                    child: Text('Nothing here yet. Your feed is made by an agent on your computer: start it in Copper there, in Feed.',
+                        textAlign: TextAlign.center, style: TextStyle(color: l.quiet, fontSize: 16, height: 1.45)),
+                  ),
+                )
+              : ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+                  itemCount: cards.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 12),
+                  itemBuilder: (context, i) => _Item(model: model, chat: cards[i].$1, message: cards[i].$2),
+                ),
+        ),
+      ]),
     );
   }
 }
@@ -68,11 +71,9 @@ class _Item extends StatelessWidget {
     int count(String e) => message.reactions.where((r) => r.emoji == e).length;
     Widget vote(String e) => InkWell(
           onTap: () => model.react(chat, message, e).catchError((_) {}),
-          borderRadius: BorderRadius.circular(14),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
               border: Border.all(color: mine(e) ? l.accent : l.hair),
             ),
             child: Text(count(e) > 0 ? '$e ${count(e)}' : e, style: TextStyle(color: l.bright, fontSize: 14)),
@@ -81,9 +82,7 @@ class _Item extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: l.bar,
-        borderRadius: BorderRadius.circular(l.rounded ? l.radius : 0),
-        border: Border.all(color: l.hair),
+        color: l.card,
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('${model.title(chat)} · ${when(message.timestamp)}', style: TextStyle(color: l.quiet, fontSize: 12)),
@@ -99,8 +98,6 @@ class _Item extends StatelessWidget {
             onPressed: () => showModalBottomSheet<void>(
               context: context,
               isScrollControlled: true,
-              backgroundColor: l.bar,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(l.radius))),
               builder: (context) => CommentsSheet(model: model, chat: chat, card: message),
             ),
             icon: Icon(Icons.mode_comment_outlined, size: 18, color: l.accent),

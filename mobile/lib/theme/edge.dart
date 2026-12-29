@@ -1,9 +1,8 @@
-// The copper wire round the screen (discussion 2026-12-12-phone-shapes, Q2), as the Kotlin
-// app's CopperEdge: a 2 px wire along the display's rounded edge, in the wire's colour with
-// bright reflections at rest. It is the feedback for what you cannot see:
+// The line round the screen (discussion 2026-12-12-phone-shapes, Q2), quiet at rest since the
+// 2026-12-29 look. It is the feedback for what you cannot see:
 //
-// - a message arrives (its notification shows): verdigris sweeps round twice;
-// - you send a message: copper runs round once, fast;
+// - a message arrives (its notification shows): green sweeps round twice;
+// - you send a message: the accent runs round once, fast;
 // - a call runs: blue circles while it lasts;
 // - you record a voice message: it pulses red, slowly.
 //
@@ -129,15 +128,16 @@ class _WirePainter extends CustomPainter {
   static double get _corner => Platform.isIOS ? 44 : 28;
 
   Color get _base => switch (mode) {
-        EdgeMode.message => look.verdigris,
-        EdgeMode.call => look.cupric,
+        EdgeMode.message => look.good,
+        EdgeMode.call => look.information,
         EdgeMode.recording => look.red,
-        _ => look.wire,
+        _ => look.fill,
       };
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (size.isEmpty) return;
+    // At rest nothing: the line is feedback, not decoration.
+    if (size.isEmpty || mode == EdgeMode.rest) return;
     var width = 2.0;
     var alpha = 1.0;
     var turns = 0.0;

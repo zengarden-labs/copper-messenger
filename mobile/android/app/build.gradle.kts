@@ -18,7 +18,10 @@ android {
         // Copper's id (D-29, question 6). While the Flutter app grows, its builds carry
         // ".flutter" so they install next to Android 0.1.x, the phone app in daily use.
         applicationId = "io.github.zengardenlabs.copper"
-        applicationIdSuffix = ".flutter"
+        // -PcopperDev: a build to try (the branch dev), "Copper Dev", next to both.
+        val dev = project.hasProperty("copperDev")
+        applicationIdSuffix = if (dev) ".dev" else ".flutter"
+        manifestPlaceholders["copperLabel"] = if (dev) "Copper Dev" else "Copper"
         // libjami is built for arm64 only (android/build.sh libs).
         ndk { abiFilters += listOf("arm64-v8a") }
         minSdk = flutter.minSdkVersion

@@ -12,7 +12,6 @@ import '../card.dart';
 import '../model.dart';
 import '../src/rust/api/copper.dart' as copper;
 import '../theme/palette.dart';
-import '../theme/shape.dart';
 import '../voice.dart';
 import 'chats.dart' show Initial, when;
 import 'info.dart';
@@ -44,8 +43,6 @@ class _ConversationScreenState extends State<ConversationScreen> {
     final mine = m.author == model.account?.uri;
     final what = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: l.bar,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(l.radius))),
       builder: (context) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Padding(
@@ -60,35 +57,30 @@ class _ConversationScreenState extends State<ConversationScreen> {
             ]),
           ),
           ListTile(
-            tileColor: l.bar,
             leading: Icon(Icons.reply, color: l.accent),
             title: const Text('Reply'),
             onTap: () => Navigator.pop(context, 'reply'),
           ),
           if (m.file == null)
             ListTile(
-              tileColor: l.bar,
               leading: Icon(Icons.copy, color: l.accent),
               title: const Text('Copy'),
               onTap: () => Navigator.pop(context, 'copy'),
             ),
           if (!deleted(m) && (m.file == null || widget.model.pathOf(m.file!) != null))
             ListTile(
-              tileColor: l.bar,
               leading: Icon(Icons.forward_outlined, color: l.accent),
               title: const Text('Forward'),
               onTap: () => Navigator.pop(context, 'forward'),
             ),
           if (mine && m.file == null)
             ListTile(
-              tileColor: l.bar,
               leading: Icon(Icons.edit_outlined, color: l.accent),
               title: const Text('Edit'),
               onTap: () => Navigator.pop(context, 'edit'),
             ),
           if (mine)
             ListTile(
-              tileColor: l.bar,
               leading: Icon(Icons.delete_outline, color: l.red),
               title: Text('Delete', style: TextStyle(color: l.red)),
               onTap: () => Navigator.pop(context, 'delete'),
@@ -121,14 +113,13 @@ class _ConversationScreenState extends State<ConversationScreen> {
 
   /// Send [m] (its text, or its file once here) to the chats picked.
   Future<void> _forward(copper.Message m) async {
-    final model = widget.model, l = model.look;
+    final model = widget.model;
     final chats = model.sorted.where((c) => c.id != widget.chat.id).toList();
     final picked = <Chat>{};
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, set) => AlertDialog(
-          backgroundColor: l.bar,
           title: const Text('Forward to'),
           content: SizedBox(
             width: double.maxFinite,
@@ -178,7 +169,6 @@ class _ConversationScreenState extends State<ConversationScreen> {
     final sure = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: l.bar,
         title: const Text('Delete for everyone?'),
         content: Text(m.file == null
             ? 'The message goes from this chat on every device; "message deleted" stays in its place.'
@@ -202,12 +192,10 @@ class _ConversationScreenState extends State<ConversationScreen> {
 
   /// A card's comments (its replies), with a box to add one.
   Future<void> _comments(copper.Message card) async {
-    final model = widget.model, l = model.look;
+    final model = widget.model;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: l.bar,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(l.radius))),
       builder: (context) => CommentsSheet(model: model, chat: widget.chat, card: card),
     );
   }
@@ -294,8 +282,6 @@ class _ConversationScreenState extends State<ConversationScreen> {
     final l = widget.model.look;
     final how = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: l.bar,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(l.radius))),
       builder: (context) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           for (final (key, icon, label) in [
@@ -304,7 +290,6 @@ class _ConversationScreenState extends State<ConversationScreen> {
             ('file', Icons.insert_drive_file_outlined, 'File'),
           ])
             ListTile(
-              tileColor: l.bar,
               leading: Icon(icon, color: l.accent),
               title: Text(label),
               onTap: () => Navigator.pop(context, key),
@@ -364,12 +349,12 @@ class _ConversationScreenState extends State<ConversationScreen> {
                 child: Row(children: [
                 Initial(model.title(widget.chat),
                     model: model,
-                    size: 40,
+                    size: 36,
                     seedKey: widget.chat.peers.length == 1 ? widget.chat.peers.first : widget.chat.id),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    Text(model.title(widget.chat), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    Text(model.title(widget.chat), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18)),
                     if (widget.chat.composing)
                       Text('typing…', style: TextStyle(color: l.accent, fontSize: 13, fontWeight: FontWeight.w400)),
                   ]),
@@ -422,30 +407,34 @@ class _ConversationScreenState extends State<ConversationScreen> {
                     child: GestureDetector(
                     onLongPress: () => _menu(m),
                     child: Container(
-                      margin: const EdgeInsets.symmetric(vertical: 3),
-                      // Slanted: room for the lean and the ink shadow.
-                      padding: photo
-                          ? EdgeInsets.fromLTRB(l.slanted ? 10 : 3, 3, l.slanted ? 10 : 3, l.slanted ? 6 : 3)
-                          : l.slanted
-                              ? const EdgeInsets.fromLTRB(18, 9, 18, 9)
-                              : const EdgeInsets.fromLTRB(12, 8, 12, 6),
+                      // 8 between boxes, 4 inside a run from one person.
+                      margin: EdgeInsets.only(top: i + 1 < msgs.length && msgs[i + 1].author == m.author ? 4 : 8),
+                      padding: photo ? const EdgeInsets.fromLTRB(3, 3, 3, 3) : const EdgeInsets.fromLTRB(12, 9, 12, 7),
                       constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.8),
-                      // The app's shape: slanted and torn by the message's id (a photo's
-                      // edge is not torn), yours with the ink shadow; or round.
-                      decoration: ShapeDecoration(
-                        color: mine ? l.mine : l.theirs,
-                        shape: CopperBorder(
-                          kind: Kind.bubble,
-                          slanted: l.slanted,
-                          seed: seedOf(m.id),
-                          torn: photo ? false : null,
-                          ink: mine ? l.ink : null,
-                        ),
+                      // Yours blue, an agent's in the accent's tint, theirs quiet; red round
+                      // one that was not sent.
+                      decoration: BoxDecoration(
+                        color: mine
+                            ? l.mine
+                            : model.isAgent(m.author)
+                                ? l.agent
+                                : l.theirs,
+                        border: ticksOf(m, me) == Ticks.failed ? Border.all(color: l.red) : null,
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          // In a group, who: above the first box of each run.
+                          if (!mine && widget.chat.peers.length > 1 && (i + 1 >= msgs.length || msgs[i + 1].author != m.author))
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              widthFactor: 1,
+                              child: Padding(
+                                padding: const EdgeInsets.only(bottom: 2),
+                                child: Text(model.name(m.author), style: TextStyle(color: l.accent, fontSize: 13)),
+                              ),
+                            ),
                           if (m.replyTo.isNotEmpty) _Quote(model: model, message: quoted),
                           Align(
                             alignment: Alignment.centerLeft,
@@ -487,8 +476,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
                             padding: photo ? const EdgeInsets.fromLTRB(0, 0, 6, 2) : EdgeInsets.zero,
                             child: Row(mainAxisSize: MainAxisSize.min, children: [
                               if (m.edited && !deleted(m))
-                                Text('edited · ', style: TextStyle(color: l.quiet, fontSize: 11)),
-                              Text(when(m.timestamp), style: TextStyle(color: l.quiet, fontSize: 11)),
+                                Text('edited · ', style: TextStyle(color: l.quiet, fontSize: 12)),
+                              Text(when(m.timestamp), style: TextStyle(color: l.quiet, fontSize: 12)),
                               if (ticksOf(m, me) case final t?) ...[
                                 const SizedBox(width: 4),
                                 _Ticks(t, l),
@@ -537,7 +526,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
                 ]),
               ),
             Container(
-              decoration: BoxDecoration(color: l.bar, border: Border(top: BorderSide(color: l.hair))),
+              decoration: BoxDecoration(color: l.background, border: Border(top: BorderSide(color: l.hair))),
               child: SafeArea(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
@@ -608,7 +597,6 @@ class _Photo extends StatelessWidget {
     final l = model.look;
     final f = message.file!;
     final path = model.pathOf(f);
-    final radius = BorderRadius.circular(l.rounded ? l.radius - 2 : 0);
     if (path == null) {
       final state = model.stateOf(f);
       return InkWell(
@@ -616,7 +604,7 @@ class _Photo extends StatelessWidget {
         child: Container(
           width: 220,
           height: 160,
-          decoration: BoxDecoration(color: l.raised, borderRadius: radius),
+          decoration: BoxDecoration(color: l.raised),
           alignment: Alignment.center,
           child: switch (state) {
             FileState.going => SizedBox.square(dimension: 24, child: CircularProgressIndicator(strokeWidth: 2, color: l.accent)),
@@ -632,8 +620,7 @@ class _Photo extends StatelessWidget {
     return GestureDetector(
       onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
           builder: (_) => PhotoScreen(look: l, path: path, name: f.name))),
-      child: ClipRRect(
-        borderRadius: radius,
+      child: ClipRect(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxHeight: 320, minWidth: 120),
           child: Image.file(File(path),
@@ -745,8 +732,7 @@ class _RecordingBar extends StatelessWidget {
       Text(clock(r.elapsed), style: TextStyle(color: l.bright, fontSize: 15)),
       const SizedBox(width: 14),
       Expanded(
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(l.radius),
+        child: ClipRect(
           child: LinearProgressIndicator(value: r.level, minHeight: 6, color: l.accent, backgroundColor: l.hair),
         ),
       ),
@@ -788,11 +774,11 @@ class _VoiceBubbleState extends State<VoiceBubble> {
         final state = model.stateOf(f);
         final Widget button = switch ((path, s)) {
           (null, _) when state == FileState.going =>
-            SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2, color: l.background)),
-          (null, _) => Icon(state == FileState.failed ? Icons.refresh : Icons.download, color: l.background),
-          (_, null) when v.broken(f.id) => Icon(Icons.error_outline, color: l.background),
-          (_, null) => SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2, color: l.background)),
-          _ => Icon(mine && v.playing ? Icons.pause : Icons.play_arrow, color: l.background),
+            SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2, color: l.onFill)),
+          (null, _) => Icon(state == FileState.failed ? Icons.refresh : Icons.download, color: l.onFill),
+          (_, null) when v.broken(f.id) => Icon(Icons.error_outline, color: l.onFill),
+          (_, null) => SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2, color: l.onFill)),
+          _ => Icon(mine && v.playing ? Icons.pause : Icons.play_arrow, color: l.onFill),
         };
         final time = s == null
             ? (path == null ? size(f.size.toInt()) : '')
@@ -815,7 +801,7 @@ class _VoiceBubbleState extends State<VoiceBubble> {
                   width: 38,
                   height: 38,
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(color: l.accent, shape: BoxShape.circle),
+                  decoration: BoxDecoration(color: l.fill),
                   child: button,
                 ),
               ),
@@ -830,7 +816,7 @@ class _VoiceBubbleState extends State<VoiceBubble> {
                     onHorizontalDragUpdate: (d) => go(d.localPosition.dx),
                     child: SizedBox(
                       height: 30,
-                      child: CustomPaint(painter: _Bars(s?.bars ?? const [], at, l.accent, l.quiet)),
+                      child: CustomPaint(painter: _Bars(s?.bars ?? const [], at, l.fill, l.quiet)),
                     ),
                   );
                 }),
@@ -839,7 +825,7 @@ class _VoiceBubbleState extends State<VoiceBubble> {
             Padding(
               padding: const EdgeInsets.only(left: 48, top: 2),
               child: Text(v.broken(f.id) ? 'cannot play this one' : time,
-                  style: TextStyle(color: v.broken(f.id) ? l.red : l.quiet, fontSize: 11)),
+                  style: TextStyle(color: v.broken(f.id) ? l.red : l.quiet, fontSize: 12)),
             ),
             if (transcript != null && transcript.isNotEmpty) ...[
               const SizedBox(height: 6),
@@ -957,12 +943,10 @@ class _Reactions extends StatelessWidget {
         for (final e in counts.entries)
           InkWell(
             onTap: () => onTap(e.key),
-            borderRadius: BorderRadius.circular(12),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
                 color: l.background.withValues(alpha: 0.35),
-                borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: mine.contains(e.key) ? l.accent : l.hair),
               ),
               child: Text(e.value > 1 ? '${e.key} ${e.value}' : e.key, style: TextStyle(fontSize: 13, color: l.bright)),

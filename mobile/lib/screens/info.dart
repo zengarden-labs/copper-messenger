@@ -40,7 +40,6 @@ class _InfoScreenState extends State<InfoScreen> {
     return await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
-            backgroundColor: l.bar,
             title: Text(title),
             content: Text(text),
             actions: [
@@ -54,12 +53,11 @@ class _InfoScreenState extends State<InfoScreen> {
   }
 
   Future<void> _rename() async {
-    final l = model.look;
+
     final text = TextEditingController(text: chat.title);
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: l.bar,
         title: const Text('Group title'),
         content: TextField(controller: text, autofocus: true),
         actions: [
@@ -80,7 +78,7 @@ class _InfoScreenState extends State<InfoScreen> {
 
   /// Contacts (the people of one-to-one chats) to invite into the group.
   Future<void> _invite() async {
-    final l = model.look;
+
     final candidates = {
       for (final c in model.chats.values)
         if (c.peers.length == 1 && c.title.isEmpty && !chat.peers.contains(c.peers.first)) c.peers.first,
@@ -95,7 +93,6 @@ class _InfoScreenState extends State<InfoScreen> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, set) => AlertDialog(
-          backgroundColor: l.bar,
           title: const Text('Add people'),
           content: SizedBox(
             width: double.maxFinite,
@@ -156,8 +153,6 @@ class _InfoScreenState extends State<InfoScreen> {
     ];
     final pick = await showModalBottomSheet<int>(
       context: context,
-      backgroundColor: l.bar,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(l.radius))),
       builder: (context) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Padding(
@@ -193,7 +188,7 @@ class _InfoScreenState extends State<InfoScreen> {
         final others = files.where((m) => !isImage(m.file!.name)).toList();
         Widget head(String t) => Padding(
               padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
-              child: Text(t.toUpperCase(), style: TextStyle(color: l.quiet, fontSize: 12, letterSpacing: 1)),
+              child: Text(t, style: TextStyle(color: l.quiet, fontSize: 13)),
             );
         return Scaffold(
           appBar: AppBar(title: const Text('Info')),
@@ -201,7 +196,7 @@ class _InfoScreenState extends State<InfoScreen> {
             const SizedBox(height: 20),
             Center(
               child: Initial(model.title(chat),
-                  model: model, size: 96, seedKey: chat.peers.length == 1 ? chat.peers.first : chat.id, rim: l.rim),
+                  model: model, size: 96, seedKey: chat.peers.length == 1 ? chat.peers.first : chat.id),
             ),
             const SizedBox(height: 12),
             Center(

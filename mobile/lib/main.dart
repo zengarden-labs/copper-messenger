@@ -6,9 +6,9 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'calls.dart';
 import 'model.dart';
-import 'screens/chats.dart';
 import 'screens/conversation.dart';
-import 'screens/restore.dart';
+import 'screens/home.dart';
+import 'screens/welcome.dart';
 import 'src/rust/frb_generated.dart';
 import 'theme/edge.dart';
 import 'theme/look.dart';
@@ -47,7 +47,7 @@ class CopperApp extends StatelessWidget {
         navigatorKey: navigator,
         debugShowCheckedModeBanner: false,
         theme: themeOf(model.look),
-        // The copper wire round every screen (it takes no touches).
+        // The feedback line round every screen (it takes no touches).
         builder: (context, child) => Stack(children: [
           if (child != null) child,
           Positioned.fill(child: EdgeWire(look: model.look)),
@@ -64,7 +64,7 @@ class CopperApp extends StatelessWidget {
       return Scaffold(body: Center(child: Text('Copper could not start: ${model.error}')));
     }
     if (!model.started) return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    if (model.account == null) return RestoreScreen(model: model);
-    return ChatsScreen(model: model);
+    if (model.account == null) return WelcomeScreen(model: model);
+    return HomeScreen(model: model);
   }
 }

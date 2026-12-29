@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 mod event;
+pub mod join;
 pub use event::Event;
 pub mod links;
 pub mod own_profile;
@@ -232,7 +233,13 @@ pub fn volatile_details(account: &str) -> Result<Details> {
 
 /// Create a new Jami (DHT) account with this display name. Returns its id.
 pub fn create_account(display_name: &str) -> Result<String> {
+    create_account_with(display_name, &Details::new())
+}
+
+/// [`create_account`] with more account settings from the start.
+pub fn create_account_with(display_name: &str, extra: &Details) -> Result<String> {
     let mut details: Details = typed("getAccountTemplate", json!(["RING"]))?;
+    details.extend(extra.clone());
     details.insert("Account.type".into(), "RING".into());
     details.insert("Account.displayName".into(), display_name.into());
     details.insert("Account.alias".into(), display_name.into());
@@ -244,7 +251,13 @@ pub fn create_account(display_name: &str) -> Result<String> {
 /// daemon announces a `jami-auth://` token ([`Event::DeviceAuth`], state
 /// [`AUTH_TOKEN`]); the other device enters it with [`add_device`].
 pub fn link_account() -> Result<String> {
+    link_account_with(&Details::new())
+}
+
+/// [`link_account`] with more account settings from the start.
+pub fn link_account_with(extra: &Details) -> Result<String> {
     let mut details: Details = typed("getAccountTemplate", json!(["RING"]))?;
+    details.extend(extra.clone());
     details.insert("Account.type".into(), "RING".into());
     details.insert("Account.archiveURL".into(), "jami-auth".into());
     typed("addAccount", json!([details]))
