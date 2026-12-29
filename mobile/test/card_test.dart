@@ -20,4 +20,13 @@ void main() {
     expect(cardOf('just a message'), isNull);
     expect(cardOf('⟦copper⟧ not json'), isNull);
   });
+
+  test('a book is read by chapter, and old dates keep their year', () {
+    final c = cardOf('📖 Materials\n⟦copper⟧{"t":"story","story":"s1","title":"Materials","book":true,"chapters":["One","Two"],'
+        '"entries":[{"date":-769000000,"title":"b","ch":2},{"date":1,"title":"a","ch":1,"text":"T"}]}')!;
+    expect(c.label, 'book');
+    expect(c.pages.map((e) => e.title), ['a', 'b']);
+    expect(cardDay(-769000000), endsWith('1945'));
+    expect(cardOf('🗞 x\n⟦copper⟧{"t":"post","form":"pill","title":"x"}')!.label, 'pill');
+  });
 }

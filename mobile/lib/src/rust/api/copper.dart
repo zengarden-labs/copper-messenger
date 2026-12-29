@@ -401,6 +401,19 @@ Future<void> wake() => RustLib.instance.api.crateApiCopperWake();
 Future<void> lookup({required String account, required String uri}) =>
     RustLib.instance.api.crateApiCopperLookup(account: account, uri: uri);
 
+/// Tell your other devices something: one account message to yourself, `json` under `mime`.
+Future<void> tellDevices({
+  required String account,
+  required String uri,
+  required String mime,
+  required String json,
+}) => RustLib.instance.api.crateApiCopperTellDevices(
+  account: account,
+  uri: uri,
+  mime: mime,
+  json: json,
+);
+
 class Account {
   final String id;
 

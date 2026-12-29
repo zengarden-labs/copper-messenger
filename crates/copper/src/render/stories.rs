@@ -91,11 +91,11 @@ impl Copper {
         let read = self.feed_ui.story_read(&c.story);
         let unread = c.updated.max(it.ts) > read;
         let mut meta = div().flex().flex_wrap().items_center().gap(px(6.)).text_size(px(t.size - 3.)).text_color(t.muted);
-        meta = meta.child(div().flex_none().px(px(5.)).bg(t.green).text_color(t.bg).font_weight(FontWeight::BOLD).child(format!("◇ {}", origin_name(&c.origin))));
+        meta = meta.child(div().flex_none().px(px(5.)).bg(t.green).text_color(t.bg).font_weight(FontWeight::BOLD).child(if c.book { "▤ Book".to_owned() } else { format!("◇ {}", origin_name(&c.origin)) }));
         if !c.channel.is_empty() {
             meta = meta.child(div().text_color(t.text).child(c.channel.clone()));
         }
-        meta = meta.child(div().child(format!("{} entries", c.entries.len())));
+        meta = meta.child(div().child(if c.book { format!("{} chapters · {} pieces", c.chapters.len(), c.entries.len()) } else { format!("{} events", c.entries.len()) }));
         meta = meta.child(div().child(format!("updated {}", super::stamp(it.ts))));
         if c.archived {
             meta = meta.child(div().text_color(t.yellow).child("archived"));
@@ -114,7 +114,13 @@ impl Copper {
         }
         // The newest entries, as a mini timeline.
         let mut tl = div().flex().flex_col().gap(px(2.)).pl(px(S2)).border_l_2().border_color(t.hair);
-        for e in c.entries.iter().rev().take(3) {
+        if c.book {
+            for (i, n) in c.chapters.iter().enumerate().take(6) {
+                let k = c.entries.iter().filter(|e| e.ch as usize == i + 1).count();
+                tl = tl.child(div().text_size(px(t.size - 1.)).child(format!("{}  {n} · {}", i + 1, if k == 0 { "planned".to_owned() } else { k.to_string() })));
+            }
+        }
+        for e in c.entries.iter().rev().take(if c.book { 0 } else { 3 }) {
             tl = tl.child(entry_line(t, e, e.found > read, true));
         }
         body = body.child(tl);
@@ -213,13 +219,16 @@ impl Copper {
             out.push(
                 div()
                     .text_color(t.muted)
-                    .child("No stories yet. Channels start one when news develops; ask for research or follow a topic to start your own.")
+                    .child("No stories yet. One starts when news develops; ask for research or follow a topic to start your own.")
                     .into_any_element(),
             );
         }
         let sel = self.feed_ui.story.clone();
-        for (group, origins) in [("followed topics and research", &["topic", "question"][..]), ("stories", &["event"][..]), ("weeks", &["digest"][..])] {
-            let v: Vec<&Item> = stories.iter().filter(|s| origins.contains(&s.card.origin.as_str()) || (origins.contains(&"event") && s.card.origin.is_empty())).collect();
+        for (group, origins) in [("books", &["book"][..]), ("followed topics and research", &["topic", "question"][..]), ("stories", &["event"][..]), ("weeks", &["digest"][..])] {
+            let v: Vec<&Item> = stories
+                .iter()
+                .filter(|s| if s.card.book { group == "books" } else { origins.contains(&s.card.origin.as_str()) || (origins.contains(&"event") && s.card.origin.is_empty()) })
+                .collect();
             if v.is_empty() {
                 continue;
             }
@@ -278,6 +287,7 @@ impl Copper {
         if !c.why.is_empty() {
             p = p.child(div().flex().gap(px(5.)).text_size(px(t.size - 2.)).text_color(t.magenta).child(div().flex_none().pt(px(2.)).child(G_SPARK.sized(11.))).child(div().flex_1().min_w(px(0.)).child(c.why.clone())));
         }
+        p = p.children(self.book_proposal(t, &it, cx));
         p = p.child(h("timeline"));
         let mut tl = div().flex().flex_col().gap(px(S2)).pl(px(S2)).border_l_2().border_color(t.hair);
         for (i, e) in c.entries.iter().enumerate() {
@@ -299,7 +309,7 @@ impl Copper {
                         .cursor_pointer()
                         .hover(|d| d.text_color(t.accent_text))
                         .child(div().flex_1().min_w(px(0.)).truncate().child(l.title.clone()))
-                        .when(l.date > 0, |d| d.child(div().flex_none().text_color(t.muted).child(day(l.date))))
+                        .when(l.date != 0, |d| d.child(div().flex_none().text_color(t.muted).child(day(l.date))))
                         .on_click(cx.listener(move |this, _, _, cx| this.feed_open(&u, cx))),
                 );
             }
@@ -350,6 +360,10 @@ impl Copper {
                 this.feed_ui.merging = !this.feed_ui.merging;
                 cx.notify()
             })));
+            if c.chapters.is_empty() {
+                let idb = id.to_owned();
+                acts = acts.child(button("st-book", Mark::None, "make it a book", t, false).tooltip(tip(t, "chapters instead of dates; you can go back")).on_click(cx.listener(move |this, _, window, cx| this.book_set(&idb, true, window, cx))));
+            }
             let id5 = id.to_owned();
             acts = acts.child(button("st-delete", G_TRASH, "delete", t, false).on_click(cx.listener(move |this, _, window, cx| {
                 if let Some(a) = this.feed.as_mut() {

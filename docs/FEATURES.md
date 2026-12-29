@@ -683,6 +683,32 @@ USB. It is Copper's own SwiftUI app (not Jami iOS reskinned), id `io.github.zeng
 after installing, and messages arrive only while it is open (no Apple push). Design:
 `docs/design/08-ios.md`.
 
+## One Feed with an editor (2026-12-29, branch `dev`)
+- The Feed tab is one timeline with three views: **Everything**, **Stories and books**,
+  **Newsroom**. The channels are now its topics: their conversations, recipes and posts are
+  the same as before. A chip for each topic takes it in or out of the feed on this device.
+- **First time**: "What do you want to follow?" with six topics to pick (they read feeds
+  that cost nothing) or your own words. `copper feed start <topic>`.
+- **The editor** (@copper) makes a plan each morning after the first run: a line to you and
+  up to 4 assignments (none, 2, 4 or 6: Newsroom). One model call for the plan, one for each
+  assignment. They become **pills** (short pieces on what you like) and **new ground**
+  (close to it), which enter the feed only with two independent sources; with one they wait
+  in the newsroom ("Show it"). `copper feed plan [now]`, `send <what>`, `cancel <id>`,
+  `show <id>`, `a-day <n>`.
+- **Newsroom**: the plan, topics (each written by @copper or by one of your agents, with its
+  AI provider), what the editor noticed about you (keep it, or "not me"), your wishes, what
+  was left out today, the model for each job and what it cost today.
+  `copper feed interests | keep | forget | wishes`.
+- **Books**: when a story has 9 pieces and dates do not help, the editor proposes chapters;
+  "Make it a book", or keep the timeline; both ways at any time, nothing is lost. A book has
+  its contents on the left and a page in the middle, and stays on the shelf: a new piece
+  comes to the feed as a card of its own. "Suggest a chapter" sends a reporter.
+  `copper feed book <story> | timeline <story> | chapter <book> <title>`.
+- Dates before 1970 are kept.
+- **Phone**: the same feed with topic chips (swipe left: not for me, right: dive in), a
+  story on the whole screen, books page by page, and the newsroom of the computer the
+  editor is on.
+
 ## Agents, tasks and AI providers (2026-12-29, branch `dev`)
 - **AI providers** belong to a device (Settings › Devices, this device): Claude Code when it
   is installed, and local servers that speak OpenAI's chat API (llama.cpp, Ollama): type

@@ -225,7 +225,8 @@ impl Copper {
                 Tab::Contacts => self.contacts_list(t, cx),
                 Tab::Devices => div().id("devices").flex().flex_col().flex_1().overflow_y_scroll().child(self.devices_group(t, cx)).child(self.sync_summary(t, cx)).into_any_element(),
                 Tab::Files => self.files_list(t, cx),
-                Tab::Feed => self.feed_list(t, cx),
+                // The whole width (`feed_view`).
+                Tab::Feed => div().into_any_element(),
                 Tab::Accounts => self.accounts_list(t, cx),
                 // Settings, not a list here (`set_tab`).
                 Tab::Agents => div().into_any_element(),

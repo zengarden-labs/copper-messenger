@@ -1,6 +1,6 @@
-// Feed: the cards of @copper's channels, newest first (a story once, its newest version),
-// as the desktop's Feed tab lists them. 👍 and 👎 teach the channel what to bring
-// (reactions, as on the desktop); a card's comments open below it.
+// Feed: one timeline, newest first (news, pills, new ground, and stories when they move),
+// as the desktop shows it. Swipe a card left for "not for me", right to dive in. The shelf
+// of stories and books, and the newsroom, open from the top.
 import 'package:flutter/material.dart';
 
 import '../card.dart';
@@ -8,7 +8,19 @@ import '../model.dart';
 import '../src/rust/api/copper.dart' as copper;
 import '../theme/title.dart';
 import 'chats.dart' show when;
-import 'conversation.dart' show CommentsSheet, ConversationScreen;
+import 'conversation.dart' show CommentsSheet;
+import 'newsroom.dart';
+import 'story.dart';
+
+/// A card's comments, or the story's own screen.
+void diveIn(BuildContext context, CopperModel model, Chat chat, copper.Message message) {
+  final c = cardOf(message.text);
+  if (c != null && c.story.isNotEmpty) {
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => StoryScreen(model: model, story: c.story)));
+    return;
+  }
+  showModalBottomSheet<void>(context: context, isScrollControlled: true, builder: (_) => CommentsSheet(model: model, chat: chat, card: message));
+}
 
 class FeedScreen extends StatelessWidget {
   const FeedScreen({super.key, required this.model});
@@ -16,39 +28,49 @@ class FeedScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l = model.look;
-    final cards = model.feed;
+    final l = model.look, cards = model.feed;
+    final topics = model.chats.values.where((c) => c.channel).toList();
+    void open(Widget screen) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
     return SafeArea(
       bottom: false,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Expanded(child: CopperTitle('Feed', look: l)),
-          if (model.chats.values.any((c) => c.channel))
-            PopupMenuButton<Chat>(
-              tooltip: 'Topics',
-              icon: const Icon(Icons.list),
-              itemBuilder: (context) => [
-                for (final c in model.chats.values.where((c) => c.channel)) PopupMenuItem(value: c, child: Text(model.title(c))),
-              ],
-              onSelected: (c) => Navigator.of(context)
-                  .push(MaterialPageRoute<void>(builder: (_) => ConversationScreen(model: model, chat: c))),
-            ),
+          IconButton(tooltip: 'Stories and books', icon: const Icon(Icons.auto_stories_outlined), onPressed: () => open(ShelfScreen(model: model))),
+          IconButton(tooltip: 'Newsroom', icon: const Icon(Icons.edit_note), onPressed: () => open(NewsroomScreen(model: model))),
           const SizedBox(width: 6),
         ]),
+        if (topics.length > 1)
+          SizedBox(
+            height: 48,
+            child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(12, 0, 12, 8), children: [
+              for (final c in topics)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Choice(model.title(c), look: l, on: !model.feedOff.contains(c.id), onTap: () => model.feedFilter(c.id)),
+                ),
+            ]),
+          ),
         Expanded(
           child: cards.isEmpty
               ? Center(
                   child: Padding(
                     padding: const EdgeInsets.all(32),
-                    child: Text('Nothing here yet. Your feed is made by an agent on your computer: start it in Copper there, in Feed.',
-                        textAlign: TextAlign.center, style: TextStyle(color: l.quiet, fontSize: 16, height: 1.45)),
+                    child: Text(
+                        topics.isNotEmpty && topics.every((c) => model.feedOff.contains(c.id))
+                            ? 'All topics are off.'
+                            : topics.isNotEmpty
+                                ? 'Nothing here yet. The first cards arrive when your editor has read something worth your time.'
+                                : 'Nothing here yet. Your feed is made by an editor on your computer: start it in Copper there, in Feed.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: l.quiet, fontSize: 16, height: 1.45)),
                   ),
                 )
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
                   itemCount: cards.length,
                   separatorBuilder: (_, _) => const SizedBox(height: 12),
-                  itemBuilder: (context, i) => _Item(model: model, chat: cards[i].$1, message: cards[i].$2),
+                  itemBuilder: (context, i) => _Item(key: ValueKey(cards[i].$2.id), model: model, chat: cards[i].$1, message: cards[i].$2),
                 ),
         ),
       ]),
@@ -57,7 +79,7 @@ class FeedScreen extends StatelessWidget {
 }
 
 class _Item extends StatelessWidget {
-  const _Item({required this.model, required this.chat, required this.message});
+  const _Item({super.key, required this.model, required this.chat, required this.message});
   final CopperModel model;
   final Chat chat;
   final copper.Message message;
@@ -67,44 +89,61 @@ class _Item extends StatelessWidget {
     final l = model.look, me = model.account?.uri;
     final card = cardOf(message.text)!;
     final comments = chat.commentsOn(message).length;
-    bool mine(String e) => message.reactions.any((r) => r.author == me && r.emoji == e);
-    int count(String e) => message.reactions.where((r) => r.emoji == e).length;
-    Widget vote(String e) => InkWell(
-          onTap: () => model.react(chat, message, e).catchError((_) {}),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              border: Border.all(color: mine(e) ? l.accent : l.hair),
-            ),
-            child: Text(count(e) > 0 ? '$e ${count(e)}' : e, style: TextStyle(color: l.bright, fontSize: 14)),
-          ),
-        );
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
+    final liked = message.reactions.any((r) => r.author == me && r.emoji == '👍');
+    void away() {
+      model.react(chat, message, '👎').catchError((_) {});
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(SnackBar(
+          content: const Text('Put away: less like this'),
+          action: SnackBarAction(label: 'Undo', onPressed: () => model.react(chat, _now() ?? message, '👎').catchError((_) {})),
+        ));
+    }
+
+    return Dismissible(
+      key: ValueKey('swipe-${message.id}'),
+      background: _behind(l.accent, l.background, Alignment.centerLeft, Icons.arrow_forward, 'Dive in'),
+      secondaryBackground: _behind(l.raised, l.foreground, Alignment.centerRight, Icons.close, 'Not for me'),
+      confirmDismiss: (d) async {
+        d == DismissDirection.startToEnd ? diveIn(context, model, chat, message) : away();
+        // The list takes it out itself once the reaction is there.
+        return false;
+      },
+      child: Container(
+        padding: const EdgeInsets.all(12),
         color: l.card,
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('${model.title(chat)} · ${when(message.timestamp)}', style: TextStyle(color: l.quiet, fontSize: 12)),
-        const SizedBox(height: 6),
-        CardView(card: card, look: l),
-        const SizedBox(height: 8),
-        Row(children: [
-          vote('👍'),
-          const SizedBox(width: 6),
-          vote('👎'),
-          const Spacer(),
-          TextButton.icon(
-            onPressed: () => showModalBottomSheet<void>(
-              context: context,
-              isScrollControlled: true,
-              builder: (context) => CommentsSheet(model: model, chat: chat, card: message),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${chat.channel ? '${model.title(chat)} · ' : ''}${when(message.timestamp)}', style: TextStyle(color: l.quiet, fontSize: 13)),
+          const SizedBox(height: 6),
+          card.story.isEmpty
+              ? CardView(card: card, look: l)
+              : InkWell(onTap: () => diveIn(context, model, chat, message), child: IgnorePointer(child: CardView(card: card, look: l))),
+          const SizedBox(height: 4),
+          Row(children: [
+            IconButton(
+              tooltip: 'More like this',
+              icon: Icon(liked ? Icons.thumb_up : Icons.thumb_up_outlined, size: 20, color: liked ? l.accent : l.quiet),
+              onPressed: () => model.react(chat, message, '👍').catchError((_) {}),
             ),
-            icon: Icon(Icons.mode_comment_outlined, size: 18, color: l.accent),
-            label: Text(comments == 0 ? 'Comment' : '$comments', style: TextStyle(color: l.accent)),
-          ),
+            TextButton(onPressed: away, child: Text('Not for me', style: TextStyle(color: l.quiet))),
+            const Spacer(),
+            TextButton(
+              onPressed: () => diveIn(context, model, chat, message),
+              child: Text(comments == 0 ? 'Dive in' : 'Dive in · $comments', style: TextStyle(color: l.accent)),
+            ),
+          ]),
         ]),
-      ]),
+      ),
     );
   }
+
+  /// The message as it is now, with the reactions it got.
+  copper.Message? _now() => chat.messages.where((m) => m.id == message.id).firstOrNull;
+
+  Widget _behind(Color color, Color ink, Alignment at, IconData icon, String label) => Container(
+        color: color,
+        alignment: at,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, color: ink), const SizedBox(width: 8), Text(label, style: TextStyle(color: ink, fontSize: 16))]),
+      );
 }

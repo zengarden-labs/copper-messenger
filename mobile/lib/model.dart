@@ -607,6 +607,27 @@ class CopperModel extends ChangeNotifier {
   /// The agents a desktop of yours runs (crates/copper: agents.rs): all of that device's.
   static const agentsMime = 'application/x-copper-agents+json';
 
+  /// The newsroom of the computer your editor is on, and what this phone asks of it
+  /// (crates/copper: feed/newsroom.rs).
+  static const newsroomMime = 'application/x-copper-newsroom+json';
+  static const newsroomDoMime = 'application/x-copper-newsroom-do+json';
+  Map<String, dynamic>? newsroom;
+
+  /// Ask the editor for something, in the words of `copper feed`.
+  Future<void> newsroomDo(String what, [String arg = '', String text = '']) async {
+    final a = account;
+    if (a == null) return;
+    await copper.tellDevices(account: a.id, uri: a.uri, mime: newsroomDoMime, json: jsonEncode({'do': what, 'arg': arg, 'text': text}));
+  }
+
+  /// Topics left out of the feed on this phone (their conversations).
+  final Set<String> feedOff = {};
+  void feedFilter(String id) {
+    if (!feedOff.remove(id)) feedOff.add(id);
+    _saveSettings();
+    notifyListeners();
+  }
+
   void _heardAgents(String json) {
     try {
       final v = jsonDecode(json) as Map<String, dynamic>;
@@ -628,6 +649,8 @@ class CopperModel extends ChangeNotifier {
     try {
       final v = jsonDecode(await _settings!.readAsString()) as Map<String, dynamic>;
       themeChoice = v['theme'] as String? ?? themeChoice;
+      feedOff.addAll([for (final x in (v['feedOff'] as List?) ?? const []) '$x']);
+      newsroom = v['newsroom'] as Map<String, dynamic>?;
       desktopTheme = v['desktopTheme'] as String? ?? desktopTheme;
       _desktopDark = v['desktopDark'] as bool? ?? true;
       _desktopColors = v['desktopColors'] as Map<String, dynamic>? ?? {};
@@ -648,7 +671,7 @@ class CopperModel extends ChangeNotifier {
 
   void _saveSettings() {
     _settings?.writeAsString(
-        jsonEncode({'theme': themeChoice, 'desktopTheme': desktopTheme, 'desktopDark': _desktopDark, 'desktopColors': _desktopColors, 'muted': muted, 'agents': [for (final a in _cards.values) a.json], 'account': chosen}));
+        jsonEncode({'theme': themeChoice, 'desktopTheme': desktopTheme, 'desktopDark': _desktopDark, 'desktopColors': _desktopColors, 'muted': muted, 'feedOff': [...feedOff], 'newsroom': newsroom, 'agents': [for (final a in _cards.values) a.json], 'account': chosen}));
   }
 
   /// Chats whose messages make no notification (still counted as unread): until when
@@ -1099,6 +1122,15 @@ class CopperModel extends ChangeNotifier {
           notifyListeners();
           return;
         }
+        final news = payloads[newsroomMime];
+        if (news != null) {
+          try {
+            newsroom = jsonDecode(news) as Map<String, dynamic>;
+            _saveSettings();
+            notifyListeners();
+          } catch (_) {}
+          return;
+        }
         final json = payloads[themeMime];
         if (json == null) return;
         try {
@@ -1216,11 +1248,33 @@ class CopperModel extends ChangeNotifier {
   }
 
   /// The cards of all channels, newest first; a story once, its newest version.
+  /// Books are on the shelf; what you put away (👎) is gone from here.
   List<(Chat, copper.Message)> get feed {
+    final me = account?.uri;
+    return [
+      for (final x in _cardsOf(chats.values.where((c) => (c.channel && !feedOff.contains(c.id)) || c.live)))
+        if (cardOf(x.$2.text)! case final c
+            when (c.kind == 'post' || c.kind == 'story') &&
+                (x.$1.channel || c.story.isNotEmpty) &&
+                !c.book &&
+                !c.archived &&
+                c.origin != 'digest' &&
+                !x.$2.reactions.any((r) => r.author == me && r.emoji == '👎'))
+          x,
+    ];
+  }
+
+  /// Every story and book, the newest change first.
+  List<(Chat, copper.Message)> get shelf => [
+        for (final x in _cardsOf(chats.values.where((c) => c.channel || c.live)))
+          if (cardOf(x.$2.text)! case final c when c.story.isNotEmpty && !c.archived) x,
+      ];
+
+  List<(Chat, copper.Message)> _cardsOf(Iterable<Chat> from) {
     final out = <(Chat, copper.Message)>[];
     final stories = <String>{};
     final all = [
-      for (final c in chats.values.where((c) => c.channel))
+      for (final c in from)
         for (final m in c.messages)
           if (shown(m) && !deleted(m) && cardOf(m.text) != null) (c, m),
     ]..sort((a, b) => b.$2.timestamp.compareTo(a.$2.timestamp));

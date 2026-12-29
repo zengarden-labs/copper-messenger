@@ -49,6 +49,16 @@ pub struct FeedUi {
     pub catchup: bool,
     /// The card last put away with "not for me", for undo: (conversation, message).
     pub undo: Option<(String, String)>,
+    /// The newsroom is open, and the field being written in it.
+    pub newsroom: bool,
+    pub write: Option<Write>,
+    /// The book being read, and its page.
+    pub book: Option<String>,
+    pub page: usize,
+    /// What our devices were last told of the newsroom.
+    pub told: String,
+    /// Topics picked the first time.
+    pub picks: HashSet<String>,
     /// Stories: show the archived ones too.
     pub archived: bool,
     /// "merge into…" is open for the story shown.
@@ -58,6 +68,26 @@ pub struct FeedUi {
     pub story_since: i64,
 }
 
+
+/// What the newsroom's input writes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Write {
+    /// Send a reporter after something.
+    Send,
+    Wishes,
+    /// A topic in the reader's words; `First` with the picks of the first time.
+    Topic,
+    First,
+    /// A chapter for this book.
+    Chapter(String),
+}
+
+/// A book's pages in reading order: by chapter, then as they happened.
+pub fn pages(c: &Card) -> Vec<&super::Entry> {
+    let mut v: Vec<&super::Entry> = c.entries.iter().collect();
+    v.sort_by_key(|e| e.ch);
+    v
+}
 
 /// One card in the feed.
 #[derive(Clone)]
@@ -175,7 +205,7 @@ impl Copper {
 
     /// Unread posts in channels that are on.
     pub fn feed_unread(&self) -> u32 {
-        self.feed_channels().iter().filter(|c| c.on).map(|c| c.unread).sum()
+        self.feed_channels().iter().filter(|c| c.on && !self.feed_ui.hidden.contains(&c.conv)).map(|c| c.unread).sum()
     }
 
     /// Every news card and the newest version of every story, from one channel or every
@@ -185,7 +215,7 @@ impl Copper {
         let rows = self.feed_channels();
         let mut convs: Vec<String> = match &self.feed_ui.channel {
             Some(id) => rows.iter().filter(|r| r.conv == *id).map(|r| r.conv.clone()).collect(),
-            None => rows.iter().filter(|r| r.on).map(|r| r.conv.clone()).collect(),
+            None => rows.iter().filter(|r| r.on && !self.feed_ui.hidden.contains(&r.conv)).map(|r| r.conv.clone()).collect(),
         };
         // The live chat: ours, or the one a linked @copper started with us.
         if self.feed_ui.channel.is_none() {
@@ -243,7 +273,8 @@ impl Copper {
         let mut items: Vec<Item> = self
             .feed_all()
             .into_iter()
-            .filter(|it| !it.card.archived && it.card.origin != "digest")
+            // A book is on the shelf; what is new in it is a card of its own.
+            .filter(|it| !it.card.archived && it.card.origin != "digest" && !it.card.book)
             .filter(|it| if self.feed_ui.liked { it.reactions.iter().any(|x| bare_uri(&x.author) == self.model.me && x.emoji != "👎" && x.emoji != super::OUTDATED) } else { !self.put_away(it) })
             .collect();
         items.truncate(200);
@@ -285,6 +316,12 @@ impl Copper {
         }
         let Some(it) = self.feed_story(id) else { return };
         self.feed_ui.story_since = self.feed_ui.story_read(id);
+        if it.card.book {
+            self.feed_ui.book = Some(id.to_owned());
+            self.feed_ui.page = 0;
+            self.feed_ui.mark_story_read(id, it.card.updated.max(it.ts));
+            return cx.notify();
+        }
         self.feed_ui.story = Some(id.to_owned());
         self.feed_ui.merging = false;
         self.feed_ui.copper_open = false;
@@ -446,6 +483,15 @@ impl Copper {
             Ok(()) => self.show_flash(format!("sent to {title}"), cx),
             Err(e) => self.show_flash(format!("not sent: {e}"), cx),
         }
+        cx.notify();
+    }
+
+    /// A topic in or out of the feed on this device; it keeps running.
+    pub fn feed_filter(&mut self, conv: &str, cx: &mut Context<Self>) {
+        if !self.feed_ui.hidden.remove(conv) {
+            self.feed_ui.hidden.insert(conv.to_owned());
+        }
+        self.feed_ui.save_hidden();
         cx.notify();
     }
 
@@ -619,6 +665,9 @@ impl Copper {
                 Some(a) => Reply::Text { text: format!("@copper set up (account {}); its chat appears in a moment", a.state.agent) },
                 None => err("could not set up @copper"),
             };
+        }
+        if let Some(r) = self.newsroom_request(what, arg, text, json, cx) {
+            return r;
         }
         let find = |j: &Copper, name: &str| -> Option<String> {
             let n = name.trim().to_lowercase();
@@ -866,6 +915,9 @@ impl Copper {
             "model" => {
                 let Some(role) = super::Role::ALL.into_iter().find(|r| r.name() == arg) else { return err("role: scout, writer, chat or research") };
                 let Some(a) = self.feed.as_mut() else { return err("@copper is not set up") };
+                if !super::MODELS.contains(&text) && !(text.starts_with("local:") && super::llm::can(text)) {
+                    return err("haiku, sonnet, opus, or local:<provider> (copper provider list)");
+                }
                 a.set_model(role, text);
                 Reply::Text { text: format!("{arg}: {text}") }
             }

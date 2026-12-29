@@ -1379,3 +1379,11 @@ mod tests {
         assert_eq!(e.to_string(), "wrong password");
     }
 }
+
+/// Tell your other devices something: one account message to yourself, `json` under `mime`.
+pub fn tell_devices(account: String, uri: String, mime: String, json: String) -> Result<()> {
+    let mut p = copper_jami::Details::new();
+    p.insert(mime, json);
+    copper_jami::send_account_message(&account, &uri, &p, false)?;
+    Ok(())
+}

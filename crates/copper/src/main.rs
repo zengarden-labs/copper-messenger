@@ -150,6 +150,14 @@ const USAGE: &str = "usage: copper [--hidden]           open Copper (or raise it
        copper provider add <address> [model]
                                  a local server that speaks OpenAI's chat API
        copper provider test|remove <provider>
+       copper feed start <topic>   start your feed with a topic
+       copper feed plan [now] [--json]   the editor's plan for today
+       copper feed send <what>     send a reporter after something
+       copper feed cancel <id> | show <id or address>
+                                 an assignment; show what was left out
+       copper feed interests [--json] | keep <interest> | forget <interest>
+       copper feed wishes <text> | a-day <0-6>
+       copper feed book <story> | timeline <story> | chapter <book> <title>
        copper feed [--json]        the feed's channels (yours and followed), on or off
        copper feed setup           set up @copper, the agent that runs your channels
        copper feed posts [channel] [-n N] [--json]
@@ -437,6 +445,11 @@ fn cli(args: &[String]) -> Option<i32> {
                     let at = rest.iter().position(|a| a == "into").unwrap_or(0);
                     Request::Feed { what: "story-merge".into(), arg: Some(rest[1..at].join(" ")), text: Some(rest[at + 1..].join(" ")), json }
                 }
+                Some("plan") if rest.len() == 1 => Request::Feed { what: "plan".into(), arg: None, text: None, json },
+                Some("plan") if rest.len() == 2 && rest[1] == "now" => Request::Feed { what: "plan-now".into(), arg: None, text: None, json },
+                Some("interests") if rest.len() == 1 => Request::Feed { what: "interests".into(), arg: None, text: None, json },
+                Some(w @ ("start" | "send" | "cancel" | "show" | "wishes" | "keep" | "forget" | "a-day" | "book" | "timeline")) if rest.len() >= 2 => Request::Feed { what: w.into(), arg: joined(1), text: None, json },
+                Some("chapter") if rest.len() >= 3 => Request::Feed { what: "chapter".into(), arg: Some(rest[1].clone()), text: joined(2), json },
                 Some("every") if rest.len() >= 3 => Request::Feed { what: "story-every".into(), arg: Some(rest[1..rest.len() - 1].join(" ")), text: rest.last().cloned(), json },
                 _ => {
                     eprintln!("{USAGE}");

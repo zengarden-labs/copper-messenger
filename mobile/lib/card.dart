@@ -19,10 +19,19 @@ class CardLink {
 }
 
 class CardEntry {
-  CardEntry(this.date, this.title, this.mark);
-  final int date;
-  final String title, mark;
+  CardEntry(this.date, this.title, this.mark, {this.text = '', this.links = const [], this.chapter = 0, this.found = 0});
+  final int date, found;
+  final String title, mark, text;
+  final List<CardLink> links;
+
+  /// Its chapter in a book, from 1.
+  final int chapter;
 }
+
+List<CardLink> _links(Object? v) => [
+      for (final l in (v as List?) ?? const [])
+        if (l is Map) CardLink(l['title'] as String? ?? '', l['url'] as String? ?? ''),
+    ];
 
 class CardData {
   CardData(Map<String, dynamic> j)
@@ -38,27 +47,50 @@ class CardData {
         channel = j['channel'] as String? ?? '',
         story = j['story'] as String? ?? '',
         date = (j['date'] as num?)?.toInt() ?? 0,
-        links = [
-          for (final l in (j['links'] as List?) ?? const [])
-            if (l is Map) CardLink(l['title'] as String? ?? '', l['url'] as String? ?? ''),
-        ],
+        form = j['form'] as String? ?? '',
+        partOf = j['part_of'] as String? ?? '',
+        partName = j['part_name'] as String? ?? '',
+        book = j['book'] == true,
+        archived = j['archived'] == true,
+        origin = j['origin'] as String? ?? '',
+        chapters = [for (final c in (j['chapters'] as List?) ?? const []) '$c'],
+        links = _links(j['links']),
         entries = [
           for (final e in (j['entries'] as List?) ?? const [])
             if (e is Map)
-              CardEntry((e['date'] as num?)?.toInt() ?? 0, e['title'] as String? ?? '', e['mark'] as String? ?? ''),
+              CardEntry((e['date'] as num?)?.toInt() ?? 0, e['title'] as String? ?? '', e['mark'] as String? ?? '',
+                  text: e['text'] as String? ?? '',
+                  links: _links(e['links']),
+                  chapter: (e['ch'] as num?)?.toInt() ?? 0,
+                  found: (e['found'] as num?)?.toInt() ?? 0),
         ],
         plus = [for (final p in (j['plus'] as List?) ?? const []) '$p'],
         minus = [for (final p in (j['minus'] as List?) ?? const []) '$p'];
 
   final String kind, title, url, source, sourceKind, image, summary, why, meta, channel, story;
+
+  /// `pill` or `ground` besides news; the story or book it also went into.
+  final String form, partOf, partName, origin;
+  final bool book, archived;
+  final List<String> chapters;
   final int date;
   final List<CardLink> links;
   final List<CardEntry> entries;
   final List<String> plus, minus;
 
+  /// A book's pages in reading order: by chapter, then as they happened.
+  List<CardEntry> get pages => [
+        for (var c = 0; c <= chapters.length; c++)
+          for (final e in entries)
+            if (e.chapter == c) e,
+      ];
+
   /// What the card is, in a word for its tag.
   String get label => switch (kind) {
+        'story' when book => 'book',
         'story' => story.isNotEmpty ? 'story' : 'news',
+        'post' when form == 'pill' => 'pill',
+        'post' when form == 'ground' => 'new ground',
         'draft' => 'draft',
         'recipe' => 'recipe',
         'change' => 'recipe changed',
@@ -98,11 +130,12 @@ Future<void> openLink(String url) async {
   await launchUrl(u, mode: LaunchMode.externalApplication);
 }
 
-String _day(int secs) {
-  if (secs <= 0) return '';
+/// A day in words, with the year when it is not this one (before 1970 is negative).
+String cardDay(int secs) {
+  if (secs == 0) return '';
   final d = DateTime.fromMillisecondsSinceEpoch(secs * 1000);
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  return '${d.day} ${months[d.month - 1]}';
+  return '${d.day} ${months[d.month - 1]}${d.year == DateTime.now().year ? '' : ' ${d.year}'}';
 }
 
 class CardView extends StatefulWidget {
@@ -120,12 +153,12 @@ class _CardViewState extends State<CardView> {
   @override
   Widget build(BuildContext context) {
     final c = widget.card, l = widget.look;
-    final tag = [c.label, if (c.source.isNotEmpty) c.source else if (c.sourceKind.isNotEmpty) c.sourceKind, _day(c.date)]
+    final tag = [c.label, if (c.source.isNotEmpty) c.source else if (c.sourceKind.isNotEmpty) c.sourceKind, if (c.form.isEmpty) cardDay(c.date)]
         .where((s) => s.isNotEmpty)
         .join(' · ');
     final title = c.title.isNotEmpty ? c.title : c.channel;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      Text('${c.story.isNotEmpty ? '◇ ' : ''}${tag[0].toUpperCase()}${tag.substring(1)}', style: TextStyle(color: c.story.isNotEmpty ? l.good : l.information, fontSize: 13)),
+      Text('${c.book ? '▤ ' : c.story.isNotEmpty ? '◇ ' : c.form == 'pill' ? '◆ ' : ''}${tag[0].toUpperCase()}${tag.substring(1)}', style: TextStyle(color: c.story.isNotEmpty || c.form == 'pill' ? l.good : l.information, fontSize: 13)),
       if (c.image.isNotEmpty) ...[
         const SizedBox(height: 6),
         ClipRect(
@@ -160,9 +193,13 @@ class _CardViewState extends State<CardView> {
           Padding(
             padding: const EdgeInsets.only(bottom: 2),
             child: Text(
-                '${switch (e.mark) { 'new' => '★', 'late' => '◷', 'fix' => '✎', _ => '·' }} ${_day(e.date)}  ${e.title}',
+                '${switch (e.mark) { 'new' => '★', 'late' => '◷', 'fix' => '✎', _ => '·' }} ${cardDay(e.date)}  ${e.title}',
                 style: TextStyle(color: e.mark == 'new' ? l.accent : l.foreground, fontSize: 13)),
           ),
+      ],
+      if (c.partName.isNotEmpty) ...[
+        const SizedBox(height: 4),
+        Text('★ New in ${c.partName}', style: TextStyle(color: l.good, fontSize: 14)),
       ],
       if (c.why.isNotEmpty) ...[
         const SizedBox(height: 4),

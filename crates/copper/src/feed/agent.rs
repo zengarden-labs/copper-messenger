@@ -39,6 +39,10 @@ pub enum Done {
     Researched { question: String, origin: String, every: String, res: Researched },
     /// A followed story looked at again.
     Refreshed { story: String, update: Option<Update>, usage: Vec<Usage>, error: Option<String> },
+    /// The editor's plan, an assignment, a story's chapters.
+    Planned { res: Result<llm::Answer> },
+    Assigned { id: String, res: Result<llm::Answer> },
+    Arranged { story: String, now: bool, res: Result<llm::Answer> },
     /// A channel's week as a story.
     Digest { channel: String, card: Option<Card>, usage: Vec<Usage>, error: Option<String> },
 }
@@ -74,7 +78,10 @@ pub struct Agent {
     pending: Option<(String, String)>,
     /// Stories being researched or looked at again.
     pub researching: HashSet<String>,
-    tx: Tx,
+    pub(super) tx: Tx,
+    /// The editor is making the plan; assignments out now.
+    pub planning: bool,
+    pub(super) out: HashSet<String>,
     /// The last problem, for the UI.
     pub error: Option<String>,
 }
@@ -110,6 +117,8 @@ impl Agent {
             pending: None,
             researching: HashSet::new(),
             tx,
+            planning: false,
+            out: HashSet::new(),
             error: None,
         }
     }
@@ -129,7 +138,7 @@ impl Agent {
         Ok(a)
     }
 
-    fn save(&mut self) {
+    pub(super) fn save(&mut self) {
         if let Err(e) = self.state.save(&self.owner) {
             self.error = Some(format!("could not save @copper's state: {e:#}"));
         }
@@ -195,7 +204,8 @@ impl Agent {
                     self.save();
                     let _ = copper_jami::send_message(&agent, &conv, "Ask me anything: a question, a topic, “tell me the story of…”. Each question starts a thread; I answer with sources, and with a story when there is one to tell.", "");
                 }
-                Err(e) => self.error = Some(format!("@copper could not start its live chat: {e:#}")),
+                // Its account is still starting: tried again at the next tick.
+                Err(_) => self.live_asked = false,
             }
         }
         if !self.loaded {
@@ -270,6 +280,7 @@ impl Agent {
         for id in refresh.into_iter().take(2) {
             self.refresh_story(&id);
         }
+        self.editor_tick();
     }
 
     /// The owner's account side: accept what @copper sends (its contact request, channels).
@@ -416,7 +427,7 @@ impl Agent {
         }
     }
 
-    fn post(&mut self, conversation: &str, text: &str, reply_to: &str) {
+    pub(super) fn post(&mut self, conversation: &str, text: &str, reply_to: &str) {
         if let Err(e) = copper_jami::send_message(&self.state.agent, conversation, text, reply_to) {
             self.error = Some(format!("@copper could not post: {e:#}"));
         }
@@ -493,7 +504,7 @@ impl Agent {
                 return self.merge_stories(&from, &to);
             }
         }
-        if !llm::available() {
+        if !llm::can(&self.state.roles.chat) {
             return self.say("I need Claude Code on this computer to think (installed and signed in). The buttons still work.");
         }
         self.thinking = true;
@@ -635,7 +646,7 @@ impl Agent {
         infos.insert("description".into(), format!("{CHANNEL_DESC} · {} · {}", self.state.owner_uri, recipe.prompt.chars().take(120).collect::<String>()));
         let _ = copper_jami::update_conversation_infos(&agent, &conv, &infos);
         let _ = copper_jami::add_member(&agent, &conv, &self.state.owner_uri);
-        self.state.channels.push(Channel { id: conv.clone(), recipe: recipe.clone(), on: true, history: vec![], last_run: 0 });
+        self.state.channels.push(Channel { id: conv.clone(), recipe: recipe.clone(), on: true, reporter: String::new(), history: vec![], last_run: 0 });
         self.save();
         let card = Card { kind: Kind::Recipe, title: recipe.name.clone(), channel: recipe.name.clone(), recipe: Some(recipe.clone()), ..Default::default() };
         self.post(&conv, &card.encode(), "");
@@ -665,8 +676,12 @@ impl Agent {
         if self.busy.contains(id) {
             return;
         }
-        let Some(ch) = self.state.channel(id).cloned() else { return };
-        if !llm::available() {
+        let Some(mut ch) = self.state.channel(id).cloned() else { return };
+        let line = super::editor::wishes(&self.state);
+        if !line.is_empty() {
+            ch.recipe.prompt += &format!("\n{line}");
+        }
+        if !llm::can(&self.state.roles_for(id).writer) {
             self.error = Some("@copper needs Claude Code on this computer (installed and signed in)".into());
             return;
         }
@@ -1026,6 +1041,9 @@ impl Agent {
                 }
                 self.save();
             }
+            Done::Planned { res } => self.planned(res),
+            Done::Assigned { id, res } => self.assigned(&id, res),
+            Done::Arranged { story, now, res } => self.arranged(&story, now, res),
             Done::Digest { channel, card, usage, error } => {
                 self.busy.remove(&channel);
                 for mut u in usage {
@@ -1116,7 +1134,7 @@ impl Agent {
     /// Keep a new story and post it; say so when it looks like one we have.
     fn add_story(&mut self, card: Card, conv: &str, channels: Vec<String>, prompt: &str, every: &str) {
         let close: Vec<(String, String)> = self.state.stories.iter().filter(|s| !s.card.archived && story::likeness(&s.card, &card) >= 0.35).map(|s| (s.card.story.clone(), s.card.title.clone())).collect();
-        let st = Story { card: card.clone(), conv: conv.to_owned(), channels, prompt: prompt.to_owned(), every: every.to_owned(), created: super::now(), msgs: vec![] };
+        let st = Story { card: card.clone(), conv: conv.to_owned(), channels, prompt: prompt.to_owned(), every: every.to_owned(), created: super::now(), no_book: false, msgs: vec![] };
         self.state.stories.push(st);
         self.save();
         self.post(conv, &card.encode(), "");
@@ -1128,7 +1146,7 @@ impl Agent {
     }
 
     /// New entries for a story: placed by date, marked, posted as a new version.
-    fn update_story(&mut self, id: &str, entries: Vec<super::Entry>, summary: Option<&str>) -> bool {
+    pub(super) fn update_story(&mut self, id: &str, entries: Vec<super::Entry>, summary: Option<&str>) -> bool {
         let now = super::now();
         let Some(s) = self.state.story_mut(id) else { return false };
         if s.card.archived || story::add(&mut s.card, entries, summary, now) == 0 && summary.is_none() {
@@ -1193,7 +1211,7 @@ impl Agent {
 
     /// Research a question or a topic into a story (on a thread).
     pub fn research(&mut self, question: &str, origin: &str, every: &str) {
-        if !llm::available() {
+        if !llm::can(&self.state.roles.research) {
             return self.say("I need Claude Code on this computer to research (installed and signed in).");
         }
         let model = self.state.roles.research.clone();

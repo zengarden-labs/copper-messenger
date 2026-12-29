@@ -212,6 +212,7 @@ fn draggable(row: gpui::Stateful<gpui::Div>, dragged: Dragged, t: &Theme, cx: &m
 }
 
 mod agents;
+mod newsroom;
 mod onboard;
 mod setup;
 mod shell;
@@ -375,7 +376,7 @@ impl Render for Copper {
         self.fullscreen_seen |= self.fullscreen && window.is_fullscreen();
         // A username, device name or link code is asked for in settings: closing settings
         // drops the question.
-        if self.gate == Gate::Ready && self.settings.is_none() && matches!(self.mode, Mode::Username | Mode::DeviceName | Mode::LinkDevice | Mode::RemoveAccount | Mode::Rename | Mode::AgentText | Mode::Provider) {
+        if self.gate == Gate::Ready && self.settings.is_none() && matches!(self.mode, Mode::Username | Mode::DeviceName | Mode::LinkDevice | Mode::RemoveAccount | Mode::Rename | Mode::AgentText | Mode::Provider | Mode::Newsroom) {
             self.mode = Mode::Chat;
         }
         // Settings and the files view take the conversation's place: the composer is not
@@ -394,6 +395,7 @@ impl Render for Copper {
         }
         // A narrow window (the compact panel) shows the list or one conversation.
         self.narrow = window.viewport_size().width < px(700.);
+        self.roomy = window.viewport_size().width >= px(960.);
         // The compact panel's rail is along the bottom: the conversation has the whole width.
         let chat_width = f32::from(window.viewport_size().width) - if self.narrow { 0. } else if self.stage && self.has_stage() { shell::RAIL_CELL + 12. } else { shell::RAIL_CELL + 12. + LIST_W };
         // A card's comments take the right of the chat.
@@ -412,15 +414,12 @@ impl Render for Copper {
         } else if let Some(page) = settings {
             page
         } else if self.gate == Gate::Ready && self.narrow && self.tab == Tab::Feed {
-            // The compact panel: the list, or the cards once a channel is chosen.
-            let cards = self.feed_ui.channel.is_some() || self.feed_ui.thread.is_some() || self.feed.is_none();
             div()
                 .flex()
                 .flex_1()
                 .min_w(px(0.))
                 .min_h(px(0.))
-                .when(cards, |d| d.child(tile(&t, true).flex_1().bg(t.bg).child(self.feed_view(&t, cx))))
-                .when(!cards, |d| d.child(self.sidebar(&t, cx)))
+                .child(tile(&t, true).flex_1().bg(t.bg).child(self.feed_view(&t, cx)))
                 .into_any_element()
         } else if self.gate == Gate::Ready && self.tab == Tab::Feed {
             div()
@@ -428,7 +427,6 @@ impl Render for Copper {
                 .flex_1()
                 .min_w(px(0.))
                 .min_h(px(0.))
-                .child(self.sidebar(&t, cx))
                 .child(tile(&t, true).flex_1().bg(t.bg).child(self.feed_view(&t, cx)))
                 .into_any_element()
         } else if self.gate == Gate::Ready && self.narrow && self.tab == Tab::Files {
@@ -514,7 +512,7 @@ impl Render for Copper {
             .on_key_down(cx.listener(|this, e: &gpui::KeyDownEvent, window, cx| {
                 // Catch up's keys, when no field takes them.
                 let m = &e.keystroke.modifiers;
-                if this.tab == Tab::Feed && this.feed_ui.catchup && !this.feed_ui.stories && !(m.control || m.alt || m.platform) && !this.input.focus_handle(cx).is_focused(window) {
+                if this.tab == Tab::Feed && this.feed_ui.catchup && !this.feed_ui.stories && !this.feed_ui.newsroom && !(m.control || m.alt || m.platform) && !this.input.focus_handle(cx).is_focused(window) {
                     if this.feed_keypress(&e.keystroke.key, window, cx) {
                         cx.stop_propagation();
                     }

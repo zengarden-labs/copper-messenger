@@ -59,7 +59,7 @@ const DATE_LOOKUPS: usize = 25;
 
 /// Is an item too old to be news for this recipe?
 fn is_old(recipe: &Recipe, it: &Item, now: i64) -> bool {
-    !recipe.include_old && it.published > 0 && it.published < now - recipe.fresh_days.max(1) as i64 * 86_400
+    !recipe.include_old && it.published != 0 && it.published < now - recipe.fresh_days.max(1) as i64 * 86_400
 }
 
 fn when(recipe: &Recipe, it: &Item, now: i64) -> String {
@@ -157,6 +157,10 @@ fn web_search(recipe: &Recipe, roles: &Roles, topic: Option<&str>, extra: &[Stri
         None => recipe.sources.iter().filter(|s| s.kind == "web").map(|s| s.target.clone()).chain(extra.iter().cloned()).collect(),
     };
     if queries.is_empty() {
+        return vec![];
+    }
+    if roles.scout.starts_with("local:") {
+        out.errors.push("web search: a local model cannot search; feeds only".into());
         return vec![];
     }
     let prompt = format!(
@@ -493,7 +497,7 @@ pub fn research(model: &str, question: &str, origin: &str, known: &[Archived], s
     let mut out = Researched::default();
     let mut k = String::new();
     for (i, a) in known.iter().take(40).enumerate() {
-        k += &format!("[{i}] {} — {}{}\n    {}\n", a.title, a.source.name, if a.date > 0 { format!(" · published {}", iso_day(a.date)) } else { String::new() }, a.url);
+        k += &format!("[{i}] {} — {}{}\n    {}\n", a.title, a.source.name, if a.date != 0 { format!(" · published {}", iso_day(a.date)) } else { String::new() }, a.url);
     }
     let prompt = format!(
         "Today is {}. Research this {} for a reader who wants the whole picture: {question}\n\
@@ -608,7 +612,7 @@ pub fn digest(recipe: &Recipe, roles: &Roles, period: &str, posted: &[Archived],
     known.extend(archive.iter().take(30).cloned());
     let mut k = String::new();
     for a in &known {
-        k += &format!("- {}{} — {}\n  {}\n", if a.date > 0 { format!("{} ", iso_day(a.date)) } else { String::new() }, a.title, a.source.name, a.url);
+        k += &format!("- {}{} — {}\n  {}\n", if a.date != 0 { format!("{} ", iso_day(a.date)) } else { String::new() }, a.title, a.source.name, a.url);
     }
     let prompt = format!(
         "{}\nToday is {}. Write the channel's {period} as a story: a title (\"<channel> · <what the {period} was about>\"), a \

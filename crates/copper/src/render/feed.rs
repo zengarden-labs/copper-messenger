@@ -26,85 +26,6 @@ fn tag(t: &Theme, kind: &str) -> gpui::Div {
 }
 
 impl Copper {
-    /// The Feed tab's list: all channels, ours, the ones we follow.
-    pub(super) fn feed_list(&self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
-        let rows = self.feed_channels();
-        let sel = self.feed_ui.channel.clone();
-        let all_unread: u32 = rows.iter().filter(|r| r.on).map(|r| r.unread).sum();
-        let mut list = div().id("feed-list").flex().flex_col().flex_1().overflow_y_scroll().pb(px(S2));
-        let row = |id: String, on_sel: bool| {
-            div()
-                .id(SharedString::from(id))
-                .flex()
-                .items_center()
-                .gap(px(8.))
-                .px(px(S3))
-                .h(px(34.))
-                .cursor_pointer()
-                .when(on_sel, |d| d.bg(t.raised))
-                .hover(|d| d.bg(t.raised))
-        };
-        list = list.child(
-            row("feed-all".into(), sel.is_none())
-                .text_color(if sel.is_none() { t.accent_text } else { t.bright })
-                .child(G_FEED)
-                .child(div().flex_1().child("All channels"))
-                .when(all_unread > 0, |d| d.child(badge(t, all_unread.min(99).to_string())))
-                .on_click(cx.listener(|this, _, _, cx| this.feed_select(None, cx))),
-        );
-        let section = |name: &'static str| div().px(px(S3)).pt(px(S3)).pb(px(S1)).text_size(px(t.size - 3.)).text_color(t.muted).child(sentence(name));
-        for (own, name) in [(true, "my channels"), (false, "following")] {
-            let group: Vec<_> = rows.iter().filter(|r| r.own == own).cloned().collect();
-            if group.is_empty() {
-                continue;
-            }
-            list = list.child(section(name));
-            for r in group {
-                let on_sel = sel.as_deref() == Some(r.conv.as_str());
-                let (c1, c2) = (r.conv.clone(), r.conv.clone());
-                let busy = self.feed.as_ref().is_some_and(|a| a.busy.contains(&r.conv));
-                list = list.child(
-                    row(format!("feed-ch-{}", r.conv), on_sel)
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w(px(0.))
-                                .truncate()
-                                .text_color(if on_sel { t.accent_text } else if r.on { t.bright } else { t.muted })
-                                .child(r.name.clone())
-                                .when(!r.by.is_empty(), |d| d.child(div().text_size(px(t.size - 3.)).text_color(t.muted).child(r.by.clone()))),
-                        )
-                        .when(busy, |d| d.child(div().text_size(px(t.size - 3.)).text_color(t.magenta).child("running…")))
-                        .when(r.unread > 0 && r.on, |d| d.child(badge(t, r.unread.min(99).to_string())))
-                        .child(self.switch(t, format!("feed-on-{}", r.conv), r.on, cx).on_click(cx.listener(move |this, _, _, cx| {
-                            cx.stop_propagation();
-                            this.feed_toggle(&c1, cx)
-                        })))
-                        .on_click(cx.listener(move |this, _, _, cx| this.feed_select(Some(c2.clone()), cx))),
-                );
-            }
-        }
-        if self.copper_ready() {
-            list = list.child(div().flex().px(px(S3)).pt(px(S3)).child(button("feed-new", G_PLUS, "new channel", t, false).on_click(cx.listener(|this, _, window, cx| this.copper_new_channel(window, cx)))));
-        }
-        list.into_any_element()
-    }
-
-    /// A small on/off switch.
-    fn switch(&self, t: &Theme, id: String, on: bool, _cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
-        div()
-            .id(SharedString::from(id))
-            .flex_none()
-            .w(px(26.))
-            .h(px(14.))
-            .border_1()
-            .border_color(if on { t.accent } else { t.hair })
-            .bg(if on { t.accent_bg } else { t.raised })
-            .relative()
-            .cursor_pointer()
-            .child(div().absolute().top(px(2.)).left(px(if on { 14. } else { 2. })).size(px(8.)).bg(if on { t.accent } else { t.muted }))
-    }
-
     /// Open the @copper panel and ask for a new channel.
     pub fn copper_new_channel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.copper_panel("", window, cx);
@@ -113,11 +34,15 @@ impl Copper {
 
     /// The Feed tab's main part.
     pub(super) fn feed_view(&mut self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
-        let Some(agent) = self.feed.as_ref() else {
-            return self.feed_setup(t, cx);
+        if self.feed.is_none() {
+            return self.feed_start_view(t, cx);
         };
+        if self.copper_ready() && self.feed_channels().is_empty() && !self.feed_ui.copper_open && self.feed.as_ref().is_some_and(|a| a.state.starters.is_empty()) {
+            return self.feed_start_view(t, cx);
+        }
+        if self.feed.is_none() { return div().into_any_element() };
         let ready = self.copper_ready();
-        let error = agent.error.clone();
+        let error = self.feed.as_ref().and_then(|a| a.error.clone());
         let stories_view = self.feed_ui.stories;
         let items = self.feed_items();
         let channel = self.feed_ui.channel.clone();
@@ -126,26 +51,26 @@ impl Copper {
         let recipe = channel.as_ref().and_then(|c| self.feed_recipe(c));
         let own = channel.as_ref().is_some_and(|c| self.feed.as_ref().is_some_and(|a| a.state.channel(c).is_some()));
         let busy = channel.as_ref().is_some_and(|c| self.feed.as_ref().is_some_and(|a| a.busy.contains(c)));
-        let side_panel = self.feed_ui.copper_open || self.feed_ui.thread.is_some() || self.feed_ui.story.is_some() || recipe.is_some() && self.feed_ui.recipe_open;
+        let plan_shown = channel.is_none() && !self.feed_ui.newsroom && !stories_view && !self.feed_ui.catchup && self.roomy && self.feed.as_ref().is_some_and(|a| !a.state.plan.note.is_empty() || !a.state.plan.items.is_empty());
+        let side_panel = plan_shown || self.feed_ui.copper_open || self.feed_ui.thread.is_some() || self.feed_ui.story.is_some() || recipe.is_some() && self.feed_ui.recipe_open;
 
-        // Now or Stories (question 9).
-        let views = div()
-            .flex()
-            .flex_none()
-            .child(button("feed-v-now", Mark::None, "now", t, !stories_view).on_click(cx.listener(|this, _, _, cx| {
-                this.feed_ui.stories = false;
-                cx.notify()
-            })))
-            .child(button("feed-v-stories", Mark::None, "stories", t, stories_view).on_click(cx.listener(|this, _, _, cx| {
-                this.feed_ui.stories = true;
-                this.feed_ui.catchup = false;
-                cx.notify()
-            })));
-        let mut head = div().flex().flex_none().overflow_hidden().items_center().gap(px(8.)).h(px(44.)).pl(px(S3)).pr(px(if side_panel { S3 } else { CLOSE_W })).border_b_1().border_color(t.hair).child(div().text_color(t.bright).font_weight(FontWeight::BOLD).child(title)).child(views);
+        if let Some(it) = self.feed_ui.book.clone().and_then(|id| self.feed_story(&id)).filter(|it| it.card.book) {
+            return self.book_view(t, &it, self.feed_ui.page, cx);
+        }
+        let newsroom = self.feed_ui.newsroom && channel.is_none();
+        let mut head = div().flex().flex_none().overflow_hidden().items_center().gap(px(8.)).h(px(48.)).pl(px(S3)).pr(px(if side_panel { S3 } else { CLOSE_W })).border_b_1().border_color(t.hair);
+        head = if channel.is_some() {
+            head.child(button("feed-back", G_BACK, "", t, false).tooltip(tip(t, "back to everything")).on_click(cx.listener(|this, _, window, cx| this.feed_show(0, window, cx)))).child(div().text_color(t.bright).font_weight(FontWeight::BOLD).child(title))
+        } else {
+            head.child(self.feed_tabs(t, cx))
+        };
         let sub = match (&channel, &recipe) {
-            _ if stories_view => format!("{} stories", self.feed_stories().len()),
+            _ if newsroom => String::new(),
+            _ if stories_view => format!("{} on the shelf", self.feed_stories().len()),
             (Some(_), Some((r, own))) => format!("{} · runs at {}", if *own { "yours" } else { "followed" }, r.times.join(", ")),
-            (None, _) => format!("{} posts", items.len()),
+            (None, _) if self.feed.as_ref().is_some_and(|a| a.planning) => "the editor is making today's plan".into(),
+            (None, _) if self.feed.as_ref().is_some_and(|a| !a.busy.is_empty()) => format!("reading: {}", rows.iter().filter(|r| self.feed.as_ref().is_some_and(|a| a.busy.contains(&r.conv))).map(|r| r.name.as_str()).collect::<Vec<_>>().join(", ")),
+            (None, _) => String::new(),
             _ => String::new(),
         };
         head = head.child(div().flex_1().min_w(px(0.)).truncate().text_size(px(t.size - 2.)).text_color(t.muted).child(sub));
@@ -169,7 +94,7 @@ impl Copper {
                 cx.notify()
             })));
         }
-        if ready && (!side_panel || self.feed_ui.copper_open) {
+        if ready && (!side_panel || plan_shown || self.feed_ui.copper_open) {
             head = head.child(button("feed-copper", G_COMMENT, if side_panel { "" } else { "@copper" }, t, self.feed_ui.copper_open).tooltip(tip(t, "talk to @copper about channels")).on_click(cx.listener(|this, _, window, cx| {
                 if this.feed_ui.copper_open {
                     this.copper_panel_close(window, cx)
@@ -178,11 +103,12 @@ impl Copper {
                 }
             })));
         }
-        if channel.is_none() && ready && !side_panel && !stories_view {
-            head = head.child(button("feed-run-all", G_REFRESH, "run mine now", t, false).on_click(cx.listener(|this, _, _, cx| { this.copper_say("run all now", "", cx); })));
+        if channel.is_none() && ready && (!side_panel || plan_shown) && !stories_view {
+            head = head.child(button("feed-run-all", G_REFRESH, if plan_shown { "" } else { "run now" }, t, false).tooltip(tip(t, "run now")).on_click(cx.listener(|this, _, _, cx| { this.copper_say("run all now", "", cx); })));
         }
         let l = |s: &'static str| if side_panel { "" } else { s };
-        if !stories_view {
+        if newsroom {
+        } else if !stories_view {
             head = head.child(button("feed-catchup", G_FORWARD, l("catch up"), t, self.feed_ui.catchup).tooltip(tip(t, "one card at a time: ← not for me, → dive in")).on_click(cx.listener(|this, _, _, cx| {
                 this.feed_ui.catchup = !this.feed_ui.catchup;
                 cx.notify()
@@ -190,25 +116,23 @@ impl Copper {
         } else if ready {
             head = head.child(button("feed-research", G_SEARCH, l("ask for research"), t, false).tooltip(tip(t, "@copper researches a question into a story (its cost first)")).on_click(cx.listener(|this, _, window, cx| this.copper_panel("research: ", window, cx))));
             head = head.child(button("feed-follow", G_PLUS, l("follow a topic"), t, false).tooltip(tip(t, "a story @copper keeps up to date every week")).on_click(cx.listener(|this, _, window, cx| this.copper_panel("follow: ", window, cx))));
-            head = head.child(button("feed-archived", G_TRAY, l("archived"), t, self.feed_ui.archived).tooltip(tip(t, "show archived stories")).on_click(cx.listener(|this, _, _, cx| {
+            head = head.child(button("feed-archived", G_TRAY, "", t, self.feed_ui.archived).tooltip(tip(t, "show archived stories")).on_click(cx.listener(|this, _, _, cx| {
                 this.feed_ui.archived = !this.feed_ui.archived;
                 cx.notify()
             })));
         }
 
-        let mut chips = div().flex().flex_none().flex_wrap().gap(px(6.)).px(px(S3)).py(px(6.)).border_b_1().border_color(t.hair);
-        chips = chips.child(button("chip-all", Mark::None, "all", t, channel.is_none() && !self.feed_ui.liked).on_click(cx.listener(|this, _, _, cx| {
-            this.feed_ui.liked = false;
-            this.feed_select(None, cx)
-        })));
-        for r in rows.iter().filter(|r| r.on).take(8) {
+        // Topics in and out of the feed, on this device.
+        let mut chips = div().flex().flex_none().flex_wrap().gap(px(6.)).px(px(S3)).py(px(8.));
+        for r in rows.iter().filter(|r| !r.own || self.feed.as_ref().and_then(|a| a.state.channel(&r.conv)).is_some_and(|c| c.on)) {
             let c = r.conv.clone();
-            chips = chips.child(button(format!("chip-{}", r.conv), Mark::None, &r.name, t, channel.as_deref() == Some(r.conv.as_str())).on_click(cx.listener(move |this, _, _, cx| this.feed_select(Some(c.clone()), cx))));
+            chips = chips.child(choice(SharedString::from(format!("chip-{}", r.conv)), &r.name, t, !self.feed_ui.hidden.contains(&r.conv)).on_click(cx.listener(move |this, _, _, cx| this.feed_filter(&c, cx))));
         }
         chips = chips.child(button("chip-liked", G_THUMB_UP, "liked", t, self.feed_ui.liked).on_click(cx.listener(|this, _, _, cx| {
             this.feed_ui.liked = !this.feed_ui.liked;
             cx.notify()
         })));
+        let chips = (channel.is_none() && !stories_view && !newsroom).then_some(chips);
 
         // "invite": the contacts to let follow it.
         let invite = (self.feed_ui.inviting && own).then(|| {
@@ -240,7 +164,7 @@ impl Copper {
             }));
         }
         let thread = self.feed_ui.thread.clone();
-        let side = side_panel;
+        let side = side_panel && !plan_shown;
         // Undo the last "not for me".
         if let Some((c, m)) = self.feed_ui.undo.clone() {
             let title = self.model.conversations.get(&c).and_then(|cv| cv.messages.iter().find(|x| x.id == m)).and_then(|x| self.feed_ui.card(&x.id, &x.text)).map(|c| c.title).unwrap_or_default();
@@ -289,6 +213,8 @@ impl Copper {
             Some(self.feed_thread_panel(t, &c, &m, cx))
         } else if let (Some(c), Some((r, own)), false) = (channel.clone(), recipe, !self.feed_ui.recipe_open || self.recipe_form.is_some()) {
             Some(self.recipe_panel(t, &c, &r, own, cx))
+        } else if channel.is_none() && !newsroom && !stories_view && !self.feed_ui.catchup && self.roomy {
+            self.plan_panel(t, cx)
         } else {
             None
         };
@@ -299,33 +225,10 @@ impl Copper {
             .min_h(px(0.))
             .child(match self.recipe_form.as_ref().filter(|f| Some(&f.channel) == channel.as_ref()) {
                 Some(_) => self.recipe_form_view(t, cx),
-                None => div().flex().flex_col().flex_1().min_w(px(0.)).min_h(px(0.)).child(head).children(invite).child(chips).child(list).into_any_element(),
+                None if newsroom => div().flex().flex_col().flex_1().min_w(px(0.)).min_h(px(0.)).child(head).child(self.newsroom_view(t, cx)).into_any_element(),
+                None => div().flex().flex_col().flex_1().min_w(px(0.)).min_h(px(0.)).child(head).children(invite).children(chips).child(list).into_any_element(),
             })
             .when_some(right, |d, r| d.child(r))
-            .into_any_element()
-    }
-
-    /// No @copper yet: what it is, and the button.
-    fn feed_setup(&self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
-        let claude = crate::feed::llm::available();
-        div()
-            .flex()
-            .flex_col()
-            .flex_1()
-            .items_center()
-            .justify_center()
-            .gap(px(S3))
-            .p(px(24.))
-            .child(div().text_color(t.magenta).child(G_FEED.sized(40.)))
-            .child(div().text_color(t.bright).font_weight(FontWeight::BOLD).text_size(px(t.size + 3.)).child("Your feed, run by @copper"))
-            .child(div().max_w(px(520.)).text_color(t.text).child(
-                "@copper is an agent on this computer. Tell it what to follow and it makes a channel: it looks through Hacker News, Reddit, YouTube, blogs and GitHub at the times you choose, and posts what is worth your time here. Your 👍, 👎 and comments teach it; write @copper in a comment to ask it something.",
-            ))
-            .child(div().max_w(px(520.)).text_size(px(t.size - 2.)).text_color(t.muted).child(
-                "It gets a Jami account of its own on this computer (no username), so its chat and channels reach your phone too. It thinks with Claude Code, installed and signed in here: runs count against that account. It reads the web and writes only in its chat and channels.",
-            ))
-            .when(!claude, |d| d.child(div().text_color(t.yellow).child("Claude Code is not found on this computer (the claude command): @copper can be set up, but cannot think until it is.")))
-            .child(primary("copper-setup", G_PLUS, "set up @copper", t).on_click(cx.listener(|this, _, _, cx| this.setup_copper(cx))))
             .into_any_element()
     }
 
@@ -354,8 +257,12 @@ impl Copper {
             }
             p.on_click(cx.listener(move |this, _, _, cx| this.feed_open(&url, cx)))
         });
-        let mut meta = div().flex().flex_wrap().items_center().gap(px(6.)).text_size(px(t.size - 3.)).text_color(t.muted).child(tag(t, kind));
-        if !c.source.name.is_empty() {
+        let mut meta = div().flex().flex_wrap().items_center().gap(px(6.)).text_size(px(t.size - 3.)).text_color(t.muted).child(match c.form.as_str() {
+            "pill" => div().flex_none().text_color(t.green).font_weight(FontWeight::SEMIBOLD).child("◆ Pill"),
+            "ground" => div().flex_none().text_color(t.magenta).font_weight(FontWeight::SEMIBOLD).child("New ground"),
+            _ => tag(t, kind),
+        });
+        if !c.source.name.is_empty() && c.form.is_empty() {
             meta = meta.child(div().child(c.source.name.clone()));
         }
         if !compact && !c.channel.is_empty() {
@@ -363,7 +270,7 @@ impl Copper {
         }
         // When it was published (its sources' dates), then when @copper found it.
         let happened = c.when();
-        if !happened.is_empty() && !c.undated {
+        if !happened.is_empty() && !c.undated && c.form.is_empty() {
             meta = meta.child(div().text_color(t.bright).child(format!("published {happened}")));
         }
         meta = meta.child(div().child(format!("found {}", super::stamp(it.ts))));
@@ -409,6 +316,18 @@ impl Copper {
         }
         if !c.why.is_empty() {
             body = body.child(div().flex().gap(px(5.)).text_size(px(t.size - 2.)).text_color(t.magenta).child(div().flex_none().pt(px(2.)).child(G_SPARK.sized(11.))).child(div().flex_1().min_w(px(0.)).child(c.why.clone())));
+        }
+        if !c.part_of.is_empty() && !compact {
+            let id = c.part_of.clone();
+            body = body.child(
+                div()
+                    .id(SharedString::from(format!("part-{}", it.msg)))
+                    .text_size(px(t.size - 1.))
+                    .text_color(t.green)
+                    .cursor_pointer()
+                    .child(format!("★ New in {} ›", c.part_name))
+                    .on_click(cx.listener(move |this, _, window, cx| this.feed_open_story(&id, window, cx))),
+            );
         }
         if !c.links.is_empty() && !compact {
             let mut ls = div().flex().flex_col().gap(px(3.)).pl(px(S2)).border_l_2().border_color(t.hair);

@@ -97,6 +97,8 @@ impl Copper {
                 self.flash = Some((e, std::time::Instant::now()));
             }
         }
+        self.sync_reporters();
+        self.tell_newsroom(false);
         self.tell_agents(false);
     }
 

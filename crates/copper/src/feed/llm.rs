@@ -39,9 +39,22 @@ pub fn available() -> bool {
     Command::new("claude").arg("--version").stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success())
 }
 
+/// Can this model be asked here? `local:<provider>` is a local server's, the others are
+/// Claude Code's.
+pub fn can(model: &str) -> bool {
+    match model.strip_prefix("local:") {
+        Some(id) => crate::providers::find(id).is_some(),
+        None => available(),
+    }
+}
+
 /// One call: `prompt` for `role` on `model`, the answer shaped by `schema`. `web` lets
 /// it search and read pages. Blocks (run it off the UI thread).
 pub fn call(role: Role, model: &str, prompt: &str, schema: &Value, web: bool) -> Result<Answer> {
+    if let Some(id) = model.strip_prefix("local:") {
+        let p = crate::providers::find(id).ok_or_else(|| anyhow!("the AI provider {id} is not on this device any more"))?;
+        return crate::providers::call(&p, "", RULES, prompt, schema, web, role);
+    }
     call_as(role, model, RULES, prompt, schema, web)
 }
 

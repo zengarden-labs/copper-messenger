@@ -10,6 +10,9 @@
 //! `run` is one channel run, `agent` is @copper itself.
 
 pub mod agent;
+pub mod editor;
+mod newsroom;
+pub use newsroom::DO_MIME;
 pub mod llm;
 pub mod run;
 pub mod sources;
@@ -91,6 +94,9 @@ pub struct Entry {
     /// good), `fix` (✎ a correction), or empty (the story's start).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub mark: String,
+    /// Its chapter in a book, from 1.
+    #[serde(default, skip_serializing_if = "is_none")]
+    pub ch: u32,
 }
 
 /// What a story is about, where it comes from.
@@ -165,6 +171,21 @@ pub struct Card {
     /// When this version was made (unix seconds).
     #[serde(default, skip_serializing_if = "is_zero")]
     pub updated: i64,
+    /// Besides news (empty): `pill`, a short piece on what the reader likes, or `ground`,
+    /// something new close to it.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub form: String,
+    /// The story or book it also went into, and its name.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub part_of: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub part_name: String,
+    /// A story read by subject: its chapters (entries say which, `ch`). Chapters without
+    /// `book` are the editor's proposal.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub book: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub chapters: Vec<String>,
     /// A story that stopped updating.
     #[serde(default, skip_serializing_if = "is_false")]
     pub archived: bool,
@@ -174,13 +195,19 @@ fn is_false(b: &bool) -> bool {
     !*b
 }
 
+fn is_none(n: &u32) -> bool {
+    *n == 0
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)]
 fn is_zero(n: &i64) -> bool {
     *n == 0
 }
 
 /// A day as cards show it: `Dec 7`, `Dec 7 2025` in another year.
 pub fn day(t: i64) -> String {
-    if t <= 0 {
+    // 0: no date. Before 1970 is negative.
+    if t == 0 {
         return String::new();
     }
     const M: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -224,12 +251,12 @@ impl Card {
         if self.undated {
             return "no date found".into();
         }
-        let mut dates: Vec<i64> = self.links.iter().map(|l| l.date).filter(|d| *d > 0).collect();
-        if self.date > 0 {
+        let mut dates: Vec<i64> = self.links.iter().map(|l| l.date).filter(|d| *d != 0).collect();
+        if self.date != 0 {
             dates.push(self.date);
         }
         if self.is_story() {
-            dates.extend(self.entries.iter().map(|e| e.date).filter(|d| *d > 0));
+            dates.extend(self.entries.iter().map(|e| e.date).filter(|d| *d != 0));
         }
         dates.sort();
         let (Some(first), Some(last)) = (dates.first().copied(), dates.last().copied()) else { return String::new() };
@@ -247,6 +274,7 @@ impl Card {
     pub fn encode(&self) -> String {
         let mut words = String::new();
         let head = match self.kind {
+            Kind::Story if self.book => "📖",
             Kind::Story if !self.story.is_empty() => "📚",
             Kind::Post | Kind::Story => "🗞",
             Kind::Draft => "📝 draft:",
@@ -557,6 +585,9 @@ pub struct Channel {
     /// Off: no runs, and the feed hides it.
     #[serde(default = "yes")]
     pub on: bool,
+    /// The agent that reads and writes it (its account); empty: @copper.
+    #[serde(default)]
+    pub reporter: String,
     /// Earlier recipes, newest last, for undo.
     #[serde(default)]
     pub history: Vec<Recipe>,
@@ -631,6 +662,22 @@ pub struct State {
     /// Cards without a date: how many were posted, how many marked outdated, by channel.
     #[serde(default)]
     pub undated: BTreeMap<String, Undated>,
+    /// The editor's plan for the day, what it knows of the reader, the reader's wishes,
+    /// and what they said no to (`feed::editor`).
+    #[serde(default)]
+    pub plan: editor::Plan,
+    #[serde(default)]
+    pub interests: Vec<editor::Interest>,
+    #[serde(default)]
+    pub wishes: String,
+    #[serde(default)]
+    pub never: Vec<String>,
+    /// Assignments a day; `None`: [`editor::A_DAY`].
+    #[serde(default)]
+    pub a_day: Option<u32>,
+    /// Topics picked before @copper was ready.
+    #[serde(default)]
+    pub starters: Vec<String>,
     /// Unix seconds of each channel's last digest.
     #[serde(default)]
     pub digests: BTreeMap<String, i64>,
@@ -652,6 +699,9 @@ pub struct Story {
     #[serde(default)]
     pub every: String,
     pub created: i64,
+    /// The reader keeps the timeline: no book proposed again.
+    #[serde(default)]
+    pub no_book: bool,
     /// Its messages (all versions), to delete them.
     #[serde(default)]
     pub msgs: Vec<String>,

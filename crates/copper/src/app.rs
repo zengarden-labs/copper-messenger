@@ -339,6 +339,8 @@ pub enum Mode {
     Rename,
     /// The input comments on a card of the feed (`feed_ui.thread`).
     Comment,
+    /// The input writes in the newsroom (`FeedUi::write`).
+    Newsroom,
     /// The input is an agent's name, description, instructions or task (`agents_ui`).
     AgentText,
     /// The input is a local AI server's address.
@@ -861,6 +863,8 @@ pub struct Copper {
     pub tray: Tray,
     /// The window is narrow (the compact panel): one column.
     pub narrow: bool,
+    /// Wide enough for the plan beside the feed.
+    pub roomy: bool,
     /// In a narrow window, the conversation is open (else the list shows).
     pub narrow_chat: bool,
     /// What the setup banner offers, as found at start and after each step.
@@ -1258,6 +1262,7 @@ impl Copper {
             presence: Presence::start(),
             tray: Tray::start(tray_tx, Look { status: crate::tray::Status::Offline, fg: 0xffffff, unread: 0, invisible: false, start_at_login: false }),
             narrow: false,
+            roomy: false,
             narrow_chat: false,
             setup: SetupState::read(),
             linking: None,
@@ -3144,6 +3149,7 @@ impl Copper {
             (_, Mode::DeviceName) => ("device-name", "A name for this device, then Enter"),
             (_, Mode::ShareWith) => ("share-with", "A contact or a conversation, then Enter"),
             (_, Mode::RemoveAccount) => ("remove-account", "Type delete, then Enter"),
+            (_, Mode::Newsroom) => ("newsroom", "In your own words"),
             (_, Mode::Provider) => ("provider", "http://127.0.0.1:8080"),
             (_, Mode::AgentText) => ("agent-text", "A name, or what it should do"),
             (_, Mode::Rename) => ("rename", "Your name, as contacts see it, then Enter"),
@@ -3378,6 +3384,7 @@ impl Copper {
             self.tell_theme();
             self.tell_role();
             self.tell_agents(true);
+            self.tell_newsroom(true);
         }
         self.auto_tick();
         self.transcriber_tick(cx);
@@ -3958,6 +3965,13 @@ impl Copper {
                 if bare_uri(from) == self.model.me {
                     self.on_agents_told(&payloads[crate::agents_ui::AGENTS_MIME]);
                     cx.notify();
+                }
+                return;
+            }
+            // The phone works in the newsroom through the computer the editor is on.
+            Event::AccountMessage { account, from, payloads } if *account == acc && payloads.contains_key(crate::feed::DO_MIME) => {
+                if bare_uri(from) == self.model.me {
+                    self.newsroom_from_device(&payloads[crate::feed::DO_MIME], cx);
                 }
                 return;
             }
@@ -5897,6 +5911,10 @@ impl Copper {
                 self.tab = Tab::Feed;
                 self.feed_ui.thread = None;
                 self.feed_ui.channel = None;
+                self.feed_ui.story = None;
+                self.feed_ui.book = None;
+                self.feed_ui.newsroom = false;
+                self.feed_ui.stories = false;
                 if self.mode == Mode::Comment {
                     self.mode = Mode::Chat;
                     self.configure_inputs(cx);
@@ -5936,7 +5954,10 @@ impl Copper {
                 self.configure_inputs(cx);
             }
             // The Feed tab's views: Now, Stories, Catch up; a story on the right.
-            "feed-now" | "feed-stories" | "feed-catchup" => {
+            "feed-now" | "feed-stories" | "feed-catchup" | "feed-newsroom" => {
+                self.feed_ui.newsroom = what == "feed-newsroom";
+                self.feed_ui.book = None;
+                self.feed_ui.story = None;
                 self.settings = None;
                 self.tab = Tab::Feed;
                 self.feed_ui.stories = what == "feed-stories";
@@ -5963,6 +5984,14 @@ impl Copper {
                 self.feed_ui.stories = true;
                 self.feed_ui.copper_open = false;
                 self.feed_ui.story_since = self.feed_ui.story_read(&it.card.story);
+                self.feed_ui.newsroom = false;
+                self.feed_ui.book = it.card.book.then(|| it.card.story.clone());
+                self.feed_ui.story = None;
+                self.feed_ui.thread = None;
+                self.feed_ui.page = 0;
+                if it.card.book {
+                    return Reply::Done;
+                }
                 self.feed_ui.story = Some(it.card.story.clone());
                 self.feed_ui.thread = Some((it.conv, it.msg));
                 self.mode = Mode::Comment;
@@ -7334,6 +7363,7 @@ impl Copper {
         }
         match self.mode {
             Mode::AgentText => self.agent_submit(window, cx),
+            Mode::Newsroom => self.newsroom_submit(window, cx),
             Mode::Provider => self.provider_look(cx),
             Mode::Add => {
                 if let Some(login) = text.strip_prefix("gh:").or_else(|| text.strip_prefix("github:")) {

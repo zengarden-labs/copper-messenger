@@ -7,6 +7,8 @@ use super::{day, Card, Entry, Kind, Link};
 
 /// Entries a card carries at most (a Jami message stays small).
 pub const MAX_ENTRIES: usize = 40;
+/// A book keeps more: its first pages are not the oldest news.
+pub const MAX_PAGES: usize = 60;
 
 /// A new story id.
 pub fn new_id() -> String {
@@ -53,7 +55,7 @@ fn same(a: &Entry, b: &Entry) -> bool {
 /// log. Entries it already has (same link, or same title on the same day) are skipped;
 /// `fix` entries are corrections (✎). Returns how many were added.
 pub fn add(c: &mut Card, entries: Vec<Entry>, summary: Option<&str>, now: i64) -> usize {
-    let newest = c.entries.iter().map(|e| e.date).max().unwrap_or(0);
+    let newest = c.entries.iter().map(|e| e.date).filter(|d| *d != 0).max().unwrap_or(0);
     // Marks stay on their entries (a late find stays one); the log is this update's.
     let mut log = vec![];
     let mut n = 0;
@@ -66,7 +68,7 @@ pub fn add(c: &mut Card, entries: Vec<Entry>, summary: Option<&str>, now: i64) -
         e.found = now;
         if e.mark != "fix" {
             // A day's slack: the same day as the newest is not late.
-            e.mark = if newest > 0 && e.date > 0 && e.date + 86_400 < newest { "late".into() } else { "new".into() };
+            e.mark = if newest != 0 && e.date != 0 && e.date + 86_400 < newest { "late".into() } else { "new".into() };
         }
         log.push(match e.mark.as_str() {
             "late" => format!("◷ {} · {} (found late)", day(e.date), e.title),
@@ -93,8 +95,9 @@ pub fn add(c: &mut Card, entries: Vec<Entry>, summary: Option<&str>, now: i64) -
 /// The newest [`MAX_ENTRIES`], texts cut.
 fn trim(c: &mut Card) {
     let len = c.entries.len();
-    if len > MAX_ENTRIES {
-        c.entries.drain(..len - MAX_ENTRIES);
+    let max = if c.book { MAX_PAGES } else { MAX_ENTRIES };
+    if len > max {
+        c.entries.drain(..len - max);
     }
     for e in &mut c.entries {
         if e.text.chars().count() > 400 {
@@ -141,6 +144,17 @@ mod tests {
     use super::*;
 
     const D: i64 = 86_400;
+
+    #[test]
+    fn events_before_1970_keep_their_day() {
+        let d = crate::feed::sources::parse_date("1945-08-21");
+        assert!(d < 0);
+        assert_eq!(day(d), "Aug 21 1945");
+        let mut s = new_story("Demon core", "event", "", "", vec![e("Second accident", crate::feed::sources::parse_date("1946-05-21"), "https://b")], 1);
+        add(&mut s, vec![e("First accident", d, "https://a")], None, 2);
+        assert_eq!(s.entries[0].title, "First accident");
+        assert_eq!(s.entries[0].mark, "late");
+    }
 
     fn e(title: &str, date: i64, url: &str) -> Entry {
         entry_of(title, "", date, vec![Link { title: title.into(), url: url.into(), ..Default::default() }])

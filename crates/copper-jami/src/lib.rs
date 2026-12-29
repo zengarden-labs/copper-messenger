@@ -448,7 +448,10 @@ pub fn conversation_members(account: &str, conversation: &str) -> Result<Vec<Det
 
 /// Start a swarm conversation with only this account in it; returns its id.
 pub fn start_conversation(account: &str) -> Result<String> {
-    typed("startConversation", json!([account]))
+    let id: String = typed("startConversation", json!([account]))?;
+    // libjami answers nothing while the account is not ready.
+    anyhow::ensure!(!id.is_empty(), "the account is not ready yet");
+    Ok(id)
 }
 
 /// Invite `uri` into a conversation.
