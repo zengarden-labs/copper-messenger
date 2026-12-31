@@ -117,3 +117,10 @@ You decide who may call your assistant: only you, your contacts, or the members 
 For a start: “what did we decide”, a summary of unread messages, finding a link, file or date in the chat, research with sources as a card, translating a message, and transcribing voice messages for the whole group. Each answer is a card with comments, so the chat itself stays clean.
 
 - [ ] A:
+# Since then: the branch `dev` (2026-12-29)
+
+`dev` (D-39 look, D-40 agents) already covers part of this; the proposals above still stand where it does not.
+
+- **Done or close:** 2 and 3 (first start: create, or "I already have an account" with Continue with GitHub or another device; GitHub offered once, with a first backup); 9 (AI providers per device: Claude Code and local OpenAI-compatible servers such as llama.cpp and Ollama, a model per agent, per job in the newsroom); 13 (agents answer their owner in their chat and run tasks; no groups yet).
+- **Partly, or another way:** 1 (GitHub is optional but does not gate the advanced features); 4 (a device joins by scanning a code either way, or from the GitHub backup; no approval through GitHub); 8 (a missed task runs once when Copper is back, but nothing says where an agent runs or that it is offline); 10 (your agents have names; the feed's editor is still @copper).
+- **Not yet:** 5, 6 and 7 (no hub: each agent and each provider lives on one device, the others only see them; nothing moves); 11 (agents are not in the account's backup); 12 (the agent setup's steps); 14 to 16 (agents in chats and groups: D-40 says they answer only their owner).
