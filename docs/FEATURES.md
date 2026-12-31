@@ -576,7 +576,9 @@ with `scripts/release.sh "notes" --pre`.
 ## On macOS (first build)
 Copper runs on macOS (Apple silicon, macOS 14.4 or later), built from source (D-37,
 `docs/design/13-platforms.md`): the same app as on Omarchy, with its own libjami
-(`macos/build.sh`, the phones' version and patches). What differs:
+(`macos/build.sh`, the phones' version and patches). **Copper.app** in /Applications
+(`macos/bundle.sh`: Launchpad, Spotlight and the Dock start it; the `copper` command is a link
+to the app's own program, so both reach the same Copper). What differs:
 - its files are in `~/Library/Application Support/copper` and Jami's in
   `~/Library/Application Support/jami` (shared with the Jami app for Mac: one at a time, as
   on Linux); the socket for `copper …` commands is in `$TMPDIR`;
@@ -590,8 +592,8 @@ Copper runs on macOS (Apple silicon, macOS 14.4 or later), built from source (D-
 - desktop share: watching a Copper user's screen works (decoded on the CPU); sharing this
   Mac's screen, and Jami's own screen share, are not available yet.
 
-Not yet tried end to end on macOS: an account, messages, calls (the app starts, its window
-opens and `copper` commands reach it, in a test profile).
+Since 2026-12-31 the user's own Copper runs on a Mac (an account linked from another
+device, @copper set up). Not yet tried on macOS: calls.
 
 ## On the phone (Android, first build)
 Cards (the feed's posts and stories, @copper's drafts, cards posted in chats) show like X

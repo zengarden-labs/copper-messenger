@@ -64,7 +64,14 @@ macos/build.sh                      # libjami: Xcode's command-line tools and Ho
                                     # cmake ninja autoconf automake libtool nasm yasm
 export COPPER_JAMI_STATIC=~/builds/copper-macos/jami
 cargo build -p copper               # into the target dir of .cargo/config.toml
+macos/bundle.sh                     # release build → /Applications/Copper.app
 ```
+
+- `macos/bundle.sh` makes the app: the icon from `assets/icon/copper-512.png`, an Info.plist
+  with the microphone and camera descriptions (macOS asks for them only with these), an ad
+  hoc signature (enough on this Mac; others need a Developer ID and notarisation), and
+  `~/.local/bin/copper` as a link to the app's program. macOS's bash is 3.2: no `'` inside
+  `${…}` in its scripts.
 
 - GPUI compiles its Metal shaders at start (`runtime_shaders`, macOS only), so no full Xcode
   is needed. A release built with Xcode may precompile them.
@@ -84,8 +91,7 @@ before pushing a change to shared code.
 
 ## Next
 
-- macOS: an app bundle (`Copper.app`, icon, Info.plist with camera and microphone
-  descriptions), notifications through UserNotifications, sharing the screen
+- macOS: a Developer ID signature and notarisation for others' Macs, notifications through UserNotifications, sharing the screen
   (ScreenCaptureKit into gliff's CPU or VideoToolbox encoder), the fallback share through
   libjami's own screen capture, a global shortcut.
 - Windows: `copper-platform/src/windows/`, the socket (`copper-quick` uses Unix sockets;

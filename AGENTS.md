@@ -89,7 +89,8 @@
   is added there for every system. Before pushing shared code, `scripts/check-platforms.sh`
   type-checks the other systems from this machine.
 - **macOS**: libjami from `macos/build.sh` (into `~/builds/copper-macos`), then
-  `COPPER_JAMI_STATIC=~/builds/copper-macos/jami cargo build -p copper`. libjami reads only
+  `COPPER_JAMI_STATIC=~/builds/copper-macos/jami cargo build -p copper`; `macos/bundle.sh`
+  installs /Applications/Copper.app (after a new version: `copper quit`, then `open -a Copper`). libjami reads only
   `$HOME` there (not `XDG_*`): a test profile on a Mac needs `HOME=<profile>/home` as well
   as `COPPER_PROFILE`, or it opens the user's real Jami data. CoreAudio is the real
   microphone and speakers: no test calls on a Mac without asking.
