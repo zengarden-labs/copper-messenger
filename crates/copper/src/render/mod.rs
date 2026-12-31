@@ -95,7 +95,7 @@ fn slanted(path: &std::path::Path) -> std::path::PathBuf {
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();
         key.hash(&mut h);
-        let dir = std::env::var_os("XDG_CACHE_HOME").map(std::path::PathBuf::from).or_else(|| Some(std::path::PathBuf::from(std::env::var_os("HOME")?).join(".cache")))?.join("copper/avatars");
+        let dir = copper_platform::dirs::cache()?.join("copper/avatars");
         let out = dir.join(format!("{:016x}.png", h.finish()));
         if out.is_file() {
             return Some(out);
