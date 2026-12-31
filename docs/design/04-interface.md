@@ -1,6 +1,6 @@
 # Interface
 
-**The look since 2026-12-29** (D-37). What a screen draws with is a *role*, never a theme's
+**The look since 2026-12-29** (D-39). What a screen draws with is a *role*, never a theme's
 colour: `copper_theme::Roles::of(palette)` works out rail, list, ground, card, raised, well,
 hair, edge, text, quiet, accent (as a fill, as text, and the text on it), your message
 (ground + 22 % blue), an agent's (ground + 17 % accent; orange when the accent is a blue),

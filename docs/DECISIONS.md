@@ -2,13 +2,13 @@
 
 ## Proposed
 
-- D-38 Agents are the reader's own: each has a Jami account on one computer and thinks with
+- D-40 Agents are the reader's own: each has a Jami account on one computer and thinks with
   an AI provider of that computer (Claude Code, or a local server; no keys kept). It answers
   only its owner, reads and writes messages, and opens no files. @copper stays the feed's
   editor and may give topics to other agents. A pill enters the feed with two independent
   sources only. (Answers of the sixth and seventh rounds, "Agents in Copper".)
 
-- D-37 The interface follows the page "Copper, screen by screen" (user's answers,
+- D-39 The interface follows the page "Copper, screen by screen" (user's answers,
   2026-12-29): fifteen colour roles worked out from a theme's palette with a contrast of at
   least 4.5, Copper's own theme for new installs (the desktop's stays for who had it),
   Inter and Space Grotesk, square areas with slanted avatars and main buttons, no rounded
